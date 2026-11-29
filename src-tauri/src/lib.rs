@@ -49,8 +49,8 @@ const WALK_SPEED_PER_SIZE: f64 = 1.2; // tốc độ = cỡ pet × hệ số nà
 const EDGE_MARGIN: f64 = 30.0; // gần mép hơn mức này thì chọn hướng ra xa mép
 const WEB_SWING_CHANCE_DEFAULT: u8 = 5;
 const WEB_SWING_DAMPING: f64 = 0.03;
-const WEB_SWING_LAUNCH_MARGIN: f64 = 1.1;
-const WEB_SWING_RELEASE_ANGLE: f64 = 0.7;
+const WEB_SWING_LAUNCH_MARGIN: f64 = 1.2; // khi bắn tơ, chiều cao release_y phải cao hơn anchor_y × margin
+const WEB_SWING_RELEASE_ANGLES: [f64; 7] = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8];
 // =====================================
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -81,6 +81,7 @@ impl ActivityLevel {
 enum SwingStep {
     Tethered,
     Released,
+    Attached(Surface),
 }
 
 #[derive(Clone, Copy)]
@@ -90,7 +91,25 @@ struct WebSwing {
     length: f64,
     angle: f64,
     angular_velocity: f64,
+    release_angle: f64,
     target_surface: Surface,
+    target_x: f64,
+    target_y: f64,
+    target_length: f64,
+    reel_speed: f64,
+}
+
+#[derive(Clone, Copy)]
+struct CeilingWeb {
+    anchor_x: f64,
+    anchor_y: f64,
+    x: f64,
+    top_y: f64,
+    bottom_y: f64,
+    started_at: Instant,
+    travel_time: Duration,
+    hang_time: Duration,
+    breaks: bool,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -122,6 +141,11 @@ struct Saved {
     activity_level: ActivityLevel,
     web_swing_enabled: bool,
     web_swing_chance: u8,
+    ceiling_web_enabled: bool,
+    ceiling_web_chance: u8,
+    ceiling_web_break_chance: u8,
+    ceiling_edge_swing_enabled: bool,
+    ceiling_edge_swing_chance: u8,
 }
 impl Default for Saved {
     fn default() -> Self {
@@ -133,6 +157,11 @@ impl Default for Saved {
             activity_level: ActivityLevel::High,
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
+            ceiling_web_enabled: true,
+            ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
+            ceiling_web_break_chance: 10,
+            ceiling_edge_swing_enabled: true,
+            ceiling_edge_swing_chance: WEB_SWING_CHANCE_DEFAULT,
         }
     }
 }
@@ -209,9 +238,15 @@ struct Sim {
     activity_level: ActivityLevel,
     web_swing_enabled: bool,
     web_swing_chance: u8,
+    ceiling_web_enabled: bool,
+    ceiling_web_chance: u8,
+    ceiling_web_break_chance: u8,
+    ceiling_edge_swing_enabled: bool,
+    ceiling_edge_swing_chance: u8,
     paused: bool,         // pet đang ẩn trong tray
     walk_dir: f64,        // 0 = đứng yên, ±1 = hướng dọc theo mặt đang bám
     swing: Option<WebSwing>,
+    ceiling_web: Option<CeilingWeb>,
     next_change: Instant, // thời điểm đổi hành vi kế tiếp
     rng: u64,
 }
@@ -277,6 +312,8 @@ impl Sim {
         }
         let launch_speed = web_swing_initial_speed(self.cfg.gravity, center_y, release_y);
         let direction = if surface == Surface::Left { 1.0 } else { -1.0 };
+        let release_angle = WEB_SWING_RELEASE_ANGLES
+            [(self.rnd() * WEB_SWING_RELEASE_ANGLES.len() as f64) as usize];
 
         self.swing = Some(WebSwing {
             anchor_x,
@@ -284,7 +321,110 @@ impl Sim {
             length,
             angle: dx.atan2(dy),
             angular_velocity: direction * launch_speed / length,
+            release_angle,
             target_surface: if surface == Surface::Left { Surface::Right } else { Surface::Left },
+            target_x: 0.0,
+            target_y: 0.0,
+            target_length: 0.0,
+            reel_speed: 0.0,
+        });
+        self.body.settled = false;
+        self.walk_dir = 0.0;
+        self.active = true;
+        self.last_tick = now;
+        true
+    }
+
+    fn try_start_ceiling_web(&mut self, now: Instant) -> bool {
+        if self.body.surface != Some(Surface::Ceiling) {
+            return false;
+        }
+        let (Some(geo), Some(bounds)) = (self.geo, self.bounds()) else {
+            return false;
+        };
+
+        let travel_time = self.rand_dur(1.0, 2.0);
+        let hang_time = self.rand_dur(4.0, 10.0);
+        let breaks = self.rnd() * 100.0 < f64::from(self.ceiling_web_break_chance);
+        let top_y = bounds.min_y;
+        let max_drop = (geo.height * 2.0 / 5.0).min((bounds.floor_y - top_y).max(0.0));
+        let min_drop = (geo.height / 5.0).min(max_drop);
+        let drop = min_drop + self.rnd() * (max_drop - min_drop);
+        let bottom_y = top_y + drop;
+        self.ceiling_web = Some(CeilingWeb {
+            anchor_x: self.body.x + geo.pw / 2.0,
+            anchor_y: top_y,
+            x: self.body.x,
+            top_y,
+            bottom_y,
+            started_at: now,
+            travel_time,
+            hang_time,
+            breaks,
+        });
+        self.body.settled = false;
+        self.walk_dir = 0.0;
+        self.active = true;
+        self.last_tick = now;
+        true
+    }
+
+    fn try_start_floor_edge_swing(&mut self, now: Instant) -> bool {
+        let on_floor = self.body.settled
+            && matches!(self.body.surface, None | Some(Surface::Floor));
+        if !on_floor {
+            return false;
+        }
+        let (Some(geo), Some(bounds)) = (self.geo, self.bounds()) else {
+            return false;
+        };
+
+        let center_x = self.body.x + geo.pw / 2.0;
+        let center_y = self.body.y + geo.ph / 2.0;
+        let target_surface = Surface::Ceiling;
+        let min_center_x = bounds.min_x + geo.pw / 2.0;
+        let max_center_x = bounds.max_x + geo.pw / 2.0;
+        let center_x_span = max_center_x - min_center_x;
+        let safe_min_x = min_center_x + center_x_span / 6.0;
+        let safe_max_x = max_center_x - center_x_span / 6.0;
+        let mut target_x = safe_min_x + self.rnd() * (safe_max_x - safe_min_x);
+        if (target_x - center_x).abs() < geo.pw {
+            target_x = if target_x < (safe_min_x + safe_max_x) / 2.0 {
+                (target_x - geo.pw * 2.0).max(safe_min_x)
+            } else {
+                (target_x + geo.pw * 2.0).min(safe_max_x)
+            };
+        }
+        let target_y = bounds.min_y + geo.ph / 2.0;
+
+        let dx = center_x - target_x;
+        let dy = center_y - target_y;
+        let length = dx.hypot(dy);
+        let target_length = (geo.pw * 0.3).min(length * 0.5);
+        if length <= target_length {
+            return false;
+        }
+        let reel_time = self.rand_dur(2.5, 4.5).as_secs_f64();
+        let reel_speed = (length - target_length) / reel_time;
+        let angular_velocity = if dx.abs() > 0.001 {
+            dx.signum() * 250.0 / length
+        } else {
+            0.0
+        };
+        let release_angle = WEB_SWING_RELEASE_ANGLES
+            [(self.rnd() * WEB_SWING_RELEASE_ANGLES.len() as f64) as usize];
+        self.swing = Some(WebSwing {
+            anchor_x: target_x,
+            anchor_y: target_y,
+            length,
+            angle: dx.atan2(dy),
+            angular_velocity,
+            release_angle,
+            target_surface,
+            target_x,
+            target_y,
+            target_length,
+            reel_speed,
         });
         self.body.settled = false;
         self.walk_dir = 0.0;
@@ -299,6 +439,7 @@ impl Sim {
             return;
         }
         self.swing = None;
+        self.ceiling_web = None;
         self.body = Body::at(self.body.x, self.body.y, 0.0, 0.0);
         self.active = true;
         self.walk_dir = 0.0;
@@ -312,7 +453,7 @@ impl Sim {
         if !self.wander || self.paused || self.dragging {
             return None;
         }
-        if self.swing.is_some() {
+        if self.swing.is_some() || self.ceiling_web.is_some() {
             return None;
         }
         let grounded = self.body.settled;
@@ -331,6 +472,21 @@ impl Sim {
             return Some("idle");
         }
         // hết giờ nghỉ → đi hoặc nghỉ tiếp
+        if self.body.settled
+            && matches!(self.body.surface, None | Some(Surface::Floor))
+            && self.ceiling_edge_swing_enabled
+            && self.rnd() * 100.0 < f64::from(self.ceiling_edge_swing_chance)
+            && self.try_start_floor_edge_swing(now)
+        {
+            return Some("swing");
+        }
+        if self.body.surface == Some(Surface::Ceiling)
+            && self.ceiling_web_enabled
+            && self.rnd() * 100.0 < f64::from(self.ceiling_web_chance)
+            && self.try_start_ceiling_web(now)
+        {
+            return Some("swing");
+        }
         if self.web_swing_enabled
             && self.rnd() * 100.0 < f64::from(self.web_swing_chance)
             && self.try_start_web_swing(now)
@@ -407,6 +563,11 @@ fn save(app: &AppHandle, s: &Sim) {
         activity_level: s.activity_level,
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,
+        ceiling_web_enabled: s.ceiling_web_enabled,
+        ceiling_web_chance: s.ceiling_web_chance,
+        ceiling_web_break_chance: s.ceiling_web_break_chance,
+        ceiling_edge_swing_enabled: s.ceiling_edge_swing_enabled,
+        ceiling_edge_swing_chance: s.ceiling_edge_swing_chance,
     };
     if let (Some(p), Ok(t)) = (settings_path(app), serde_json::to_string_pretty(&saved)) {
         let _ = std::fs::write(p, t);
@@ -496,6 +657,7 @@ fn drag_start(app: AppHandle, window: WebviewWindow, state: State<PetState>) {
         s.active = true;
         s.walk_dir = 0.0; // đang đi mà bị cầm thì thôi đi
         s.swing = None;
+        s.ceiling_web = None;
         s.last_tick = Instant::now();
     }
     hide_swing_overlay(&app);
@@ -629,6 +791,11 @@ struct SettingsView {
     activity_level: ActivityLevel,
     web_swing_enabled: bool,
     web_swing_chance: u8,
+    ceiling_web_enabled: bool,
+    ceiling_web_chance: u8,
+    ceiling_web_break_chance: u8,
+    ceiling_edge_swing_enabled: bool,
+    ceiling_edge_swing_chance: u8,
 }
 
 #[tauri::command]
@@ -646,6 +813,11 @@ fn get_settings(state: State<PetState>) -> SettingsView {
         activity_level: s.activity_level,
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,
+        ceiling_web_enabled: s.ceiling_web_enabled,
+        ceiling_web_chance: s.ceiling_web_chance,
+        ceiling_web_break_chance: s.ceiling_web_break_chance,
+        ceiling_edge_swing_enabled: s.ceiling_edge_swing_enabled,
+        ceiling_edge_swing_chance: s.ceiling_edge_swing_chance,
     }
 }
 
@@ -670,6 +842,7 @@ fn set_wander(app: AppHandle, state: State<PetState>, enabled: bool) {
         if !enabled {
             s.walk_dir = 0.0;
             s.swing = None;
+            s.ceiling_web = None;
             if s.body.settled {
                 s.active = false;
             }
@@ -710,6 +883,67 @@ fn set_web_swing_settings(
     s.web_swing_chance = chance.min(100);
     if commit {
         save(&app, &s);
+    }
+}
+
+#[tauri::command]
+fn set_ceiling_web_settings(
+    app: AppHandle,
+    state: State<PetState>,
+    enabled: bool,
+    chance: u8,
+    break_chance: u8,
+    commit: bool,
+) {
+    let mut s = state.0.lock().unwrap();
+    s.ceiling_web_enabled = enabled;
+    s.ceiling_web_chance = chance.min(100);
+    s.ceiling_web_break_chance = break_chance.min(100);
+    let cancel_drop = !enabled && s.ceiling_web.take().is_some();
+    if commit {
+        save(&app, &s);
+    }
+    if cancel_drop {
+        s.body.surface = None;
+        s.body.settled = false;
+        s.active = true;
+        drop(s);
+        hide_swing_overlay(&app);
+        if let Some(w) = app.get_webview_window("main") {
+            emit_anim(&w, "idle");
+        }
+        return;
+    }
+}
+
+#[tauri::command]
+fn set_ceiling_edge_swing_settings(
+    app: AppHandle,
+    state: State<PetState>,
+    enabled: bool,
+    chance: u8,
+    commit: bool,
+) {
+    let mut s = state.0.lock().unwrap();
+    s.ceiling_edge_swing_enabled = enabled;
+    s.ceiling_edge_swing_chance = chance.min(100);
+    let cancel = !enabled
+        && s.swing
+            .as_ref()
+            .is_some_and(|swing| swing.reel_speed > 0.0);
+    if commit {
+        save(&app, &s);
+    }
+    if cancel {
+        s.swing = None;
+        s.body.surface = None;
+        s.body.settled = false;
+        s.active = true;
+        drop(s);
+        hide_swing_overlay(&app);
+        if let Some(w) = app.get_webview_window("main") {
+            emit_anim(&w, "idle");
+        }
     }
 }
 
@@ -883,6 +1117,12 @@ fn web_swing_initial_speed(gravity: f64, center_y: f64, release_y: f64) -> f64 {
 }
 
 fn advance_web_swing(swing: &mut WebSwing, gravity: f64, dt: f64) -> SwingStep {
+    if swing.reel_speed > 0.0 {
+        swing.length = (swing.length - swing.reel_speed * dt).max(swing.target_length);
+        if swing.length <= swing.target_length + 0.5 {
+            return SwingStep::Attached(swing.target_surface);
+        }
+    }
     let angular_acceleration = -(gravity / swing.length) * swing.angle.sin();
     swing.angular_velocity =
         (swing.angular_velocity + angular_acceleration * dt) * (-WEB_SWING_DAMPING * dt).exp();
@@ -890,13 +1130,16 @@ fn advance_web_swing(swing: &mut WebSwing, gravity: f64, dt: f64) -> SwingStep {
 
     let velocity_x = swing.length * swing.angle.cos() * swing.angular_velocity;
     let velocity_y = -swing.length * swing.angle.sin() * swing.angular_velocity;
+    if swing.reel_speed > 0.0 {
+        return SwingStep::Tethered;
+    }
     let target_direction = if swing.target_surface == Surface::Right { 1.0 } else { -1.0 };
     let moving_toward_target = match swing.target_surface {
         Surface::Right => velocity_x > 0.0,
         Surface::Left => velocity_x < 0.0,
         Surface::Floor | Surface::Ceiling => false,
     };
-    if target_direction * swing.angle >= WEB_SWING_RELEASE_ANGLE
+    if target_direction * swing.angle >= swing.release_angle
         && velocity_y < 0.0
         && moving_toward_target
     {
@@ -935,6 +1178,10 @@ fn spawn_sim_loop(app: AppHandle) {
         let mut settled_surface: Option<Option<&'static str>> = None;
         let mut swing_line: Option<SwingLine> = None;
         let mut swing_finished = false;
+        let mut swing_attached = false;
+        let mut ceiling_web_finished = false;
+        let mut ceiling_web_broken = false;
+        let mut ceiling_web_break_anim: Option<&'static str> = None;
         let mut walked_surface: Option<&'static str> = None;
         let (scale, x, y) = {
             let mut s = state.0.lock().unwrap();
@@ -962,30 +1209,113 @@ fn spawn_sim_loop(app: AppHandle) {
                         s.samples.pop_front();
                     }
                 }
+            } else if let Some(web) = s.ceiling_web.take() {
+                let elapsed = now.duration_since(web.started_at).as_secs_f64();
+                let travel = web.travel_time.as_secs_f64().max(0.001);
+                let hang_end = travel + web.hang_time.as_secs_f64();
+                let total = if web.breaks { hang_end } else { hang_end + travel };
+                let smooth = |t: f64| {
+                    let t = t.clamp(0.0, 1.0);
+                    t * t * (3.0 - 2.0 * t)
+                };
+                let y = if elapsed < travel {
+                    web.top_y + (web.bottom_y - web.top_y) * smooth(elapsed / travel)
+                } else if elapsed < hang_end || web.breaks {
+                    web.bottom_y
+                } else {
+                    web.bottom_y
+                        + (web.top_y - web.bottom_y) * smooth((elapsed - hang_end) / travel)
+                };
+
+                s.body.x = web.x;
+                s.body.y = y;
+                s.body.vx = 0.0;
+                s.body.vy = 0.0;
+                s.body.settled = false;
+                swing_line = Some(SwingLine {
+                    anchor_x: web.anchor_x - geo.left,
+                    anchor_y: web.anchor_y - geo.top,
+                    pet_x: web.anchor_x - geo.left,
+                    pet_y: y + geo.ph * 0.43 - geo.top,
+                });
+
+                if elapsed >= total {
+                    if web.breaks {
+                        s.body.surface = None;
+                        s.body.settled = false;
+                        s.body.vx = 0.0;
+                        s.body.vy = 0.0;
+                        ceiling_web_broken = true;
+                        ceiling_web_break_anim = Some(if s.rnd() < 0.5 { "puzzled" } else { "angry" });
+                    } else {
+                        s.body.y = web.top_y;
+                        s.body.settled = true;
+                        s.body.surface = Some(Surface::Ceiling);
+                        s.active = false;
+                        s.schedule_rest(now);
+                        ceiling_web_finished = true;
+                        settled_surface = Some(Some(Surface::Ceiling.as_str()));
+                    }
+                } else {
+                    s.ceiling_web = Some(web);
+                }
             } else if let Some(mut swing) = s.swing.take() {
                 let swing_dt = dt.max(0.0).min(s.cfg.max_dt);
+                let previous_angle = swing.angle;
+                let previous_angular_velocity = swing.angular_velocity;
                 let outcome = advance_web_swing(&mut swing, s.cfg.gravity, swing_dt);
-                let center_x = swing.anchor_x + swing.length * swing.angle.sin();
-                let center_y = swing.anchor_y + swing.length * swing.angle.cos();
+                let mut center_x = swing.anchor_x + swing.length * swing.angle.sin();
+                let mut center_y = swing.anchor_y + swing.length * swing.angle.cos();
+                if swing.reel_speed > 0.0 {
+                    let min_center_x = b.min_x + geo.pw / 2.0;
+                    let max_center_x = b.max_x + geo.pw / 2.0;
+                    let min_center_y = b.min_y + geo.ph / 2.0;
+                    let max_center_y = b.floor_y + geo.ph / 2.0;
+                    if center_x < min_center_x
+                        || center_x > max_center_x
+                        || center_y < min_center_y
+                        || center_y > max_center_y
+                    {
+                        swing.angle = previous_angle;
+                        swing.angular_velocity = -previous_angular_velocity * 0.35;
+                        center_x = swing.anchor_x + swing.length * swing.angle.sin();
+                        center_y = swing.anchor_y + swing.length * swing.angle.cos();
+                    }
+                }
                 s.body.x = center_x - geo.pw / 2.0;
                 s.body.y = center_y - geo.ph / 2.0;
                 s.body.settled = false;
 
-                if outcome == SwingStep::Released {
-                    s.body.vx = swing.length * swing.angle.cos() * swing.angular_velocity;
-                    s.body.vy = -swing.length * swing.angle.sin() * swing.angular_velocity;
-                    s.body.surface = None;
-                    swing_finished = true;
-                } else {
-                    s.swing = Some(swing);
+                match outcome {
+                    SwingStep::Released => {
+                        s.body.vx = swing.length * swing.angle.cos() * swing.angular_velocity;
+                        s.body.vy = -swing.length * swing.angle.sin() * swing.angular_velocity;
+                        s.body.surface = None;
+                        swing_finished = true;
+                    }
+                    SwingStep::Attached(surface) => {
+                        s.body.x = swing.target_x - geo.pw / 2.0;
+                        s.body.y = swing.target_y - geo.ph / 2.0;
+                        s.body.vx = 0.0;
+                        s.body.vy = 0.0;
+                        s.body.settled = true;
+                        s.body.surface = Some(surface);
+                        s.active = false;
+                        s.schedule_rest(now);
+                        settled_surface = Some(Some(surface.as_str()));
+                        swing_attached = true;
+                    }
+                    SwingStep::Tethered => s.swing = Some(swing),
                 }
 
                 swing_line = Some(SwingLine {
-                    anchor_x: swing.anchor_x - geo.left,
-                    anchor_y: swing.anchor_y - geo.top,
-                    pet_x: s.body.x + geo.pw / 2.0 - geo.left,
+                    // Clip both ends to the work area so the web cannot be drawn
+                    // through the taskbar or beyond either side of the monitor.
+                    anchor_x: clamp(swing.anchor_x - geo.left, 0.0, geo.width),
+                    anchor_y: clamp(swing.anchor_y - geo.top, 0.0, geo.height),
+                    pet_x: clamp(s.body.x + geo.pw / 2.0 - geo.left, 0.0, geo.width),
                     // Sprite xoay 180° khi swing; tâm phần hình nhìn thấy nằm hơi cao hơn tâm cửa sổ.
-                    pet_y: s.body.y + geo.ph * 0.43 - geo.top,
+                    pet_y: clamp(s.body.y + geo.ph * 0.43 - geo.top, 0.0, geo.height),
                 });
             } else if s.walk_dir != 0.0 && s.body.settled {
                 let step_px = s.walk_dir * geo.pw * WALK_SPEED_PER_SIZE * dt.min(s.cfg.max_dt);
@@ -1034,6 +1364,21 @@ fn spawn_sim_loop(app: AppHandle) {
             hide_swing_overlay(&app);
             emit_anim(&win, "roll");
         }
+        if swing_attached {
+            hide_swing_overlay(&app);
+            emit_anim(&win, "idle");
+        }
+        if ceiling_web_finished {
+            hide_swing_overlay(&app);
+            emit_anim(&win, "idle");
+        }
+        if ceiling_web_broken {
+            hide_swing_overlay(&app);
+            emit_surface(&win, None);
+            if let Some(animation) = ceiling_web_break_anim {
+                emit_anim(&win, animation);
+            }
+        }
         if let Some(surface) = walked_surface {
             emit_surface(&win, Some(surface));
         }
@@ -1057,6 +1402,7 @@ fn toggle_pet(app: &AppHandle, item: &MenuItem<tauri::Wry>) {
             s.paused = true;
             s.walk_dir = 0.0;
             s.swing = None;
+            s.ceiling_web = None;
         }
         hide_swing_overlay(app);
         let _ = item.set_text("Hiện POBIY");
@@ -1139,15 +1485,25 @@ pub fn run() {
             activity_level: ActivityLevel::High,
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
+            ceiling_web_enabled: true,
+            ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
+            ceiling_web_break_chance: 10,
+            ceiling_edge_swing_enabled: true,
+            ceiling_edge_swing_chance: WEB_SWING_CHANCE_DEFAULT,
             paused: false,
             walk_dir: 0.0,
             swing: None,
+            ceiling_web: None,
             next_change: Instant::now(),
             rng: seed,
         })))
         .invoke_handler(tauri::generate_handler![
             pet_ready, drag_start, drag_end, get_settings, set_mode, set_insets, set_size,
-            set_wander, set_activity_level, set_web_swing_settings
+            set_wander,
+            set_activity_level,
+            set_web_swing_settings,
+            set_ceiling_web_settings,
+            set_ceiling_edge_swing_settings
         ])
         .setup(|app| {
             let saved = load_saved(app.handle());
@@ -1161,6 +1517,11 @@ pub fn run() {
                 s.activity_level = saved.activity_level;
                 s.web_swing_enabled = saved.web_swing_enabled;
                 s.web_swing_chance = saved.web_swing_chance.min(100);
+                s.ceiling_web_enabled = saved.ceiling_web_enabled;
+                s.ceiling_web_chance = saved.ceiling_web_chance.min(100);
+                s.ceiling_web_break_chance = saved.ceiling_web_break_chance.min(100);
+                s.ceiling_edge_swing_enabled = saved.ceiling_edge_swing_enabled;
+                s.ceiling_edge_swing_chance = saved.ceiling_edge_swing_chance.min(100);
             }
             #[cfg(windows)]
             match app.get_webview_window("main") {
@@ -1254,7 +1615,12 @@ mod walk_tests {
                 angular_velocity: target_direction
                     * web_swing_initial_speed(2200.0, center_y, release_y)
                     / length,
+                release_angle: 0.65,
                 target_surface,
+                target_x: 0.0,
+                target_y: 0.0,
+                target_length: 0.0,
+                reel_speed: 0.0,
             };
             let mut outcome = SwingStep::Tethered;
             for _ in 0..1000 {
@@ -1267,7 +1633,7 @@ mod walk_tests {
             assert_eq!(outcome, SwingStep::Released);
             let velocity_x = swing.length * swing.angle.cos() * swing.angular_velocity;
             let velocity_y = -swing.length * swing.angle.sin() * swing.angular_velocity;
-            assert!(target_direction * swing.angle >= WEB_SWING_RELEASE_ANGLE);
+            assert!(target_direction * swing.angle >= swing.release_angle);
             assert!(velocity_x * target_direction > 0.0);
             assert!(velocity_y < 0.0);
             assert_eq!(swing.angle.signum(), target_direction);

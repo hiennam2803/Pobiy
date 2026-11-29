@@ -16,6 +16,11 @@ interface View {
     activityLevel: ActivityLevel;
     webSwingEnabled: boolean;
     webSwingChance: number;
+    ceilingWebEnabled: boolean;
+    ceilingWebChance: number;
+    ceilingWebBreakChance: number;
+    ceilingEdgeSwingEnabled: boolean;
+    ceilingEdgeSwingChance: number;
 }
 
 const MINI_W = 360; // chiều rộng khung thu nhỏ (= kích thước thật của màn hình)
@@ -65,6 +70,29 @@ export default function Settings() {
             chance,
             commit,
         }).catch((error) => console.error("Không lưu được xác suất đu tơ", error));
+    };
+
+    const setCeilingWebSettings = (
+        enabled: boolean,
+        chance: number,
+        breakChance: number,
+        commit: boolean,
+    ) => {
+        setData((d) =>
+            (d ? { ...d, ceilingWebEnabled: enabled, ceilingWebChance: chance, ceilingWebBreakChance: breakChance } : d),
+        );
+        invoke("set_ceiling_web_settings", { enabled, chance, breakChance, commit }).catch((error) =>
+            console.error("Không lưu được cài đặt đu tơ từ trần", error),
+        );
+    };
+
+    const setCeilingEdgeSwingSettings = (enabled: boolean, chance: number, commit: boolean) => {
+        setData((d) =>
+            (d ? { ...d, ceilingEdgeSwingEnabled: enabled, ceilingEdgeSwingChance: chance } : d),
+        );
+        invoke("set_ceiling_edge_swing_settings", { enabled, chance, commit }).catch((error) =>
+            console.error("Không lưu được cài đặt đu từ trần sang cạnh", error),
+        );
     };
 
     const changeSize = (size: number, commit: boolean) => {
@@ -155,7 +183,7 @@ export default function Settings() {
                     checked={data.webSwingEnabled}
                     onChange={(e) => setWebSwingEnabled(e.target.checked)}
                 />
-                Cho phép nhện đu tơ
+                Cho phép nhện đu tơ từ tường
             </label>
             <div className="sizerow">
                 <label htmlFor="web-swing-chance">Xác suất</label>
@@ -173,7 +201,140 @@ export default function Settings() {
                 />
                 <b>{data.webSwingChance}%</b>
             </div>
-            <p className="hint">Neo tơ cách tường 1/3 trần; có lực đẩy nhẹ và nhả cách đỉnh cú đu khoảng 10px.</p>
+            <p className="hint">Nhện bám tường có thể đu về phía bên kia.</p>
+            <h2>Đu tơ từ trần</h2>
+            <label className="check">
+                <input
+                    type="checkbox"
+                    checked={data.ceilingWebEnabled}
+                    onChange={(e) =>
+                        setCeilingWebSettings(
+                            e.target.checked,
+                            data.ceilingWebChance,
+                            data.ceilingWebBreakChance,
+                            true,
+                        )
+                    }
+                />
+                Cho phép nhện thả tơ từ trần
+            </label>
+            <div className="sizerow">
+                <label htmlFor="ceiling-web-chance">Xác suất</label>
+                <input
+                    id="ceiling-web-chance"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={data.ceilingWebChance}
+                    disabled={!data.ceilingWebEnabled}
+                    onChange={(e) =>
+                        setCeilingWebSettings(
+                            data.ceilingWebEnabled,
+                            +e.target.value,
+                            data.ceilingWebBreakChance,
+                            false,
+                        )
+                    }
+                    onPointerUp={(e) =>
+                        setCeilingWebSettings(
+                            data.ceilingWebEnabled,
+                            +e.currentTarget.value,
+                            data.ceilingWebBreakChance,
+                            true,
+                        )
+                    }
+                    onKeyUp={(e) =>
+                        setCeilingWebSettings(
+                            data.ceilingWebEnabled,
+                            +e.currentTarget.value,
+                            data.ceilingWebBreakChance,
+                            true,
+                        )
+                    }
+                />
+                <b>{data.ceilingWebChance}%</b>
+            </div>
+            <div className="sizerow">
+                <label htmlFor="ceiling-web-break-chance">Tỷ lệ đứt dây</label>
+                <input
+                    id="ceiling-web-break-chance"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={data.ceilingWebBreakChance}
+                    disabled={!data.ceilingWebEnabled}
+                    onChange={(e) =>
+                        setCeilingWebSettings(
+                            data.ceilingWebEnabled,
+                            data.ceilingWebChance,
+                            +e.target.value,
+                            false,
+                        )
+                    }
+                    onPointerUp={(e) =>
+                        setCeilingWebSettings(
+                            data.ceilingWebEnabled,
+                            data.ceilingWebChance,
+                            +e.currentTarget.value,
+                            true,
+                        )
+                    }
+                    onKeyUp={(e) =>
+                        setCeilingWebSettings(
+                            data.ceilingWebEnabled,
+                            data.ceilingWebChance,
+                            +e.currentTarget.value,
+                            true,
+                        )
+                    }
+                />
+                <b>{data.ceilingWebBreakChance}%</b>
+            </div>
+            <p className="hint">Không chờ trước khi thả; dây dài tối đa 2/5 màn hình.</p>
+            <h2>Đu từ sàn lên trần</h2>
+            <label className="check">
+                <input
+                    type="checkbox"
+                    checked={data.ceilingEdgeSwingEnabled}
+                    onChange={(e) =>
+                        setCeilingEdgeSwingSettings(e.target.checked, data.ceilingEdgeSwingChance, true)
+                    }
+                />
+                Cho phép nhện bắn tơ từ sàn lên trần
+            </label>
+            <div className="sizerow">
+                <label htmlFor="ceiling-edge-swing-chance">Xác suất</label>
+                <input
+                    id="ceiling-edge-swing-chance"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={data.ceilingEdgeSwingChance}
+                    disabled={!data.ceilingEdgeSwingEnabled}
+                    onChange={(e) =>
+                        setCeilingEdgeSwingSettings(data.ceilingEdgeSwingEnabled, +e.target.value, false)
+                    }
+                    onPointerUp={(e) =>
+                        setCeilingEdgeSwingSettings(
+                            data.ceilingEdgeSwingEnabled,
+                            +e.currentTarget.value,
+                            true,
+                        )
+                    }
+                    onKeyUp={(e) =>
+                        setCeilingEdgeSwingSettings(
+                            data.ceilingEdgeSwingEnabled,
+                            +e.currentTarget.value,
+                            true,
+                        )
+                    }
+                />
+                <b>{data.ceilingEdgeSwingChance}%</b>
+            </div>
+            <p className="hint">Nhện chọn điểm neo ngẫu nhiên trong 2/3 giữa của trần; quỹ đạo được giữ trong vùng màn hình làm việc.</p>
         </div>
     );
 }

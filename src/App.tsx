@@ -6,7 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 // Frontend chỉ: hiển thị animation, xoay theo mặt bám, báo Rust khi bắt đầu/kết thúc kéo.
 
 type Surface = "floor" | "left" | "right" | "ceiling" | null;
-type Anim = "idle" | "roll" | "walk" | "swing";
+type Anim = "idle" | "roll" | "walk" | "swing" | "puzzled" | "angry";
 
 // ====== Cấu hình animation ======
 const IDLE_SHEET = "/idle_sheet.png";
@@ -22,6 +22,8 @@ const WALK_ASPECT = 256 / 331;
 const WALK_FRAME_MS = 60;
 
 const ROLL_GIF = "/roll.gif";
+const PUZZLED_GIF = "/puzzled.gif";
+const ANGRY_GIF = "/angry.gif";
 // ================================
 
 // Góc xoay hình theo mặt đang bám (chân luôn hướng vào mặt bám)
@@ -104,7 +106,7 @@ export default function App() {
 
   // Nạp trước ảnh để lúc đổi trạng thái không bị chớp trắng
   useEffect(() => {
-    [ROLL_GIF, IDLE_SHEET, WALK_SHEET].forEach((src) => {
+    [ROLL_GIF, PUZZLED_GIF, ANGRY_GIF, IDLE_SHEET, WALK_SHEET].forEach((src) => {
       new Image().src = src;
     });
   }, []);
@@ -156,14 +158,16 @@ export default function App() {
       onPointerCancel={onPointerUp}
     >
       <div
-        className="sprite"
+        className={`sprite${anim === "puzzled" || anim === "angry" ? " breaking" : ""}`}
         style={{
-          transform: `rotate(${anim === "swing" ? 180 : SURFACE_ROTATION[surface ?? "floor"]}deg)`,
+          transform: `rotate(${anim === "swing" ? 180 : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg)`,
         }}
       >
         {anim === "idle" && <IdleSprite />}
         {(anim === "walk" || anim === "swing") && <WalkSprite />}
         {anim === "roll" && <img src={ROLL_GIF} alt="POBIY" draggable={false} />}
+        {anim === "puzzled" && <img src={PUZZLED_GIF} alt="POBIY ngạc nhiên" draggable={false} />}
+        {anim === "angry" && <img src={ANGRY_GIF} alt="POBIY tức giận" draggable={false} />}
       </div>
     </div>
   );

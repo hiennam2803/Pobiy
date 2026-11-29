@@ -29,6 +29,9 @@ body,
   justify-content: center;
   transition: transform 0.15s ease-out;
 }
+.sprite.breaking {
+  transition: transform 0.45s ease-in-out;
+}
 
 .sprite img {
   width: 100%;
@@ -38,8 +41,8 @@ body,
   -webkit-user-drag: none;
 }
 /* ===== Cửa sổ cài đặt ===== */
-.settings { min-height: 100%; box-sizing: border-box; padding: 16px; background: #1b1d23; color: #e8e8ee;
-  font: 14px system-ui, sans-serif; overflow: auto; }
+.settings { height: 100%; box-sizing: border-box; padding: 16px; background: #1b1d23; color: #e8e8ee;
+  font: 14px system-ui, sans-serif; overflow-y: auto; overflow-x: hidden; }
 .settings h2 { margin: 12px 0 8px; font-size: 15px; }
 .settings .modes { display: flex; gap: 10px; }
 .settings .modes button { flex: 1; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px;
