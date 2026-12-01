@@ -1,9 +1,19 @@
-use crate::SwingLine;
+//! Overlay Windows vẽ sợi tơ.
+//!
+//! Cách làm cũ (cửa sổ phủ cả màn hình + xoá đen + vẽ GDI thẳng lên cửa sổ, luồng thức dậy mỗi 8ms)
+//! gây chớp tơ và tốn CPU. Cách mới:
+//! - cửa sổ layered chỉ to bằng khung bao của sợi tơ (vài chục nghìn pixel thay vì cả màn hình);
+//! - sợi tơ được vẽ vào bitmap 32-bit (alpha, khử răng cưa) rồi đưa lên màn hình MỘT LẦN bằng
+//!   `UpdateLayeredWindow` → không bao giờ có khung nửa vẽ nên không chớp;
+//! - cửa sổ chỉ hiện sau khi khung đầu tiên đã vẽ xong (không chớp lúc sinh tơ);
+//! - luồng ngủ hẳn khi không có việc, và gộp các lệnh vẽ dồn ứ (chỉ vẽ khung mới nhất).
+
+use crate::web_swing::SwingLine;
 use std::{
+    ffi::c_void,
     sync::{
-        atomic::{AtomicIsize, Ordering},
         mpsc::{self, Sender},
-        Mutex, OnceLock,
+        OnceLock,
     },
     thread,
     time::Duration,
@@ -11,33 +21,34 @@ use std::{
 use windows::{
     core::w,
     Win32::{
-        Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM},
+        Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM},
         Graphics::Gdi::{
-            BeginPaint, CreatePen, DeleteObject, EndPaint, InvalidateRect, LineTo, MoveToEx,
-            PatBlt, SelectObject, UpdateWindow, HGDIOBJ, BLACKNESS, PS_SOLID,
+            CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
+            SelectObject, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, DIB_RGB_COLORS, HBITMAP,
+            HDC, HGDIOBJ,
         },
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::{
-            CreateWindowExW, DefWindowProcW, DispatchMessageW, PeekMessageW, RegisterClassW,
-            SetLayeredWindowAttributes, SetWindowPos, ShowWindow, TranslateMessage, WNDCLASSW,
-            LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_COLORKEY, MSG, PM_REMOVE, SW_HIDE, SW_SHOWNA,
-            SWP_NOACTIVATE, SWP_SHOWWINDOW, WM_ERASEBKGND, WM_PAINT,
-            WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
-            WS_POPUP,
+            CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, PeekMessageW,
+            RegisterClassW, ShowWindow, TranslateMessage, UpdateLayeredWindow, MSG, PM_REMOVE,
+            SW_HIDE, SW_SHOWNA, ULW_ALPHA, WM_QUIT, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+            WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
         },
     },
 };
 
+/// Lề quanh khung bao để nét tơ không bị cắt.
+const PAD: i32 = 3;
+
 enum Command {
-    Show { x: i32, y: i32, width: i32, height: i32 },
+    /// Gốc (px vật lý) của work area; tơ được vẽ theo toạ độ tương đối với gốc này.
+    Area { x: i32, y: i32 },
     Draw(SwingLine),
     Hide,
     Exit,
 }
 
 static COMMANDS: OnceLock<Sender<Command>> = OnceLock::new();
-static WINDOW: AtomicIsize = AtomicIsize::new(0);
-static LINE: OnceLock<Mutex<Option<SwingLine>>> = OnceLock::new();
 
 fn commands() -> &'static Sender<Command> {
     COMMANDS.get_or_init(|| {
@@ -47,12 +58,11 @@ fn commands() -> &'static Sender<Command> {
     })
 }
 
-pub fn show(x: f64, y: f64, width: f64, height: f64) {
-    let _ = commands().send(Command::Show {
+/// Báo gốc work area (không hiện cửa sổ; cửa sổ chỉ hiện khi có khung tơ đầu tiên).
+pub fn show(x: f64, y: f64, _width: f64, _height: f64) {
+    let _ = commands().send(Command::Area {
         x: x.round() as i32,
         y: y.round() as i32,
-        width: width.round() as i32,
-        height: height.round() as i32,
     });
 }
 
@@ -76,62 +86,232 @@ pub fn shutdown() {
     }
 }
 
-fn run_overlay(rx: mpsc::Receiver<Command>) {
-    let hwnd = match create_overlay_window() {
-        Some(hwnd) => hwnd,
-        None => {
-            eprintln!("[POBIY] không tạo được native swing overlay");
+/// Bitmap 32-bit (BGRA, premultiplied) dùng lại giữa các khung; chỉ cấp lại khi cần to hơn.
+struct Canvas {
+    dc: HDC,
+    bitmap: HBITMAP,
+    old: HGDIOBJ,
+    bits: *mut u32,
+    cap_w: i32,
+    cap_h: i32,
+}
+
+impl Canvas {
+    unsafe fn new(w: i32, h: i32) -> Option<Canvas> {
+        let screen = GetDC(None);
+        let dc = CreateCompatibleDC(Some(screen));
+        let mut bmi = BITMAPINFO::default();
+        bmi.bmiHeader = BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            biHeight: -h, // top-down
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: 0, // BI_RGB
+            ..Default::default()
+        };
+        let mut bits: *mut c_void = std::ptr::null_mut();
+        let bitmap = CreateDIBSection(Some(screen), &bmi, DIB_RGB_COLORS, &mut bits, None, 0);
+        ReleaseDC(None, screen);
+        let bitmap = match bitmap {
+            Ok(b) if !bits.is_null() => b,
+            _ => {
+                let _ = DeleteDC(dc);
+                return None;
+            }
+        };
+        let old = SelectObject(dc, HGDIOBJ(bitmap.0));
+        Some(Canvas { dc, bitmap, old, bits: bits as *mut u32, cap_w: w, cap_h: h })
+    }
+
+    unsafe fn free(self) {
+        SelectObject(self.dc, self.old);
+        let _ = DeleteObject(HGDIOBJ(self.bitmap.0));
+        let _ = DeleteDC(self.dc);
+    }
+}
+
+struct Overlay {
+    hwnd: HWND,
+    area: (i32, i32),
+    canvas: Option<Canvas>,
+    visible: bool,
+}
+
+impl Overlay {
+    fn hide(&mut self) {
+        unsafe {
+            let _ = ShowWindow(self.hwnd, SW_HIDE);
+            if let Some(c) = self.canvas.take() {
+                c.free(); // trả bộ nhớ khi không vẽ tơ
+            }
+        }
+        self.visible = false;
+    }
+
+    fn draw(&mut self, line: SwingLine) {
+        let (ax, ay) = (line.anchor_x as f32, line.anchor_y as f32);
+        let (bx, by) = (line.pet_x as f32, line.pet_y as f32);
+        let min_x = ax.min(bx).floor() as i32 - PAD;
+        let min_y = ay.min(by).floor() as i32 - PAD;
+        let w = ax.max(bx).ceil() as i32 + PAD - min_x + 1;
+        let h = ay.max(by).ceil() as i32 + PAD - min_y + 1;
+        if w <= 0 || h <= 0 {
             return;
         }
-    };
-    WINDOW.store(hwnd.0 as isize, Ordering::Release);
 
-    loop {
-        match rx.recv_timeout(Duration::from_millis(8)) {
-            Ok(Command::Show { x, y, width, height }) => unsafe {
-                let _ = SetWindowPos(
-                    hwnd,
-                    None,
-                    x,
-                    y,
-                    width,
-                    height,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
-                let _ = ShowWindow(hwnd, SW_SHOWNA);
-            },
-            Ok(Command::Draw(line)) => {
-                *LINE.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(line);
-                unsafe {
-                    let _ = InvalidateRect(Some(hwnd), None, false);
-                    let _ = UpdateWindow(hwnd);
-                }
-            }
-            Ok(Command::Hide) => {
-                *LINE.get_or_init(|| Mutex::new(None)).lock().unwrap() = None;
-                unsafe { let _ = ShowWindow(hwnd, SW_HIDE); }
-            }
-            Ok(Command::Exit) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-        }
-
-        let mut msg = MSG::default();
         unsafe {
-            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
-                if msg.message == windows::Win32::UI::WindowsAndMessaging::WM_QUIT {
-                    WINDOW.store(0, Ordering::Release);
-                    return;
+            // Cấp lại bitmap (dư một chút) khi khung bao lớn hơn sức chứa.
+            let need_new = self.canvas.as_ref().map_or(true, |c| w > c.cap_w || h > c.cap_h);
+            if need_new {
+                let (cw, ch) = self
+                    .canvas
+                    .as_ref()
+                    .map_or((w + 64, h + 64), |c| ((w + 64).max(c.cap_w), (h + 64).max(c.cap_h)));
+                if let Some(old) = self.canvas.take() {
+                    old.free();
                 }
-                let _ = TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+                self.canvas = Canvas::new(cw, ch);
+            }
+            let Some(canvas) = self.canvas.as_ref() else { return };
+
+            let stride = canvas.cap_w as usize;
+            let pixels = std::slice::from_raw_parts_mut(canvas.bits, stride * canvas.cap_h as usize);
+            for row in 0..h as usize {
+                pixels[row * stride..row * stride + w as usize].fill(0);
+            }
+            draw_line(
+                pixels,
+                stride,
+                w,
+                h,
+                ax - min_x as f32,
+                ay - min_y as f32,
+                bx - min_x as f32,
+                by - min_y as f32,
+            );
+
+            let dst = POINT { x: self.area.0 + min_x, y: self.area.1 + min_y };
+            let size = SIZE { cx: w, cy: h };
+            let src = POINT { x: 0, y: 0 };
+            let blend = BLENDFUNCTION {
+                BlendOp: 0,             // AC_SRC_OVER
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: 1,         // AC_SRC_ALPHA (bitmap premultiplied)
+            };
+            let _ = UpdateLayeredWindow(
+                self.hwnd,
+                None,
+                Some(&dst as *const POINT),
+                Some(&size as *const SIZE),
+                Some(canvas.dc),
+                Some(&src as *const POINT),
+                COLORREF(0),
+                Some(&blend as *const BLENDFUNCTION),
+                ULW_ALPHA,
+            );
+            if !self.visible {
+                let _ = ShowWindow(self.hwnd, SW_SHOWNA); // hiện sau khi khung đầu đã vẽ xong
+                self.visible = true;
             }
         }
     }
+}
 
-    WINDOW.store(0, Ordering::Release);
+/// Vẽ đoạn thẳng dày ~2px, khử răng cưa, vào bộ đệm premultiplied BGRA.
+fn draw_line(px: &mut [u32], stride: usize, w: i32, h: i32, x0: f32, y0: f32, x1: f32, y1: f32) {
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let len = dx.hypot(dy);
+    let steps = ((len * 2.0).ceil() as i32).max(1);
+    for i in 0..=steps {
+        let t = i as f32 / steps as f32;
+        let (cx, cy) = (x0 + dx * t, y0 + dy * t);
+        let (fx, fy) = (cx.floor() as i32, cy.floor() as i32);
+        for yy in (fy - 1)..=(fy + 2) {
+            for xx in (fx - 1)..=(fx + 2) {
+                if xx < 0 || yy < 0 || xx >= w || yy >= h {
+                    continue;
+                }
+                let d = (xx as f32 + 0.5 - cx).hypot(yy as f32 + 0.5 - cy);
+                let a = ((1.5 - d).clamp(0.0, 1.0) * 255.0) as u32;
+                let idx = yy as usize * stride + xx as usize;
+                if a > (px[idx] >> 24) {
+                    // màu tơ (255, 245, 245), nhân sẵn alpha
+                    px[idx] = (a << 24) | (a << 16) | ((a * 245 / 255) << 8) | (a * 245 / 255);
+                }
+            }
+        }
+    }
+}
+
+fn pump_messages() -> bool {
+    let mut msg = MSG::default();
     unsafe {
-        let _ = ShowWindow(hwnd, SW_HIDE);
-        let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(hwnd);
+        while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+            if msg.message == WM_QUIT {
+                return false;
+            }
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    true
+}
+
+fn run_overlay(rx: mpsc::Receiver<Command>) {
+    let Some(hwnd) = create_overlay_window() else {
+        eprintln!("[POBIY] không tạo được native swing overlay");
+        return;
+    };
+    let mut ov = Overlay { hwnd, area: (0, 0), canvas: None, visible: false };
+    let mut next: Option<Command> = None;
+
+    loop {
+        let cmd = match next.take() {
+            Some(c) => c,
+            None => {
+                // Không có việc → ngủ lâu (chỉ thức để bơm message hệ thống thỉnh thoảng).
+                let wait = if ov.visible { Duration::from_millis(250) } else { Duration::from_secs(2) };
+                match rx.recv_timeout(wait) {
+                    Ok(c) => c,
+                    Err(mpsc::RecvTimeoutError::Timeout) => {
+                        if !pump_messages() {
+                            break;
+                        }
+                        continue;
+                    }
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+        };
+        match cmd {
+            Command::Area { x, y } => ov.area = (x, y),
+            Command::Draw(mut line) => {
+                // Gộp lệnh vẽ dồn ứ: chỉ vẽ khung mới nhất.
+                loop {
+                    match rx.try_recv() {
+                        Ok(Command::Draw(l)) => line = l,
+                        Ok(other) => {
+                            next = Some(other);
+                            break;
+                        }
+                        Err(_) => break,
+                    }
+                }
+                ov.draw(line);
+            }
+            Command::Hide => ov.hide(),
+            Command::Exit => break,
+        }
+        if !pump_messages() {
+            break;
+        }
+    }
+
+    ov.hide();
+    unsafe {
+        let _ = DestroyWindow(hwnd);
     }
 }
 
@@ -149,7 +329,7 @@ fn create_overlay_window() -> Option<HWND> {
         if RegisterClassW(&class) == 0 {
             return None;
         }
-        let hwnd = CreateWindowExW(
+        CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class_name,
             w!(""),
@@ -163,14 +343,7 @@ fn create_overlay_window() -> Option<HWND> {
             Some(instance),
             None,
         )
-        .ok()?;
-        let _ = SetLayeredWindowAttributes(
-            hwnd,
-            COLORREF(0),
-            255,
-            LAYERED_WINDOW_ATTRIBUTES_FLAGS(LWA_COLORKEY.0),
-        );
-        Some(hwnd)
+        .ok()
     }
 }
 
@@ -180,27 +353,5 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    match message {
-        WM_ERASEBKGND => LRESULT(1),
-        WM_PAINT => {
-            let mut paint = windows::Win32::Graphics::Gdi::PAINTSTRUCT::default();
-            let hdc = BeginPaint(hwnd, &mut paint);
-            let mut rect = RECT::default();
-            let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut rect);
-            let _ = PatBlt(hdc, 0, 0, rect.right, rect.bottom, BLACKNESS);
-
-            if let Some(line) = LINE.get().and_then(|line| *line.lock().unwrap()) {
-                let pen = CreatePen(PS_SOLID, 2, COLORREF(0x00_F5_F5_FF));
-                let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
-                let _ = MoveToEx(hdc, line.anchor_x.round() as i32, line.anchor_y.round() as i32, None);
-                let _ = LineTo(hdc, line.pet_x.round() as i32, line.pet_y.round() as i32);
-                let _ = SelectObject(hdc, old_pen);
-                let _ = DeleteObject(HGDIOBJ(pen.0));
-            }
-
-            let _ = EndPaint(hwnd, &paint);
-            LRESULT(0)
-        }
-        _ => DefWindowProcW(hwnd, message, wparam, lparam),
-    }
+    DefWindowProcW(hwnd, message, wparam, lparam)
 }

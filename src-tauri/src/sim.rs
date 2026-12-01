@@ -1,0 +1,132 @@
+//! Trạng thái mô phỏng của pet (`Sim`) và các tiện ích dùng chung (random, lập lịch nghỉ, wake).
+
+use crate::ceiling_web::CeilingWeb;
+use crate::config::*;
+use crate::geometry::Geo;
+use crate::physics::{Body, Bounds, Config};
+use crate::settings::{ActivityLevel, Insets};
+use crate::web_swing::WebSwing;
+use std::{
+    collections::VecDeque,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+pub(crate) struct Sim {
+    pub(crate) cfg: Config,
+    pub(crate) geo: Option<Geo>,
+    pub(crate) insets: Insets,
+    pub(crate) size: f64,
+    pub(crate) body: Body,
+    pub(crate) active: bool,
+    pub(crate) dragging: bool,
+    pub(crate) drag_offset: (f64, f64),
+    pub(crate) samples: VecDeque<(Instant, f64, f64)>,
+    pub(crate) last_tick: Instant,
+    // --- hành vi ---
+    pub(crate) wander: bool, // bật/tắt tự đi lại
+    pub(crate) activity_level: ActivityLevel,
+    pub(crate) web_swing_enabled: bool,
+    pub(crate) web_swing_chance: u8,
+    pub(crate) ceiling_web_enabled: bool,
+    pub(crate) ceiling_web_chance: u8,
+    pub(crate) ceiling_web_break_chance: u8,
+    pub(crate) ceiling_edge_swing_enabled: bool,
+    pub(crate) ceiling_edge_swing_chance: u8,
+    pub(crate) pet_fps: u16, // FPS vòng mô phỏng (cử động nhện)
+    pub(crate) web_fps: u16, // FPS vẽ sợi tơ
+    pub(crate) auto_pause: bool,   // cho phép tự ẩn khi toàn màn hình / khóa máy
+    pub(crate) auto_paused: bool,  // đang tự ẩn vì lý do trên (khác `paused` của tray)
+    pub(crate) paused: bool,  // pet đang ẩn trong tray
+    pub(crate) walk_dir: f64, // 0 = đứng yên, ±1 = hướng dọc theo mặt đang bám
+    pub(crate) swing: Option<WebSwing>,
+    pub(crate) ceiling_web: Option<CeilingWeb>,
+    pub(crate) next_change: Instant, // thời điểm đổi hành vi kế tiếp
+    pub(crate) rng: u64,
+}
+
+pub(crate) struct PetState(pub(crate) Mutex<Sim>);
+
+impl Sim {
+    pub(crate) fn new(seed: u64) -> Self {
+        Sim {
+            cfg: Config::default(),
+            geo: None,
+            insets: Insets::default(),
+            size: SIZE_DEFAULT,
+            body: Body::at(0.0, 0.0, 0.0, 0.0),
+            active: false,
+            dragging: false,
+            drag_offset: (0.0, 0.0),
+            samples: VecDeque::new(),
+            last_tick: Instant::now(),
+            wander: true,
+            activity_level: ActivityLevel::High,
+            web_swing_enabled: true,
+            web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
+            ceiling_web_enabled: true,
+            ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
+            ceiling_web_break_chance: 10,
+            ceiling_edge_swing_enabled: true,
+            ceiling_edge_swing_chance: WEB_SWING_CHANCE_DEFAULT,
+            pet_fps: PET_FPS_DEFAULT,
+            web_fps: WEB_FPS_DEFAULT,
+            auto_pause: true,
+            auto_paused: false,
+            paused: false,
+            walk_dir: 0.0,
+            swing: None,
+            ceiling_web: None,
+            next_change: Instant::now(),
+            rng: seed,
+        }
+    }
+
+    /// Đặt FPS (đã kẹp trong giới hạn). FPS thấp thì cho phép dt lớn hơn để chuyển động
+    /// không bị chậm lại (physics vẫn chặn dt tối đa để khỏi "nhảy cóc").
+    pub(crate) fn set_fps(&mut self, pet_fps: u16, web_fps: u16) {
+        self.pet_fps = pet_fps.clamp(PET_FPS_MIN, PET_FPS_MAX);
+        self.web_fps = web_fps.clamp(WEB_FPS_MIN, WEB_FPS_MAX);
+        self.cfg.max_dt = (1.5 / f64::from(self.pet_fps)).max(0.05);
+    }
+
+    pub(crate) fn bounds(&self) -> Option<Bounds> {
+        self.geo.map(|g| g.bounds(&self.insets))
+    }
+
+    /// Số ngẫu nhiên [0,1) bằng xorshift64 (không cần thêm thư viện).
+    pub(crate) fn rnd(&mut self) -> f64 {
+        let mut x = self.rng;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.rng = x;
+        (x >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    pub(crate) fn rand_dur(&mut self, min_s: f64, max_s: f64) -> Duration {
+        let r = self.rnd();
+        Duration::from_secs_f64(min_s + r * (max_s - min_s))
+    }
+
+    pub(crate) fn schedule_rest(&mut self, now: Instant) {
+        let multiplier = self.activity_level.rest_multiplier();
+        let d = self.rand_dur(REST_MIN_S * multiplier, REST_MAX_S * multiplier);
+        self.next_change = now + d;
+    }
+
+    /// Cho pet rơi lại từ vị trí hiện tại (sau khi đổi chế độ / vùng / size / hiện lại).
+    pub(crate) fn wake(&mut self) {
+        if self.dragging {
+            return;
+        }
+        self.swing = None;
+        self.ceiling_web = None;
+        self.body = Body::at(self.body.x, self.body.y, 0.0, 0.0);
+        self.active = true;
+        self.walk_dir = 0.0;
+        let now = Instant::now();
+        self.last_tick = now;
+        self.schedule_rest(now);
+    }
+}

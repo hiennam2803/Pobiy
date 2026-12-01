@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import ModelSettings from "./ModelSettings";
 
 type Mode = "bounce" | "stick";
 type ActivityLevel = "high" | "normal" | "lazy";
@@ -21,7 +22,14 @@ interface View {
     ceilingWebBreakChance: number;
     ceilingEdgeSwingEnabled: boolean;
     ceilingEdgeSwingChance: number;
+    petFps: number;
+    webFps: number;
+    autoPause: boolean;
+    autostart: boolean;
 }
+
+const FPS_MIN = 10;
+const FPS_MAX = 144;
 
 const MINI_W = 360; // chiều rộng khung thu nhỏ (= kích thước thật của màn hình)
 const PAD = 36;     // lề quanh khung thật, để kéo cạnh ra NGOÀI được
@@ -30,7 +38,7 @@ const INSET_MIN = -400;
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
 
 export default function Settings() {
-    const [page, setPage] = useState<"main" | "area">("main");
+    const [page, setPage] = useState<"main" | "area" | "models">("main");
     const [data, setData] = useState<View | null>(null);
 
     useEffect(() => {
@@ -95,12 +103,42 @@ export default function Settings() {
         );
     };
 
+    const changeFps = (petFps: number, webFps: number, commit: boolean) => {
+        setData((d) => (d ? { ...d, petFps, webFps } : d));
+        invoke("set_fps", { petFps, webFps, commit }).catch((error) =>
+            console.error("Không lưu được FPS", error),
+        );
+    };
+
+    const setAutoPause = (enabled: boolean) => {
+        setData((d) => (d ? { ...d, autoPause: enabled } : d));
+        void invoke("set_auto_pause", { enabled });
+    };
+
+    const setAutostart = (enabled: boolean) => {
+        setData((d) => (d ? { ...d, autostart: enabled } : d));
+        invoke<boolean>("set_autostart", { enabled })
+            .then((actual) => setData((d) => (d ? { ...d, autostart: actual } : d)))
+            .catch((error) => {
+                console.error("Không đổi được tự khởi động", error);
+                setData((d) => (d ? { ...d, autostart: !enabled } : d));
+            });
+    };
+
     const changeSize = (size: number, commit: boolean) => {
         setData((d) => (d ? { ...d, petSize: size } : d));
         invoke<[number, number]>("set_size", { size, commit })
             .then(([w, h]) => setData((d) => (d ? { ...d, petW: w, petH: h } : d)))
             .catch(() => { });
     };
+
+    if (page === "models") {
+        return (
+            <div className="settings">
+                <ModelSettings onBack={() => setPage("main")} />
+            </div>
+        );
+    }
 
     if (page === "area") {
         return (
@@ -114,6 +152,11 @@ export default function Settings() {
 
     return (
         <div className="settings">
+            <h2>Mô hình nhân vật</h2>
+            <button className="wide" onClick={() => setPage("models")}>
+                Thay model, thêm model mới →
+            </button>
+
             <h2>Chế độ di chuyển</h2>
             <div className="modes">
                 <button className={data.mode === "bounce" ? "on" : ""} onClick={() => setMode("bounce")}>
@@ -144,6 +187,56 @@ export default function Settings() {
                 />
                 <b>{data.petSize}px</b>
             </div>
+            <h2>Hệ thống</h2>
+            <label className="check">
+                <input
+                    type="checkbox"
+                    checked={data.autostart}
+                    onChange={(e) => setAutostart(e.target.checked)}
+                />
+                Tự khởi động cùng Windows
+            </label>
+            <label className="check">
+                <input
+                    type="checkbox"
+                    checked={data.autoPause}
+                    onChange={(e) => setAutoPause(e.target.checked)}
+                />
+                Tự ẩn khi có ứng dụng toàn màn hình hoặc khi khóa máy
+            </label>
+            <p className="hint">Khi ẩn, pet dừng hẳn nên gần như không tốn CPU; hết toàn màn hình thì tự hiện lại. Tự khởi động chỉ đúng với bản đã cài (build), không phải bản chạy `tauri dev`.</p>
+            <h2>Hiệu năng (FPS)</h2>
+            <div className="sizerow">
+                <label htmlFor="pet-fps">Nhện</label>
+                <input
+                    id="pet-fps"
+                    type="range"
+                    min={FPS_MIN}
+                    max={FPS_MAX}
+                    step={1}
+                    value={data.petFps}
+                    onChange={(e) => changeFps(+e.target.value, data.webFps, false)}
+                    onPointerUp={(e) => changeFps(+e.currentTarget.value, data.webFps, true)}
+                    onKeyUp={(e) => changeFps(+e.currentTarget.value, data.webFps, true)}
+                />
+                <b>{data.petFps} FPS</b>
+            </div>
+            <div className="sizerow">
+                <label htmlFor="web-fps">Tơ nhện</label>
+                <input
+                    id="web-fps"
+                    type="range"
+                    min={FPS_MIN}
+                    max={FPS_MAX}
+                    step={1}
+                    value={data.webFps}
+                    onChange={(e) => changeFps(data.petFps, +e.target.value, false)}
+                    onPointerUp={(e) => changeFps(data.petFps, +e.currentTarget.value, true)}
+                    onKeyUp={(e) => changeFps(data.petFps, +e.currentTarget.value, true)}
+                />
+                <b>{data.webFps} FPS</b>
+            </div>
+            <p className="hint">FPS thấp hơn thì tốn ít CPU hơn. Mặc định 60; thử 30 nếu muốn nhẹ hơn nữa.</p>
             <h2>Hành vi</h2>
             <div className="activity-levels" role="group" aria-label="Mức hoạt động">
                 <button

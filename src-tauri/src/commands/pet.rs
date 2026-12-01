@@ -1,0 +1,128 @@
+//! Lệnh liên quan trực tiếp tới pet: khởi tạo, kéo, thả.
+
+use crate::config::*;
+use crate::events::{emit_anim, emit_surface};
+use crate::geometry::{apply_size, geometry, put};
+use crate::models::ModelState;
+use crate::overlay::hide_swing_overlay;
+use crate::physics::{limit_speed, Body};
+use crate::sim::PetState;
+#[cfg(windows)]
+use crate::window_frame::remove_dwm_frame;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, State, WebviewWindow};
+
+#[tauri::command]
+pub fn pet_ready(
+    window: WebviewWindow,
+    state: State<PetState>,
+    models: State<ModelState>,
+) -> Result<(), String> {
+    let size = state.0.lock().unwrap().size;
+    // cửa sổ nới theo scale lớn nhất của model đang dùng để hình không bị cắt
+    let side = models.0.lock().unwrap().window_side(size);
+    apply_size(&window, side);
+
+    let geo = geometry(&window).ok_or("không đọc được kích thước cửa sổ/màn hình")?;
+    eprintln!(
+        "[POBIY] đo 1 lần: scale={} cửa sổ={:.1}x{:.1} work_area={:.0}x{:.0}",
+        geo.scale, geo.pw, geo.ph, geo.width, geo.height
+    );
+    let b = geo.bounds(&state.0.lock().unwrap().insets);
+    let (x, y) = (b.min_x + (b.max_x - b.min_x) / 2.0, b.min_y + START_Y_MARGIN);
+    put(&window, geo.scale, x, y);
+    window.show().map_err(|e| e.to_string())?;
+    let _ = window.set_shadow(false);
+    #[cfg(windows)]
+    remove_dwm_frame(&window, "sau show");
+
+    {
+        let mut s = state.0.lock().unwrap();
+        s.geo = Some(geo);
+        s.body = Body::at(x, y, 0.0, 0.0);
+        s.dragging = false;
+        s.active = true;
+        s.walk_dir = 0.0;
+        let now = Instant::now();
+        s.last_tick = now;
+        s.schedule_rest(now);
+    }
+    emit_surface(&window, None);
+    emit_anim(&window, "idle");
+    Ok(())
+}
+
+/// Người dùng bấm (không kéo) vào pet: dừng đi lại để phản ứng, và nghỉ ít nhất `hold_ms`
+/// trước khi hành vi tự động chạy tiếp. Trả `false` nếu lúc này không nên phản ứng
+/// (đang cầm, đang đu tơ/thả dây, hoặc đang rơi).
+#[tauri::command]
+pub fn pet_poke(window: WebviewWindow, state: State<PetState>, hold_ms: u64) -> bool {
+    {
+        let mut s = state.0.lock().unwrap();
+        if s.dragging || s.swing.is_some() || s.ceiling_web.is_some() || !s.body.settled {
+            return false;
+        }
+        let now = Instant::now();
+        s.walk_dir = 0.0;
+        s.active = false;
+        s.schedule_rest(now);
+        s.next_change = s.next_change.max(now + Duration::from_millis(hold_ms.min(10_000)));
+    }
+    emit_anim(&window, "idle");
+    true
+}
+
+#[tauri::command]
+pub fn drag_start(app: AppHandle, window: WebviewWindow, state: State<PetState>) {
+    let (Ok(cur), Ok(pos)) = (window.cursor_position(), window.outer_position()) else {
+        return;
+    };
+    {
+        let mut s = state.0.lock().unwrap();
+        let Some(geo) = s.geo else { return }; // dùng số đo đã cache, không đo lại
+        let (px, py) = (pos.x as f64 / geo.scale, pos.y as f64 / geo.scale);
+        s.drag_offset = (cur.x / geo.scale - px, cur.y / geo.scale - py);
+        s.body = Body::at(px, py, 0.0, 0.0);
+        s.samples.clear();
+        s.samples.push_back((Instant::now(), px, py));
+        s.dragging = true;
+        s.active = true;
+        s.walk_dir = 0.0; // đang đi mà bị cầm thì thôi đi
+        s.swing = None;
+        s.ceiling_web = None;
+        s.last_tick = Instant::now();
+    }
+    hide_swing_overlay(&app);
+    emit_surface(&window, None);
+    emit_anim(&window, "idle"); // đang bị cầm thì đứng yên
+}
+
+#[tauri::command]
+pub fn drag_end(window: WebviewWindow, state: State<PetState>) {
+    {
+        let mut s = state.0.lock().unwrap();
+        if !s.dragging {
+            return;
+        }
+        let now = Instant::now();
+        let (mut vx, mut vy) = (0.0, 0.0);
+        if s.samples.len() >= 2 {
+            let (t0, x0, y0) = *s.samples.front().unwrap();
+            let (t1, x1, y1) = *s.samples.back().unwrap();
+            let fresh = now.duration_since(t1).as_millis() <= THROW_WINDOW_MS;
+            let dt = t1.duration_since(t0).as_secs_f64();
+            if fresh && dt > 0.008 {
+                vx = (x1 - x0) / dt * THROW_SCALE;
+                vy = (y1 - y0) / dt * THROW_SCALE;
+            }
+        }
+        (vx, vy) = limit_speed(vx, vy, s.cfg.max_speed);
+        s.body = Body::at(s.body.x, s.body.y, vx, vy);
+        s.samples.clear();
+        s.dragging = false;
+        s.active = true;
+        s.last_tick = now;
+    }
+    emit_surface(&window, None);
+    emit_anim(&window, "roll"); // buông ra thì lăn
+}
