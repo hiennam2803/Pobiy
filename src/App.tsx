@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { assetUrl, type IdleAction, type ModelView } from "./models";
@@ -8,7 +8,7 @@ import { assetUrl, type IdleAction, type ModelView } from "./models";
 // src-tauri/src/models.rs), xoay theo mặt bám, báo Rust khi bắt đầu/kết thúc kéo.
 
 type Surface = "floor" | "left" | "right" | "ceiling" | null;
-type Anim = "idle" | "roll" | "walk" | "swing" | "puzzled" | "angry" | "scare";
+type Anim = "idle" | "roll" | "walk" | "swing" | "puzzled" | "angry" | "scare" | "drowsy" | "sleep";
 
 // Góc xoay hình theo mặt đang bám (chân luôn hướng vào mặt bám)
 const SURFACE_ROTATION: Record<NonNullable<Surface>, number> = {
@@ -60,6 +60,60 @@ function AnimPic(props: { model: ModelView; path: string | null; scale: number; 
   const { model, path, scale, alt } = props;
   if (!path) return <Still model={model} />;
   return <Pic src={assetUrl(path, model.rev)} percent={percentOf(model, scale)} alt={alt} />;
+}
+
+/** Sau chừng này (ms), GIF lặp mãi (ngủ/buồn ngủ) được đóng băng thành 1 khung hình. */
+const FREEZE_MS = 6000;
+
+/**
+ * GIF lặp vô tận (buồn ngủ/ngủ): chạy FREEZE_MS rồi chụp khung đang hiện vào canvas và gỡ ảnh động,
+ * để WebView ngừng giải mã/vẽ lại liên tục suốt đêm (tiết kiệm CPU/GPU). Chụp lỗi thì cứ để GIF chạy.
+ */
+function FrozenAnim(props: { model: ModelView; path: string | null; scale: number; alt: string }) {
+  const { model, path, scale, alt } = props;
+  const imgRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [frame, setFrame] = useState<ImageBitmap | null>(null);
+  const src = path ? assetUrl(path, model.rev) : null;
+
+  useEffect(() => {
+    setFrame(null);
+    if (!src) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const img = imgRef.current;
+      if (!img || !img.complete || img.naturalWidth === 0) return;
+      try {
+        const bmp = await createImageBitmap(img);
+        if (cancelled) bmp.close();
+        else setFrame(bmp);
+      } catch {
+        /* giữ GIF chạy */
+      }
+    }, FREEZE_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [src]);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!frame || !canvas) return;
+    canvas.width = frame.width;
+    canvas.height = frame.height;
+    canvas.getContext("2d")?.drawImage(frame, 0, 0);
+    return () => frame.close();
+  }, [frame]);
+
+  if (!src) return <Still model={model} />;
+  const percent = percentOf(model, scale);
+  const style = { width: `${percent}%`, height: `${percent}%` };
+  return frame ? (
+    <canvas ref={canvasRef} style={style} aria-label={alt} />
+  ) : (
+    <img ref={imgRef} src={src} alt={alt} draggable={false} style={style} />
+  );
 }
 
 /**
@@ -144,7 +198,7 @@ export default function App() {
   // Nạp trước ảnh của model để lúc đổi trạng thái không bị chớp trắng
   useEffect(() => {
     if (!model) return;
-    [model.idlePng, model.walk, model.roll, model.puzzled, model.angry, model.scare].forEach((path) => {
+    [model.idlePng, model.walk, model.roll, model.puzzled, model.angry, model.scare, model.drowsy, model.sleep].forEach((path) => {
       if (path) new Image().src = assetUrl(path, model.rev);
     });
   }, [model]);
@@ -297,6 +351,18 @@ export default function App() {
         )}
         {model && anim === "scare" && (
           <AnimPic model={model} path={model.scare} scale={model.scaleScare} alt="POBIY sợ hãi" />
+        )}
+        {model && anim === "drowsy" && (
+          // thiếu drowsy.gif thì dùng sleep.gif; không có nữa thì AnimPic rơi về PNG đứng yên
+          <FrozenAnim
+            model={model}
+            path={model.drowsy ?? model.sleep}
+            scale={model.drowsy ? model.scaleDrowsy : model.scaleSleep}
+            alt="POBIY buồn ngủ"
+          />
+        )}
+        {model && anim === "sleep" && (
+          <FrozenAnim model={model} path={model.sleep} scale={model.scaleSleep} alt="POBIY ngủ" />
         )}
         {model && anim === "angry" && (
           <AnimPic model={model} path={model.angry} scale={model.scaleAngry} alt="POBIY tức giận" />

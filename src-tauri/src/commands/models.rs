@@ -84,7 +84,7 @@ pub fn delete_model(app: AppHandle, id: u32) -> Result<ModelsView, String> {
 
 /// Nhận file thả vào một ô. Dữ liệu file đi thẳng dạng nhị phân (không qua JSON);
 /// thông tin ô nằm ở header: `x-model-id`, `x-slot` (idle_png | idle_gif | walk | roll |
-/// puzzled | angry | scare), `x-index` (chỉ với idle_gif; = số hiện có + 1 là thêm động tác mới).
+/// puzzled | angry | scare | drowsy | sleep), `x-index` (chỉ với idle_gif; = số hiện có + 1 là thêm động tác mới).
 #[tauri::command]
 pub fn import_model_file(
     app: AppHandle,

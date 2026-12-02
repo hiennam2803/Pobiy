@@ -26,6 +26,12 @@ interface View {
     webFps: number;
     autoPause: boolean;
     autostart: boolean;
+    windowPerch: boolean;
+    sleepEnabled: boolean;
+    sleepIdleMin: number;
+    nightSleep: boolean;
+    nightStart: number;
+    nightEnd: number;
 }
 
 const FPS_MIN = 10;
@@ -110,6 +116,26 @@ export default function Settings() {
         );
     };
 
+    const setWindowPerch = (enabled: boolean) => {
+        setData((d) => (d ? { ...d, windowPerch: enabled } : d));
+        void invoke("set_window_perch", { enabled });
+    };
+
+    const changeSleep = (
+        patch: Partial<Pick<View, "sleepEnabled" | "sleepIdleMin" | "nightSleep" | "nightStart" | "nightEnd">>,
+    ) => {
+        if (!data) return;
+        const next = { ...data, ...patch };
+        setData(next);
+        void invoke("set_sleep_settings", {
+            enabled: next.sleepEnabled,
+            idleMin: next.sleepIdleMin,
+            nightSleep: next.nightSleep,
+            nightStart: next.nightStart,
+            nightEnd: next.nightEnd,
+        });
+    };
+
     const setAutoPause = (enabled: boolean) => {
         setData((d) => (d ? { ...d, autoPause: enabled } : d));
         void invoke("set_auto_pause", { enabled });
@@ -187,6 +213,75 @@ export default function Settings() {
                 />
                 <b>{data.petSize}px</b>
             </div>
+            <h2>Cửa sổ và giấc ngủ</h2>
+            <label className="check">
+                <input
+                    type="checkbox"
+                    checked={data.windowPerch}
+                    onChange={(e) => setWindowPerch(e.target.checked)}
+                />
+                Đáp lên mép trên cửa sổ đang mở (khi rơi hoặc đu tơ xong)
+            </label>
+            <label className="check">
+                <input
+                    type="checkbox"
+                    checked={data.sleepEnabled}
+                    onChange={(e) => changeSleep({ sleepEnabled: e.target.checked })}
+                />
+                Cho phép buồn ngủ / ngủ
+            </label>
+            <div className="sizerow">
+                <label htmlFor="sleep-idle">Buồn ngủ sau</label>
+                <input
+                    id="sleep-idle"
+                    type="number"
+                    min={0}
+                    max={600}
+                    disabled={!data.sleepEnabled}
+                    value={data.sleepIdleMin}
+                    onChange={(e) =>
+                        changeSleep({ sleepIdleMin: Math.max(0, Math.min(600, Math.round(+e.target.value) || 0)) })
+                    }
+                />
+                <b>phút không ai chạm (0 = tắt)</b>
+            </div>
+            <label className="check">
+                <input
+                    type="checkbox"
+                    checked={data.nightSleep}
+                    disabled={!data.sleepEnabled}
+                    onChange={(e) => changeSleep({ nightSleep: e.target.checked })}
+                />
+                Ngủ ban đêm
+            </label>
+            <div className="sizerow">
+                <label htmlFor="night-start">Từ</label>
+                <input
+                    id="night-start"
+                    type="number"
+                    min={0}
+                    max={23}
+                    disabled={!data.sleepEnabled || !data.nightSleep}
+                    value={data.nightStart}
+                    onChange={(e) =>
+                        changeSleep({ nightStart: Math.max(0, Math.min(23, Math.round(+e.target.value) || 0)) })
+                    }
+                />
+                <label htmlFor="night-end">giờ, đến</label>
+                <input
+                    id="night-end"
+                    type="number"
+                    min={0}
+                    max={23}
+                    disabled={!data.sleepEnabled || !data.nightSleep}
+                    value={data.nightEnd}
+                    onChange={(e) =>
+                        changeSleep({ nightEnd: Math.max(0, Math.min(23, Math.round(+e.target.value) || 0)) })
+                    }
+                />
+                <b>giờ</b>
+            </div>
+            <p className="hint">Bấm hoặc nhấc pet lên là nó tỉnh. Khung giờ có thể qua nửa đêm (ví dụ 23 → 6). Ngủ và buồn ngủ cần thêm sleep.gif / drowsy.gif ở Cài đặt → Mô hình nhân vật.</p>
             <h2>Hệ thống</h2>
             <label className="check">
                 <input

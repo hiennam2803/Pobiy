@@ -3,6 +3,7 @@
 
 use crate::ceiling_web::step_ceiling_web;
 use crate::config::*;
+use crate::perf;
 use crate::events::{emit_anim, emit_surface, TickEvents};
 use crate::geometry::{put, Geo};
 use crate::overlay::{hide_swing_overlay, setup_swing_overlay};
@@ -41,8 +42,15 @@ fn step_drag(
 
 /// Rơi / nảy / trượt theo vật lý.
 fn step_physics(s: &mut Sim, b: &Bounds, now: Instant, dt: f64, ev: &mut TickEvents) {
+    let prev = (s.body.x, s.body.y);
+    let was_settled = s.body.settled;
     s.body = step(&s.body, dt, b, &s.cfg);
+    // vừa rơi cắt qua mép trên một cửa sổ đang mở → đáp lên đó
+    let landed_on_window = s.try_land_on_window(prev, now);
     if s.body.settled {
+        if !was_settled && !landed_on_window {
+            s.platform = None; // vừa đáp xuống sàn thật
+        }
         s.active = false;
         s.schedule_rest(now); // vừa đáp xuống → nghỉ một lát rồi mới đi
         ev.settled_surface = Some(s.body.surface.map(|f| f.as_str()));
@@ -148,6 +156,7 @@ pub(crate) fn spawn(app: AppHandle) {
             let cursor = if dragging { win.cursor_position().ok() } else { None };
 
             let mut ev = TickEvents::default();
+            let mut walking = false;
             let (scale, x, y) = {
                 let mut s = state.0.lock().unwrap();
                 let Some(geo) = s.geo else {
@@ -167,7 +176,10 @@ pub(crate) fn spawn(app: AppHandle) {
                 } else if let Some(swing) = s.swing.take() {
                     step_swing(&mut s, swing, &geo, &b, now, dt, &mut ev);
                 } else if s.walk_dir != 0.0 && s.body.settled {
-                    step_walk(&mut s, &geo, &b, dt, &mut ev);
+                    // đứng trên mép cửa sổ thì đi trong phạm vi mép đó
+                    let wb = s.effective_bounds().unwrap_or(b);
+                    walking = true;
+                    step_walk(&mut s, &geo, &wb, dt, &mut ev);
                 } else {
                     step_physics(&mut s, &b, now, dt, &mut ev);
                 }
@@ -176,6 +188,7 @@ pub(crate) fn spawn(app: AppHandle) {
 
             let pos = ((x * scale).round() as i32, (y * scale).round() as i32);
             if last_pos != Some(pos) {
+                let _t = perf::time(&perf::PUT_US);
                 put(&win, scale, x, y);
                 last_pos = Some(pos);
             }
@@ -191,8 +204,13 @@ pub(crate) fn spawn(app: AppHandle) {
             }
             publish(&app, &win, scale, swing_started, draw_web, ev);
 
+            perf::add(&perf::LOOP_N, 1);
+            perf::add(&perf::LOOP_US, frame_start.elapsed().as_micros() as u64);
+
             // Ngủ phần còn lại của khung hình (trừ thời gian đã làm việc).
-            let frame: Duration = pet_frame(pet_fps);
+            // chỉ đang đi bộ thì hạ xuống WALK_FPS_CAP: ít lần SetWindowPos hơn, mắt thường không phân biệt
+            let fps = if walking { pet_fps.min(WALK_FPS_CAP) } else { pet_fps };
+            let frame: Duration = pet_frame(fps);
             let spent = frame_start.elapsed();
             if spent < frame {
                 std::thread::sleep(frame - spent);

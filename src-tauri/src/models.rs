@@ -2,7 +2,7 @@
 //!
 //! Mỗi model gồm (CHỈ PNG và GIF):
 //! `idle.png` (bắt buộc), `idle_1.gif`, `idle_2.gif`... (động tác đứng yên, đánh số liên tục),
-//! `walk.gif`, `roll.gif`, `puzzled.gif`, `angry.gif`, `scare.gif`.
+//! `walk.gif`, `roll.gif`, `puzzled.gif`, `angry.gif`, `scare.gif`, `drowsy.gif`, `sleep.gif`.
 //! Module này không đụng tới cửa sổ; chỉ `init` dùng `AppHandle` để tìm thư mục cấu hình.
 
 use crate::config::SIZE_MIN;
@@ -88,10 +88,14 @@ pub(crate) enum Slot {
     Angry,
     /// Sợ hãi: chạy khi người dùng nhấc/cầm pet lên.
     Scare,
+    /// Buồn ngủ: lâu không ai chạm vào pet.
+    Drowsy,
+    /// Ngủ: ban đêm.
+    Sleep,
 }
 
 impl Slot {
-    /// `name` = idle_png | idle_gif | walk | roll | puzzled | angry | scare; `index` chỉ cần cho idle_gif.
+    /// `name` = idle_png | idle_gif | walk | roll | puzzled | angry | scare | drowsy | sleep; `index` chỉ cần cho idle_gif.
     pub(crate) fn parse(name: &str, index: Option<u32>) -> Result<Slot, String> {
         match name {
             "idle_png" => Ok(Slot::IdlePng),
@@ -104,6 +108,8 @@ impl Slot {
             "puzzled" => Ok(Slot::Puzzled),
             "angry" => Ok(Slot::Angry),
             "scare" => Ok(Slot::Scare),
+            "drowsy" => Ok(Slot::Drowsy),
+            "sleep" => Ok(Slot::Sleep),
             other => Err(format!("Ô ảnh không tồn tại: {other}")),
         }
     }
@@ -117,6 +123,8 @@ impl Slot {
             Slot::Puzzled => "puzzled.gif".into(),
             Slot::Angry => "angry.gif".into(),
             Slot::Scare => "scare.gif".into(),
+            Slot::Drowsy => "drowsy.gif".into(),
+            Slot::Sleep => "sleep.gif".into(),
         }
     }
 
@@ -136,6 +144,8 @@ impl Slot {
             Slot::Puzzled => "Ngạc nhiên".into(),
             Slot::Angry => "Tức giận".into(),
             Slot::Scare => "Sợ hãi".into(),
+            Slot::Drowsy => "Buồn ngủ".into(),
+            Slot::Sleep => "Ngủ".into(),
         }
     }
 }
@@ -249,6 +259,8 @@ pub struct ModelConfig {
     pub(crate) scale_puzzled: f64,
     pub(crate) scale_angry: f64,
     pub(crate) scale_scare: f64,
+    pub(crate) scale_drowsy: f64,
+    pub(crate) scale_sleep: f64,
     /// Scale riêng của từng `idle_N.gif` (phần tử i ứng với idle_{i+1}.gif).
     pub(crate) idle_gif_scales: Vec<f64>,
     pub(crate) idle_wait_min_s: f64,
@@ -270,6 +282,8 @@ impl Default for ModelConfig {
             scale_puzzled: 1.0,
             scale_angry: 1.0,
             scale_scare: 1.0,
+            scale_drowsy: 1.0,
+            scale_sleep: 1.0,
             idle_gif_scales: Vec::new(),
             idle_wait_min_s: WAIT_DEFAULT_MIN_S,
             idle_wait_max_s: WAIT_DEFAULT_MAX_S,
@@ -311,6 +325,8 @@ impl ModelConfig {
         self.scale_puzzled = fix_scale(self.scale_puzzled);
         self.scale_angry = fix_scale(self.scale_angry);
         self.scale_scare = fix_scale(self.scale_scare);
+        self.scale_drowsy = fix_scale(self.scale_drowsy);
+        self.scale_sleep = fix_scale(self.scale_sleep);
         self.idle_gif_scales.resize(idle_count, 1.0);
         for s in &mut self.idle_gif_scales {
             *s = fix_scale(*s);
@@ -337,6 +353,8 @@ struct ModelFiles {
     has_puzzled: bool,
     has_angry: bool,
     has_scare: bool,
+    has_drowsy: bool,
+    has_sleep: bool,
 }
 
 /// Scale tổng lớn nhất trong các hình model thật sự dùng (PNG luôn tính vì là hình dự phòng).
@@ -356,6 +374,12 @@ fn max_total_scale(c: &ModelConfig, f: &ModelFiles) -> f64 {
     }
     if f.has_scare {
         m = m.max(c.scale_scare);
+    }
+    if f.has_drowsy {
+        m = m.max(c.scale_drowsy);
+    }
+    if f.has_sleep {
+        m = m.max(c.scale_sleep);
     }
     for s in c.idle_gif_scales.iter().take(f.idle_count) {
         m = m.max(*s);
@@ -384,6 +408,8 @@ pub struct ModelView {
     pub(crate) puzzled: Option<String>,
     pub(crate) angry: Option<String>,
     pub(crate) scare: Option<String>,
+    pub(crate) drowsy: Option<String>,
+    pub(crate) sleep: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -471,6 +497,8 @@ impl ModelStore {
             store.models.insert(0, ModelConfig::new(DEFAULT_MODEL_ID, "POBIY"));
             store.seed_default_files();
         }
+        #[cfg(has_scare_seed)]
+        store.seed_scare_once();
         for i in 0..store.models.len() {
             let count = store.scan(store.models[i].id).idle_count;
             store.models[i].sanitize(count);
@@ -534,6 +562,23 @@ impl ModelStore {
         }
     }
 
+    /// Bản đã cài từ trước đã có model_1 nên `seed_default_files` không chạy lại → chưa có
+    /// `scare.gif`. Chép bổ sung ĐÚNG MỘT LẦN (đánh dấu bằng file `.scare_seeded`) để nếu người dùng
+    /// xóa scare.gif trong Cài đặt thì lần mở sau không bị chép lại.
+    #[cfg(has_scare_seed)]
+    fn seed_scare_once(&self) {
+        let marker = self.root.join(".scare_seeded");
+        if marker.is_file() {
+            return;
+        }
+        let dir = self.model_dir(DEFAULT_MODEL_ID);
+        let target = dir.join(Slot::Scare.file_name());
+        if dir.is_dir() && !target.is_file() {
+            let _ = fs::write(&target, SEED_SCARE);
+        }
+        let _ = fs::write(marker, b"1");
+    }
+
     fn scan(&self, id: u32) -> ModelFiles {
         let dir = self.model_dir(id);
         let mut idle_count = 0usize;
@@ -548,6 +593,8 @@ impl ModelStore {
             has_puzzled: dir.join(Slot::Puzzled.file_name()).is_file(),
             has_angry: dir.join(Slot::Angry.file_name()).is_file(),
             has_scare: dir.join(Slot::Scare.file_name()).is_file(),
+            has_drowsy: dir.join(Slot::Drowsy.file_name()).is_file(),
+            has_sleep: dir.join(Slot::Sleep.file_name()).is_file(),
         }
     }
 
@@ -779,6 +826,8 @@ impl ModelStore {
             puzzled: files.has_puzzled.then(|| path(Slot::Puzzled)),
             angry: files.has_angry.then(|| path(Slot::Angry)),
             scare: files.has_scare.then(|| path(Slot::Scare)),
+            drowsy: files.has_drowsy.then(|| path(Slot::Drowsy)),
+            sleep: files.has_sleep.then(|| path(Slot::Sleep)),
         }
     }
 }
@@ -844,6 +893,10 @@ mod tests {
         assert_eq!(Slot::Puzzled.file_name(), "puzzled.gif");
         assert_eq!(Slot::parse("scare", None), Ok(Slot::Scare));
         assert_eq!(Slot::Scare.file_name(), "scare.gif");
+        assert_eq!(Slot::parse("drowsy", None), Ok(Slot::Drowsy));
+        assert_eq!(Slot::Drowsy.file_name(), "drowsy.gif");
+        assert_eq!(Slot::parse("sleep", None), Ok(Slot::Sleep));
+        assert_eq!(Slot::Sleep.file_name(), "sleep.gif");
     }
 
     #[test]

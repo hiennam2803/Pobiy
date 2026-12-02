@@ -3,12 +3,27 @@
 use crate::config::*;
 use crate::physics::Surface;
 use crate::sim::Sim;
+use crate::sleep::SleepStage;
 use std::time::Instant;
 
 impl Sim {
     /// Bộ lập lịch hành vi. Trả về tên animation cần đổi (nếu có).
     pub(crate) fn behavior_tick(&mut self, now: Instant) -> Option<&'static str> {
-        if !self.wander || self.paused || self.auto_paused || self.dragging {
+        if self.paused || self.auto_paused || self.dragging {
+            return None;
+        }
+        // đang đứng trên mép cửa sổ mà cửa sổ biến mất → rơi xuống
+        if let Some(anim) = self.check_perch(now) {
+            return Some(anim);
+        }
+        // buồn ngủ / ngủ (theo giờ và theo thời gian không ai chạm)
+        if let Some(anim) = self.sleep_tick(now) {
+            return Some(anim);
+        }
+        if self.sleep_stage != SleepStage::Awake {
+            return None; // đang buồn ngủ/ngủ: đứng yên
+        }
+        if !self.wander {
             return None;
         }
         if self.swing.is_some() || self.ceiling_web.is_some() {
@@ -32,6 +47,7 @@ impl Sim {
         // hết giờ nghỉ → đi hoặc nghỉ tiếp
         if self.body.settled
             && matches!(self.body.surface, None | Some(Surface::Floor))
+            && self.platform.is_none() // đang đứng trên cửa sổ thì không bắn tơ lên trần
             && self.ceiling_edge_swing_enabled
             && self.rnd() * 100.0 < f64::from(self.ceiling_edge_swing_chance)
             && self.try_start_floor_edge_swing(now)
@@ -52,7 +68,7 @@ impl Sim {
             return Some("swing");
         }
         if self.rnd() < WALK_CHANCE {
-            let b = self.bounds()?;
+            let b = self.effective_bounds()?; // đứng trên cửa sổ thì chỉ đi trong phạm vi mép cửa sổ
             let surface = self.body.surface.unwrap_or(Surface::Floor);
             let (position, min, max) = match surface {
                 Surface::Floor | Surface::Ceiling => (self.body.x, b.min_x, b.max_x),

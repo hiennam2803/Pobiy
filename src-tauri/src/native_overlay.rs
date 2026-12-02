@@ -8,6 +8,7 @@
 //! - cửa sổ chỉ hiện sau khi khung đầu tiên đã vẽ xong (không chớp lúc sinh tơ);
 //! - luồng ngủ hẳn khi không có việc, và gộp các lệnh vẽ dồn ứ (chỉ vẽ khung mới nhất).
 
+use crate::perf;
 use crate::web_swing::SwingLine;
 use std::{
     ffi::c_void,
@@ -41,8 +42,8 @@ use windows::{
 const PAD: i32 = 3;
 
 enum Command {
-    /// Gốc (px vật lý) của work area; tơ được vẽ theo toạ độ tương đối với gốc này.
-    Area { x: i32, y: i32 },
+    /// Gốc và kích thước (px vật lý) của work area; tơ được vẽ theo toạ độ tương đối với gốc này.
+    Area { x: i32, y: i32, w: i32, h: i32 },
     Draw(SwingLine),
     Hide,
     Exit,
@@ -59,10 +60,12 @@ fn commands() -> &'static Sender<Command> {
 }
 
 /// Báo gốc work area (không hiện cửa sổ; cửa sổ chỉ hiện khi có khung tơ đầu tiên).
-pub fn show(x: f64, y: f64, _width: f64, _height: f64) {
+pub fn show(x: f64, y: f64, width: f64, height: f64) {
     let _ = commands().send(Command::Area {
         x: x.round() as i32,
         y: y.round() as i32,
+        w: width.round() as i32,
+        h: height.round() as i32,
     });
 }
 
@@ -134,8 +137,15 @@ impl Canvas {
 struct Overlay {
     hwnd: HWND,
     area: (i32, i32),
+    /// Kích thước work area: bitmap được cấp MỘT lần cỡ này rồi dùng lại tới khi ẩn tơ.
+    work: (i32, i32),
     canvas: Option<Canvas>,
     visible: bool,
+    /// Chỉ số các pixel đã tô ở khung trước: khung sau chỉ xoá đúng những pixel này
+    /// (thay vì xoá cả khung bao hàng trăm nghìn pixel).
+    touched: Vec<u32>,
+    /// Đầu mút (làm tròn px) của sợi tơ vừa vẽ: khung mới giống hệt thì khỏi vẽ lại.
+    last_key: Option<(i32, i32, i32, i32)>,
 }
 
 impl Overlay {
@@ -147,11 +157,21 @@ impl Overlay {
             }
         }
         self.visible = false;
+        self.last_key = None;
+        self.touched.clear();
     }
 
     fn draw(&mut self, line: SwingLine) {
+        let _t = perf::time(&perf::DRAW_US);
         let (ax, ay) = (line.anchor_x as f32, line.anchor_y as f32);
         let (bx, by) = (line.pet_x as f32, line.pet_y as f32);
+        let key = (ax.round() as i32, ay.round() as i32, bx.round() as i32, by.round() as i32);
+        if self.visible && self.last_key == Some(key) {
+            perf::add(&perf::DRAW_SKIP, 1);
+            return; // sợi tơ không đổi ở mức px → không cần cập nhật cửa sổ
+        }
+        self.last_key = Some(key);
+
         let min_x = ax.min(bx).floor() as i32 - PAD;
         let min_y = ay.min(by).floor() as i32 - PAD;
         let w = ax.max(bx).ceil() as i32 + PAD - min_x + 1;
@@ -159,26 +179,27 @@ impl Overlay {
         if w <= 0 || h <= 0 {
             return;
         }
+        perf::add(&perf::DRAW_N, 1);
+        perf::add(&perf::DRAW_PX, (w as u64) * (h as u64));
 
         unsafe {
-            // Cấp lại bitmap (dư một chút) khi khung bao lớn hơn sức chứa.
-            let need_new = self.canvas.as_ref().map_or(true, |c| w > c.cap_w || h > c.cap_h);
-            if need_new {
-                let (cw, ch) = self
-                    .canvas
-                    .as_ref()
-                    .map_or((w + 64, h + 64), |c| ((w + 64).max(c.cap_w), (h + 64).max(c.cap_h)));
+            // Bitmap cấp một lần cỡ cả work area → không phải cấp lại khi sợi tơ dài ra.
+            let fits = self.canvas.as_ref().map_or(false, |c| w <= c.cap_w && h <= c.cap_h);
+            if !fits {
                 if let Some(old) = self.canvas.take() {
                     old.free();
                 }
-                self.canvas = Canvas::new(cw, ch);
+                self.touched.clear(); // bitmap mới toàn số 0
+                perf::add(&perf::DRAW_ALLOC, 1);
+                self.canvas = Canvas::new((self.work.0 + 2 * PAD + 8).max(w), (self.work.1 + 2 * PAD + 8).max(h));
             }
             let Some(canvas) = self.canvas.as_ref() else { return };
 
             let stride = canvas.cap_w as usize;
             let pixels = std::slice::from_raw_parts_mut(canvas.bits, stride * canvas.cap_h as usize);
-            for row in 0..h as usize {
-                pixels[row * stride..row * stride + w as usize].fill(0);
+            // Xoá đúng các pixel của khung trước (vài nghìn) thay vì cả khung bao.
+            for idx in self.touched.drain(..) {
+                pixels[idx as usize] = 0;
             }
             draw_line(
                 pixels,
@@ -189,6 +210,7 @@ impl Overlay {
                 ay - min_y as f32,
                 bx - min_x as f32,
                 by - min_y as f32,
+                &mut self.touched,
             );
 
             let dst = POINT { x: self.area.0 + min_x, y: self.area.1 + min_y };
@@ -200,17 +222,20 @@ impl Overlay {
                 SourceConstantAlpha: 255,
                 AlphaFormat: 1,         // AC_SRC_ALPHA (bitmap premultiplied)
             };
-            let _ = UpdateLayeredWindow(
-                self.hwnd,
-                None,
-                Some(&dst as *const POINT),
-                Some(&size as *const SIZE),
-                Some(canvas.dc),
-                Some(&src as *const POINT),
-                COLORREF(0),
-                Some(&blend as *const BLENDFUNCTION),
-                ULW_ALPHA,
-            );
+            {
+                let _u = perf::time(&perf::ULW_US);
+                let _ = UpdateLayeredWindow(
+                    self.hwnd,
+                    None,
+                    Some(&dst as *const POINT),
+                    Some(&size as *const SIZE),
+                    Some(canvas.dc),
+                    Some(&src as *const POINT),
+                    COLORREF(0),
+                    Some(&blend as *const BLENDFUNCTION),
+                    ULW_ALPHA,
+                );
+            }
             if !self.visible {
                 let _ = ShowWindow(self.hwnd, SW_SHOWNA); // hiện sau khi khung đầu đã vẽ xong
                 self.visible = true;
@@ -220,10 +245,21 @@ impl Overlay {
 }
 
 /// Vẽ đoạn thẳng dày ~2px, khử răng cưa, vào bộ đệm premultiplied BGRA.
-fn draw_line(px: &mut [u32], stride: usize, w: i32, h: i32, x0: f32, y0: f32, x1: f32, y1: f32) {
+/// Pixel nào mới được tô (trước đó trong suốt) thì ghi chỉ số vào `touched` để khung sau xoá lại.
+fn draw_line(
+    px: &mut [u32],
+    stride: usize,
+    w: i32,
+    h: i32,
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+    touched: &mut Vec<u32>,
+) {
     let (dx, dy) = (x1 - x0, y1 - y0);
     let len = dx.hypot(dy);
-    let steps = ((len * 2.0).ceil() as i32).max(1);
+    let steps = ((len / 0.75).ceil() as i32).max(1);
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
         let (cx, cy) = (x0 + dx * t, y0 + dy * t);
@@ -233,10 +269,18 @@ fn draw_line(px: &mut [u32], stride: usize, w: i32, h: i32, x0: f32, y0: f32, x1
                 if xx < 0 || yy < 0 || xx >= w || yy >= h {
                     continue;
                 }
-                let d = (xx as f32 + 0.5 - cx).hypot(yy as f32 + 0.5 - cy);
-                let a = ((1.5 - d).clamp(0.0, 1.0) * 255.0) as u32;
+                let (ddx, ddy) = (xx as f32 + 0.5 - cx, yy as f32 + 0.5 - cy);
+                let d2 = ddx * ddx + ddy * ddy;
+                if d2 >= 2.25 {
+                    continue; // xa hơn 1,5px: không phủ (khỏi tính căn bậc hai)
+                }
+                let a = ((1.5 - d2.sqrt()).min(1.0) * 255.0) as u32;
                 let idx = yy as usize * stride + xx as usize;
-                if a > (px[idx] >> 24) {
+                let old = px[idx] >> 24;
+                if a > old {
+                    if old == 0 {
+                        touched.push(idx as u32);
+                    }
                     // màu tơ (255, 245, 245), nhân sẵn alpha
                     px[idx] = (a << 24) | (a << 16) | ((a * 245 / 255) << 8) | (a * 245 / 255);
                 }
@@ -264,7 +308,15 @@ fn run_overlay(rx: mpsc::Receiver<Command>) {
         eprintln!("[POBIY] không tạo được native swing overlay");
         return;
     };
-    let mut ov = Overlay { hwnd, area: (0, 0), canvas: None, visible: false };
+    let mut ov = Overlay {
+        hwnd,
+        area: (0, 0),
+        work: (1920, 1080),
+        canvas: None,
+        visible: false,
+        touched: Vec::new(),
+        last_key: None,
+    };
     let mut next: Option<Command> = None;
 
     loop {
@@ -286,7 +338,11 @@ fn run_overlay(rx: mpsc::Receiver<Command>) {
             }
         };
         match cmd {
-            Command::Area { x, y } => ov.area = (x, y),
+            Command::Area { x, y, w, h } => {
+                ov.area = (x, y);
+                ov.work = (w.max(1), h.max(1));
+                ov.last_key = None; // gốc toạ độ đổi → bắt buộc vẽ lại
+            }
             Command::Draw(mut line) => {
                 // Gộp lệnh vẽ dồn ứ: chỉ vẽ khung mới nhất.
                 loop {

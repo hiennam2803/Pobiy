@@ -13,6 +13,8 @@ export interface ModelView {
   scalePuzzled: number;
   scaleAngry: number;
   scaleScare: number;
+  scaleDrowsy: number;
+  scaleSleep: number;
   idleGifScales: number[];
   idleWaitMinS: number;
   idleWaitMaxS: number;
@@ -31,6 +33,8 @@ export interface ModelView {
   puzzled: string | null;
   angry: string | null;
   scare: string | null;
+  drowsy: string | null;
+  sleep: string | null;
 }
 
 export interface ModelsView {
@@ -45,7 +49,7 @@ export interface IdleAction {
   durationMs: number;
 }
 
-export type SlotKind = "idle_png" | "idle_gif" | "walk" | "roll" | "puzzled" | "angry" | "scare";
+export type SlotKind = "idle_png" | "idle_gif" | "walk" | "roll" | "puzzled" | "angry" | "scare" | "drowsy" | "sleep";
 
 /** URL webview đọc được (asset protocol) của file trên đĩa; `rev` để không dùng ảnh cũ. */
 export const assetUrl = (path: string, rev: number) => `${convertFileSrc(path)}?v=${rev}`;
@@ -62,6 +66,8 @@ export const toParams = (m: ModelView) => ({
   scalePuzzled: m.scalePuzzled,
   scaleAngry: m.scaleAngry,
   scaleScare: m.scaleScare,
+  scaleDrowsy: m.scaleDrowsy,
+  scaleSleep: m.scaleSleep,
   idleGifScales: m.idleGifScales,
   idleWaitMinS: m.idleWaitMinS,
   idleWaitMaxS: m.idleWaitMaxS,

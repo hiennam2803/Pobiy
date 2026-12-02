@@ -9,7 +9,7 @@ use crate::physics::{clamp, SurfaceMode};
 use crate::settings::{save, ActivityLevel, Insets};
 use crate::sim::PetState;
 use serde::Serialize;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
@@ -59,6 +59,12 @@ pub struct SettingsView {
     web_fps: u16,
     auto_pause: bool,
     autostart: bool,
+    window_perch: bool,
+    sleep_enabled: bool,
+    sleep_idle_min: u16,
+    night_sleep: bool,
+    night_start: u8,
+    night_end: u8,
 }
 
 #[tauri::command]
@@ -86,7 +92,46 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         web_fps: s.web_fps,
         auto_pause: s.auto_pause,
         autostart,
+        window_perch: s.window_perch,
+        sleep_enabled: s.sleep_enabled,
+        sleep_idle_min: s.sleep_idle_min,
+        night_sleep: s.night_sleep,
+        night_start: s.night_start,
+        night_end: s.night_end,
     }
+}
+
+/// Bật/tắt việc đáp lên mép cửa sổ đang mở. Tắt thì pet đang đứng trên cửa sổ sẽ rơi xuống sàn.
+#[tauri::command]
+pub fn set_window_perch(app: AppHandle, state: State<PetState>, enabled: bool) {
+    let mut s = state.0.lock().unwrap();
+    s.window_perch = enabled; // tắt: lượt kiểm tra kệ kế tiếp (≤ 0,2 giây) tự cho pet rơi xuống
+    save(&app, &s);
+}
+
+/// Cài đặt ngủ: buồn ngủ sau `idle_min` phút không ai chạm (0 = tắt); ngủ ban đêm từ giờ `night_start`
+/// tới `night_end` (0–23, có thể qua nửa đêm).
+#[tauri::command]
+pub fn set_sleep_settings(
+    app: AppHandle,
+    state: State<PetState>,
+    enabled: bool,
+    idle_min: u16,
+    night_sleep: bool,
+    night_start: u8,
+    night_end: u8,
+) {
+    let mut s = state.0.lock().unwrap();
+    s.sleep_enabled = enabled;
+    s.sleep_idle_min = idle_min.min(SLEEP_IDLE_MIN_MAX);
+    s.night_sleep = night_sleep;
+    s.night_start = night_start.min(23);
+    s.night_end = night_end.min(23);
+    // áp dụng ngay, không chờ nửa giây
+    s.sleep_checked_at = Instant::now()
+        .checked_sub(Duration::from_secs(1))
+        .unwrap_or_else(Instant::now);
+    save(&app, &s);
 }
 
 /// Bật/tắt tự khởi động cùng Windows. Trả về trạng thái thật sau khi đổi.

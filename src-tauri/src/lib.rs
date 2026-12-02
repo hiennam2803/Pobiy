@@ -13,6 +13,8 @@
 //! - `sim_loop`     vòng lặp mô phỏng thread nền
 //! - `events`       sự kiện gửi sang frontend
 //! - `focus_guard`  tự ẩn pet khi toàn màn hình / khóa máy
+//! - `perch`        đáp lên mép trên cửa sổ đang mở (`window_scan` quét cửa sổ)
+//! - `sleep`        buồn ngủ / ngủ theo giờ và theo thời gian không ai chạm
 //! - `overlay`      overlay vẽ sợi tơ
 //! - `models`       mô hình nhân vật: models.json, thư mục models/model_N, kiểm tra file
 //! - `model_select` chọn model có trọng số, chọn động tác đứng yên (có test)
@@ -27,6 +29,10 @@ mod commands;
 mod config;
 mod events;
 mod focus_guard;
+mod perch;
+mod perf;
+mod sleep;
+mod window_scan;
 mod geometry;
 mod model_select;
 mod models;
@@ -86,6 +92,8 @@ pub fn run() {
             commands::settings::set_fps,
             commands::settings::set_autostart,
             commands::settings::set_auto_pause,
+            commands::settings::set_window_perch,
+            commands::settings::set_sleep_settings,
             commands::pet::pet_poke,
             commands::models::list_models,
             commands::models::get_current_model,
@@ -117,6 +125,12 @@ pub fn run() {
                 s.ceiling_edge_swing_chance = saved.ceiling_edge_swing_chance.min(100);
                 s.set_fps(saved.pet_fps, saved.web_fps);
                 s.auto_pause = saved.auto_pause;
+                s.window_perch = saved.window_perch;
+                s.sleep_enabled = saved.sleep_enabled;
+                s.sleep_idle_min = saved.sleep_idle_min.min(config::SLEEP_IDLE_MIN_MAX);
+                s.night_sleep = saved.night_sleep;
+                s.night_start = saved.night_start.min(23);
+                s.night_end = saved.night_end.min(23);
             }
             #[cfg(windows)]
             match app.get_webview_window("main") {
@@ -126,6 +140,7 @@ pub fn run() {
             tray::setup_tray(app)?;
             sim_loop::spawn(app.handle().clone());
             focus_guard::spawn(app.handle().clone());
+            perf::spawn_report(); // chỉ chạy khi đặt POBIY_PERF=1
             Ok(())
         })
         .build(tauri::generate_context!())

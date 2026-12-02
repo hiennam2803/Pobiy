@@ -50,7 +50,7 @@ fn pause(app: &AppHandle) {
 
 fn resume(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
-    let settled = {
+    let (settled, rest) = {
         let state = app.state::<PetState>();
         let mut s = state.0.lock().unwrap();
         s.auto_paused = false;
@@ -60,10 +60,10 @@ fn resume(app: &AppHandle) {
         if s.body.settled {
             s.active = false; // đang bám mặt nào thì giữ nguyên, nghỉ rồi đi tiếp
             s.schedule_rest(Instant::now());
-            true
+            (true, s.rest_anim()) // đang ngủ thì hiện lại vẫn ngủ
         } else {
             s.wake(); // đang lơ lửng (đu tơ/rơi) thì cho rơi lại từ vị trí cũ
-            false
+            (false, "idle")
         }
     };
     let _ = w.show();
@@ -71,7 +71,7 @@ fn resume(app: &AppHandle) {
     #[cfg(windows)]
     crate::window_frame::remove_dwm_frame(&w, "sau tự hiện lại");
     if settled {
-        emit_anim(&w, "idle");
+        emit_anim(&w, rest);
     } else {
         emit_upright(app);
     }
