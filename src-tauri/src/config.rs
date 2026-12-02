@@ -12,7 +12,10 @@ pub(crate) const PET_FPS_MAX: u16 = 144;
 pub(crate) const PET_FPS_DEFAULT: u16 = 60;
 pub(crate) const WEB_FPS_MIN: u16 = 10;
 pub(crate) const WEB_FPS_MAX: u16 = 144;
-pub(crate) const WEB_FPS_DEFAULT: u16 = 60;
+pub(crate) const WEB_FPS_DEFAULT: u16 = 30;
+/// Đi bộ rất chậm (vài px mỗi khung) nên chỉ cần chừng này FPS dù FPS của nhện đặt cao hơn.
+/// Các chuyển động nhanh (đu tơ, rơi, bị kéo) vẫn dùng đủ FPS đã đặt.
+pub(crate) const WALK_FPS_CAP: u16 = 30;
 /// Khi nhện đứng yên, vòng lặp chỉ thức dậy mỗi chừng này để xem có việc mới không.
 pub(crate) const IDLE_TICK: Duration = Duration::from_millis(50);
 
@@ -37,6 +40,14 @@ pub(crate) const WALK_MAX_S: f64 = 4.0;
 pub(crate) const WALK_CHANCE: f64 = 0.7; // xác suất đi sau khi nghỉ xong (còn lại nghỉ tiếp)
 pub(crate) const WALK_SPEED_PER_SIZE: f64 = 1.2; // tốc độ = cỡ pet × hệ số này (px/s)
 pub(crate) const EDGE_MARGIN: f64 = 30.0; // gần mép hơn mức này thì chọn hướng ra xa mép
+
+// --- Ngủ ---
+/// Ban đêm, pet chỉ ngủ khi đã không ai chạm ít nhất chừng này giây (bị bấm thức dậy thì không ngủ lại ngay).
+pub(crate) const NIGHT_QUIET_S: u64 = 45;
+pub(crate) const SLEEP_IDLE_MIN_DEFAULT: u16 = 15; // phút không ai chạm → buồn ngủ (0 = tắt)
+pub(crate) const SLEEP_IDLE_MIN_MAX: u16 = 600;
+pub(crate) const NIGHT_START_DEFAULT: u8 = 23;
+pub(crate) const NIGHT_END_DEFAULT: u8 = 6;
 
 // --- Đu tơ ---
 pub(crate) const WEB_SWING_CHANCE_DEFAULT: u8 = 5;

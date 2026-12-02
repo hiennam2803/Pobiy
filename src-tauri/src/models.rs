@@ -471,6 +471,8 @@ impl ModelStore {
             store.models.insert(0, ModelConfig::new(DEFAULT_MODEL_ID, "POBIY"));
             store.seed_default_files();
         }
+        #[cfg(has_scare_seed)]
+        store.seed_scare_once();
         for i in 0..store.models.len() {
             let count = store.scan(store.models[i].id).idle_count;
             store.models[i].sanitize(count);
@@ -532,6 +534,23 @@ impl ModelStore {
                 let _ = fs::write(p, bytes);
             }
         }
+    }
+
+    /// Bản đã cài từ trước đã có model_1 nên `seed_default_files` không chạy lại → chưa có
+    /// `scare.gif`. Chép bổ sung ĐÚNG MỘT LẦN (đánh dấu bằng file `.scare_seeded`) để nếu người dùng
+    /// xóa scare.gif trong Cài đặt thì lần mở sau không bị chép lại.
+    #[cfg(has_scare_seed)]
+    fn seed_scare_once(&self) {
+        let marker = self.root.join(".scare_seeded");
+        if marker.is_file() {
+            return;
+        }
+        let dir = self.model_dir(DEFAULT_MODEL_ID);
+        let target = dir.join(Slot::Scare.file_name());
+        if dir.is_dir() && !target.is_file() {
+            let _ = fs::write(&target, SEED_SCARE);
+        }
+        let _ = fs::write(marker, b"1");
     }
 
     fn scan(&self, id: u32) -> ModelFiles {

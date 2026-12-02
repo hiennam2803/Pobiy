@@ -268,7 +268,7 @@ export default function ModelSettings({ onBack }: { onBack: () => void }) {
         m: ModelView,
         slot: SlotKind,
         path: string | null,
-        scaleKey: "scaleIdle" | "scaleWalk" | "scaleRoll" | "scalePuzzled" | "scaleAngry" | "scaleScare",
+        scaleKey: "scaleIdle" | "scaleWalk" | "scaleRoll" | "scalePuzzled" | "scaleAngry" | "scaleScare" | "scaleDrowsy" | "scaleSleep",
     ) => ({
         src: url(m, path),
         scale: m[scaleKey],
@@ -522,6 +522,19 @@ export default function ModelSettings({ onBack }: { onBack: () => void }) {
                         hint="Chạy khi bạn cầm/nhấc pet lên. Thiếu thì pet đứng yên như cũ."
                         kind="gif"
                         {...slotProps(model, "scare", model.scare, "scaleScare")}
+                    />
+                    <h2>Giấc ngủ</h2>
+                    <SlotCard
+                        label="Buồn ngủ (drowsy.gif)"
+                        hint="Chạy khi lâu không ai chạm vào pet. Thiếu thì dùng ảnh Ngủ, không có nữa thì đứng yên."
+                        kind="gif"
+                        {...slotProps(model, "drowsy", model.drowsy, "scaleDrowsy")}
+                    />
+                    <SlotCard
+                        label="Ngủ (sleep.gif)"
+                        hint="Chạy khi ngủ ban đêm. Thiếu thì pet vẫn nằm yên bằng ảnh đứng yên."
+                        kind="gif"
+                        {...slotProps(model, "sleep", model.sleep, "scaleSleep")}
                     />
                 </>
             )}

@@ -110,7 +110,8 @@ pub(crate) fn advance_walk(
 /// Một tick đi bộ: tiến theo `walk_dir`, báo lại nếu vừa vòng qua góc sang mặt khác.
 pub(crate) fn step_walk(s: &mut Sim, geo: &Geo, b: &Bounds, dt: f64, ev: &mut TickEvents) {
     let step_px = s.walk_dir * geo.pw * WALK_SPEED_PER_SIZE * dt.min(s.cfg.max_dt);
-    let follow_corners = s.body.surface.is_some();
+    // đứng trên mép cửa sổ thì không vòng góc sang "tường": tới mép kệ là quay đầu
+    let follow_corners = s.body.surface.is_some() && s.platform.is_none();
     let changed_surface = {
         let Sim { body, walk_dir, .. } = &mut *s;
         advance_walk(body, walk_dir, step_px.abs(), b, follow_corners)

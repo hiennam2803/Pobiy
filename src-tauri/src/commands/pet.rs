@@ -59,6 +59,7 @@ pub fn pet_ready(
 pub fn pet_poke(window: WebviewWindow, state: State<PetState>, hold_ms: u64) -> bool {
     {
         let mut s = state.0.lock().unwrap();
+        s.touch(Instant::now()); // bấm vào pet = có người chạm: đánh thức nếu đang ngủ
         if s.dragging || s.swing.is_some() || s.ceiling_web.is_some() || !s.body.settled {
             return false;
         }
@@ -87,6 +88,8 @@ pub fn drag_start(app: AppHandle, window: WebviewWindow, state: State<PetState>)
         s.samples.push_back((Instant::now(), px, py));
         s.dragging = true;
         s.active = true;
+        s.platform = None; // nhấc lên khỏi mép cửa sổ (nếu đang đứng trên đó)
+        s.touch(Instant::now()); // bị cầm = có người chạm: đánh thức nếu đang ngủ
         s.walk_dir = 0.0; // đang đi mà bị cầm thì thôi đi
         s.swing = None;
         s.ceiling_web = None;

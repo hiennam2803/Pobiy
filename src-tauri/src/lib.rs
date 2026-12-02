@@ -31,13 +31,17 @@ mod geometry;
 mod model_select;
 mod models;
 mod overlay;
+mod perch;
+mod perf;
 mod physics;
 mod settings;
 mod sim;
 mod sim_loop;
+mod sleep;
 mod tray;
 mod walk;
 mod web_swing;
+mod window_scan;
 
 #[cfg(windows)]
 mod native_overlay;

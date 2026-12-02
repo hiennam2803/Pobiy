@@ -89,6 +89,9 @@ src-tauri/tauri.conf.json, capabilities/default.json
 - **Nhấc nhện lên**: chạy `scare.gif` (ô "Sợ hãi" trong Cài đặt → Mô hình nhân vật). Muốn đóng gói sẵn cho model_1: đặt file vào `public/scare.gif` rồi build (`build.rs` tự nhận; không có file vẫn build bình thường).
 - **Tự ẩn khi toàn màn hình / khóa máy** (`focus_guard.rs`, Windows, dùng `SHQueryUserNotificationState`, kiểm tra mỗi 1,5 giây). Có công tắc trong Cài đặt → Hệ thống. Ẩn thủ công từ tray thì không bị can thiệp.
 - **Tự khởi động cùng Windows**: công tắc trong Cài đặt → Hệ thống (plugin `tauri-plugin-autostart`). Chỉ đúng với bản đã build/cài, không phải `tauri dev`.
+- **Đáp lên cửa sổ** (`perch.rs`, `window_scan.rs`, Windows): rơi xuống (sau khi đu tơ hoặc bị ném) cắt qua mép trên cửa sổ đang mở thì đứng lên đó và đi lại trong phạm vi mép; cửa sổ đóng/thu nhỏ/kéo đi/bị che thì rơi xuống. Mép là một chiều (chỉ đáp từ trên xuống). Có công tắc trong Cài đặt.
+- **Buồn ngủ / ngủ** (`sleep.rs`): ban đêm (mặc định 23h → 6h) pet ngủ (`sleep.gif`); lâu không ai chạm (mặc định 15 phút) pet buồn ngủ (`drowsy.gif`) và đứng yên. Bấm hoặc nhấc pet lên là tỉnh. Cài trong Cài đặt → Cửa sổ và giấc ngủ.
+- **Đo CPU** (`perf.rs`): đặt `POBIY_PERF=1` rồi chạy (PowerShell: `$env:POBIY_PERF=1; npm run tauri dev`) thì mỗi giây in thời gian vòng mô phỏng / dời cửa sổ / vẽ tơ. `ms/s` ≈ 10 × %CPU. Không đặt biến này thì không đo gì.
 - Tơ trên Windows (`native_overlay.rs`) vẽ bằng `UpdateLayeredWindow` vào bitmap alpha nhỏ đúng bằng khung bao sợi tơ, nên không chớp và nhẹ hơn cửa sổ phủ cả màn hình.
 
 ## 8. Cửa sổ trong suốt hoàn toàn (Windows 11)

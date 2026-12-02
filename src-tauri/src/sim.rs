@@ -4,7 +4,9 @@ use crate::ceiling_web::CeilingWeb;
 use crate::config::*;
 use crate::geometry::Geo;
 use crate::physics::{Body, Bounds, Config};
+use crate::perch::Platform;
 use crate::settings::{ActivityLevel, Insets};
+use crate::sleep::SleepStage;
 use crate::web_swing::WebSwing;
 use std::{
     collections::VecDeque,
@@ -35,6 +37,22 @@ pub(crate) struct Sim {
     pub(crate) ceiling_edge_swing_chance: u8,
     pub(crate) pet_fps: u16, // FPS vòng mô phỏng (cử động nhện)
     pub(crate) web_fps: u16, // FPS vẽ sợi tơ
+    // --- đứng trên mép cửa sổ ---
+    pub(crate) window_perch: bool,           // bật/tắt tính năng
+    pub(crate) platform: Option<Platform>,   // mép cửa sổ đang đứng (None = đứng trên sàn thật)
+    pub(crate) platforms: Vec<Platform>,     // kết quả quét cửa sổ gần nhất (chỉ dùng lúc đang rơi)
+    pub(crate) platforms_at: Option<Instant>,
+    pub(crate) perch_checked_at: Instant,
+    pub(crate) perch_scanned_at: Instant, // lần quét ĐẦY ĐỦ gần nhất (để biết đoạn mép bị che)
+    // --- ngủ ---
+    pub(crate) sleep_enabled: bool,
+    pub(crate) sleep_idle_min: u16,  // phút không ai chạm → buồn ngủ (0 = tắt)
+    pub(crate) night_sleep: bool,
+    pub(crate) night_start: u8,      // giờ bắt đầu đêm (0–23)
+    pub(crate) night_end: u8,        // giờ kết thúc đêm (0–23)
+    pub(crate) sleep_stage: SleepStage,
+    pub(crate) last_touch: Instant,  // lần cuối người dùng chạm vào pet
+    pub(crate) sleep_checked_at: Instant,
     pub(crate) auto_pause: bool,   // cho phép tự ẩn khi toàn màn hình / khóa máy
     pub(crate) auto_paused: bool,  // đang tự ẩn vì lý do trên (khác `paused` của tray)
     pub(crate) paused: bool,  // pet đang ẩn trong tray
@@ -71,6 +89,20 @@ impl Sim {
             ceiling_edge_swing_chance: WEB_SWING_CHANCE_DEFAULT,
             pet_fps: PET_FPS_DEFAULT,
             web_fps: WEB_FPS_DEFAULT,
+            window_perch: true,
+            platform: None,
+            platforms: Vec::new(),
+            platforms_at: None,
+            perch_checked_at: Instant::now(),
+            perch_scanned_at: Instant::now(),
+            sleep_enabled: true,
+            sleep_idle_min: SLEEP_IDLE_MIN_DEFAULT,
+            night_sleep: true,
+            night_start: NIGHT_START_DEFAULT,
+            night_end: NIGHT_END_DEFAULT,
+            sleep_stage: SleepStage::Awake,
+            last_touch: Instant::now(),
+            sleep_checked_at: Instant::now(),
             auto_pause: true,
             auto_paused: false,
             paused: false,
@@ -122,10 +154,12 @@ impl Sim {
         }
         self.swing = None;
         self.ceiling_web = None;
+        self.platform = None; // rơi lại từ vị trí hiện tại (có thể đáp lại lên cửa sổ)
         self.body = Body::at(self.body.x, self.body.y, 0.0, 0.0);
         self.active = true;
         self.walk_dir = 0.0;
         let now = Instant::now();
+        self.touch(now); // đổi cài đặt/hiện lại pet → tỉnh dậy
         self.last_tick = now;
         self.schedule_rest(now);
     }
