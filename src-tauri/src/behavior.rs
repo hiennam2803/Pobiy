@@ -68,17 +68,7 @@ impl Sim {
             return Some("swing");
         }
         if self.rnd() < WALK_CHANCE {
-            let b = self.effective_bounds()?; // đứng trên cửa sổ thì chỉ đi trong phạm vi mép cửa sổ
-            let surface = self.body.surface.unwrap_or(Surface::Floor);
-            let (position, min, max) = match surface {
-                Surface::Floor | Surface::Ceiling => (self.body.x, b.min_x, b.max_x),
-                Surface::Left | Surface::Right => (self.body.y, b.min_y, b.floor_y),
-            };
-            let dir = if position - min < EDGE_MARGIN {
-                1.0
-            } else if max - position < EDGE_MARGIN {
-                -1.0
-            } else if self.rnd() < 0.5 {
+            let dir = if self.rnd() < 0.5 {
                 -1.0
             } else {
                 1.0
