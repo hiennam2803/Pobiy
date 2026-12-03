@@ -25,8 +25,9 @@ pub(crate) fn open_settings_window(app: &AppHandle) -> Result<(), String> {
         tauri::WebviewUrl::App("index.html#settings".into()),
     )
     .title("POBIY – Cài đặt")
-    .inner_size(480.0, 640.0)
-    .resizable(false)
+    .inner_size(860.0, 660.0)
+    .min_inner_size(720.0, 520.0)
+    .resizable(true)
     .always_on_top(true)
     .center()
     // Cần để kéo-thả file ảnh (HTML5 drag & drop) trong trang "Mô hình nhân vật" trên Windows.
@@ -252,7 +253,6 @@ pub fn set_ceiling_web_settings(
         if let Some(w) = app.get_webview_window("main") {
             emit_anim(&w, "idle");
         }
-        return;
     }
 }
 

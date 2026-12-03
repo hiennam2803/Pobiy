@@ -10,13 +10,14 @@ import {
     type ModelsView,
     type SlotKind,
 } from "./models";
+import { Card, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "./ui";
 
 const SCALE_MIN_PCT = 50;
 const SCALE_MAX_PCT = 300;
 const WAIT_MIN_S = 0.5;
 const WAIT_MAX_S = 600;
 
-const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
+
 
 interface SlotCardProps {
     label: string;
@@ -41,7 +42,7 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
     };
 
     return (
-        <div className="mslot">
+        <div className={`mslot${src ? "" : " empty"}`}>
             <div
                 className={`mdrop${over ? " over" : ""}`}
                 role="button"
@@ -49,7 +50,10 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
                 title={`Kéo thả hoặc bấm để chọn file ${kind.toUpperCase()}`}
                 onClick={() => input.current?.click()}
                 onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") input.current?.click();
+                    if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        input.current?.click();
+                    }
                 }}
                 onDragOver={(e) => {
                     e.preventDefault();
@@ -65,32 +69,32 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
                 {src ? (
                     <img src={src} alt={label} draggable={false} />
                 ) : (
-                    <span>Kéo thả hoặc bấm chọn {kind.toUpperCase()}</span>
+                    <span>
+                        <Icon name="plus" size={20} />
+                        {kind.toUpperCase()}
+                    </span>
                 )}
             </div>
             <div className="minfo">
-                <b>{label}</b>
-                {hint && <span className="hint">{hint}</span>}
-                <div className="sizerow">
-                    <input
-                        type="range"
-                        min={SCALE_MIN_PCT}
-                        max={SCALE_MAX_PCT}
-                        step={5}
-                        value={pct}
-                        disabled={!src}
-                        aria-label={`Scale ${label}`}
-                        onChange={(e) => onScale(+e.target.value / 100, false)}
-                        onPointerUp={(e) => onScale(+e.currentTarget.value / 100, true)}
-                        onKeyUp={(e) => onScale(+e.currentTarget.value / 100, true)}
-                    />
-                    <b>{pct}%</b>
+                <div className="minfo-top">
+                    <b>{label}</b>
+                    {src && onRemove && (
+                        <button className="link danger" onClick={onRemove}>
+                            Xóa ảnh
+                        </button>
+                    )}
                 </div>
-                {src && onRemove && (
-                    <button className="link" onClick={onRemove}>
-                        Xóa ảnh
-                    </button>
-                )}
+                {hint && <span className="row-hint">{hint}</span>}
+                <Slider
+                    label={`Scale ${label}`}
+                    min={SCALE_MIN_PCT}
+                    max={SCALE_MAX_PCT}
+                    step={5}
+                    unit="%"
+                    value={pct}
+                    disabled={!src}
+                    onChange={(v, commit) => onScale(v / 100, commit)}
+                />
             </div>
             <input
                 ref={input}
@@ -117,7 +121,7 @@ function AddIdle({ nextNumber, onFile }: { nextNumber: number; onFile: (file: Fi
     return (
         <>
             <button
-                className={`wide madd${over ? " over" : ""}`}
+                className={`btn wide madd${over ? " over" : ""}`}
                 onClick={() => input.current?.click()}
                 onDragOver={(e) => {
                     e.preventDefault();
@@ -130,7 +134,7 @@ function AddIdle({ nextNumber, onFile }: { nextNumber: number; onFile: (file: Fi
                     take(e.dataTransfer.files);
                 }}
             >
-                ＋ Thêm động tác (idle_{nextNumber}.gif)
+                <Icon name="plus" size={16} /> Thêm động tác (idle_{nextNumber}.gif)
             </button>
             <input
                 ref={input}
@@ -146,7 +150,7 @@ function AddIdle({ nextNumber, onFile }: { nextNumber: number; onFile: (file: Fi
     );
 }
 
-export default function ModelSettings({ onBack }: { onBack: () => void }) {
+export default function ModelSettings() {
     const [data, setData] = useState<ModelsView | null>(null);
     const [sel, setSel] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -198,8 +202,8 @@ export default function ModelSettings({ onBack }: { onBack: () => void }) {
     if (!data) {
         return (
             <>
-                <button className="link" onClick={onBack}>← Quay lại</button>
-                <p>{error || "Đang tải…"}</p>
+                <PageHeader title="Nhân vật" />
+                <p className={error ? "merror" : "note"}>{error || "Đang tải…"}</p>
             </>
         );
     }
@@ -279,12 +283,10 @@ export default function ModelSettings({ onBack }: { onBack: () => void }) {
 
     return (
         <>
-            <button className="link" onClick={onBack}>← Quay lại</button>
-            <h2>Mô hình nhân vật</h2>
-            <p className="hint">
-                Thay nhân vật bằng cách kéo-thả ảnh. Chỉ nhận <b>PNG</b> (đứng yên) và <b>GIF</b> (các
-                động tác), mỗi file tối đa {data.maxFileMb} MB. Model mới chỉ cần 1 PNG là chạy được.
-            </p>
+            <PageHeader
+                title="Nhân vật"
+                desc={`Thay nhân vật bằng cách kéo-thả ảnh. Chỉ nhận PNG (đứng yên) và GIF (các động tác), mỗi file tối đa ${data.maxFileMb} MB. Model mới chỉ cần 1 PNG là chạy được.`}
+            />
 
             <div className="mtabs" role="tablist">
                 {data.models.map((m) => (
@@ -296,17 +298,18 @@ export default function ModelSettings({ onBack }: { onBack: () => void }) {
                         title={m.valid ? m.name : "Thiếu PNG đứng yên – chưa dùng được"}
                         onClick={() => setSel(m.id)}
                     >
-                        {m.isCurrent ? "● " : ""}model_{m.id}
+                        {m.isCurrent && <i className="dot" />}
+                        model_{m.id}
                         {m.valid ? "" : " ⚠"}
                     </button>
                 ))}
-                <button className="add" title="Thêm model mới" onClick={() => void addModel()}>
-                    ＋
+                <button className="add" title="Thêm model mới" aria-label="Thêm model mới" onClick={() => void addModel()}>
+                    <Icon name="plus" size={16} />
                 </button>
             </div>
 
             {error && (
-                <p className="merror" role="alert" onClick={() => setError("")}>
+                <p className="merror" role="alert" onClick={() => setError("")} title="Bấm để đóng">
                     {error}
                 </p>
             )}
@@ -320,100 +323,90 @@ export default function ModelSettings({ onBack }: { onBack: () => void }) {
                         </p>
                     )}
 
-                    <div className="mhead">
-                        <label className="mname">
-                            Tên hiển thị
-                            <input
-                                type="text"
+                    <Card>
+                        <Row label="Tên hiển thị">
+                            <TextField
+                                label="Tên hiển thị"
                                 value={model.name}
                                 maxLength={40}
-                                onChange={(e) => patch(model, { name: e.target.value }, true)}
+                                onCommit={(name) => patch(model, { name }, true)}
                             />
-                        </label>
-                        <div className="mactions">
-                            {model.isCurrent ? (
-                                <span className="mbadge">Đang dùng</span>
-                            ) : (
-                                <button
-                                    className="link"
-                                    disabled={!model.valid}
-                                    onClick={() => void useNow(model)}
-                                >
-                                    Dùng ngay
-                                </button>
-                            )}
-                            {confirmDelete ? (
-                                <span className="mconfirm">
-                                    Xóa model_{model.id} và toàn bộ ảnh?{" "}
-                                    <button className="link danger" onClick={() => deleteModel(model)}>
-                                        Xóa
-                                    </button>{" "}
-                                    <button className="link" onClick={() => setConfirmDelete(false)}>
-                                        Hủy
+                        </Row>
+                        <Row label="Trạng thái" hint={model.isCurrent ? "Pet đang dùng model này" : undefined}>
+                            <span className="mactions">
+                                {model.isCurrent ? (
+                                    <span className="mbadge">Đang dùng</span>
+                                ) : (
+                                    <button className="btn" disabled={!model.valid} onClick={() => void useNow(model)}>
+                                        Dùng ngay
                                     </button>
-                                </span>
-                            ) : (
-                                <button
-                                    className="link danger"
-                                    disabled={!model.deletable}
-                                    title={
-                                        model.deletable
-                                            ? "Xóa model này"
-                                            : model.id === 1
-                                              ? "model_1 là mặc định, không xóa được"
-                                              : "Không xóa model cuối cùng"
-                                    }
-                                    onClick={() => setConfirmDelete(true)}
-                                >
-                                    Xóa model
-                                </button>
-                            )}
-                        </div>
-                    </div>
+                                )}
+                                {confirmDelete ? (
+                                    <span className="mconfirm">
+                                        Xóa model_{model.id} và toàn bộ ảnh?
+                                        <button className="btn danger" onClick={() => deleteModel(model)}>
+                                            Xóa
+                                        </button>
+                                        <button className="btn" onClick={() => setConfirmDelete(false)}>
+                                            Hủy
+                                        </button>
+                                    </span>
+                                ) : (
+                                    <button
+                                        className="btn danger-ghost"
+                                        disabled={!model.deletable}
+                                        title={
+                                            model.deletable
+                                                ? "Xóa model này"
+                                                : model.id === 1
+                                                  ? "model_1 là mặc định, không xóa được"
+                                                  : "Không xóa model cuối cùng"
+                                        }
+                                        onClick={() => setConfirmDelete(true)}
+                                    >
+                                        Xóa model
+                                    </button>
+                                )}
+                            </span>
+                        </Row>
+                    </Card>
 
-                    <h2>Tỷ lệ xuất hiện</h2>
-                    <div className="sizerow">
-                        <label htmlFor="model-weight">Trọng số</label>
-                        <input
-                            id="model-weight"
-                            className="mnum"
-                            type="number"
-                            min={0}
-                            max={10000}
-                            step={1}
-                            value={model.weight}
-                            onChange={(e) =>
-                                patch(model, { weight: clamp(Math.round(+e.target.value || 0), 0, 10000) }, true)
-                            }
-                        />
-                        <b>{chance === null ? "—" : formatPercent(chance)}</b>
-                    </div>
-                    <p className="hint">
-                        % = trọng số / tổng trọng số các model hợp lệ. Trọng số 0 thì không bao giờ được chọn
-                        (trừ khi tất cả đều 0). Chọn ngẫu nhiên khi mở app và mỗi lần bấm "Hiện POBIY" ở tray.
-                    </p>
+                    <Card
+                        title="Tỷ lệ xuất hiện"
+                        desc={'% = trọng số / tổng trọng số các model hợp lệ. Trọng số 0 thì không bao giờ được chọn (trừ khi tất cả đều 0). Chọn ngẫu nhiên khi mở app và mỗi lần bấm "Hiện POBIY" ở khay hệ thống.'}
+                    >
+                        <Row label="Trọng số" hint={chance === null ? "Model chưa hợp lệ" : undefined}>
+                            <span className="inline">
+                                <NumberField
+                                    label="Trọng số"
+                                    min={0}
+                                    max={10000}
+                                    value={model.weight}
+                                    onCommit={(weight) => patch(model, { weight }, true)}
+                                />
+                                <b className="chance">{chance === null ? "—" : formatPercent(chance)}</b>
+                            </span>
+                        </Row>
+                    </Card>
 
-                    <h2>Kích thước model</h2>
-                    <div className="sizerow">
-                        <label htmlFor="model-scale">Scale chung</label>
-                        <input
-                            id="model-scale"
-                            type="range"
-                            min={SCALE_MIN_PCT}
-                            max={SCALE_MAX_PCT}
-                            step={5}
-                            value={Math.round(model.scale * 100)}
-                            onChange={(e) => patch(model, { scale: +e.target.value / 100 }, false)}
-                            onPointerUp={(e) => patch(model, { scale: +e.currentTarget.value / 100 }, true)}
-                            onKeyUp={(e) => patch(model, { scale: +e.currentTarget.value / 100 }, true)}
-                        />
-                        <b>{Math.round(model.scale * 100)}%</b>
-                    </div>
-                    <p className="hint">
-                        Scale cuối = "Kích thước pet" × scale chung × scale riêng của từng ảnh (50%–300%).
-                    </p>
+                    <Card
+                        title="Kích thước model"
+                        desc={'Scale cuối = "Kích thước pet" × scale chung × scale riêng của từng ảnh (50%–300%).'}
+                    >
+                        <Row label="Scale chung">
+                            <Slider
+                                label="Scale chung"
+                                min={SCALE_MIN_PCT}
+                                max={SCALE_MAX_PCT}
+                                step={5}
+                                unit="%"
+                                value={Math.round(model.scale * 100)}
+                                onChange={(v, commit) => patch(model, { scale: v / 100 }, commit)}
+                            />
+                        </Row>
+                    </Card>
 
-                    <h2>Đứng yên</h2>
+                    <h2 className="group-title">Ảnh đứng yên</h2>
                     <SlotCard
                         label="Đứng yên (PNG)"
                         hint="Bắt buộc. Cũng là hình dự phòng khi thiếu GIF."
@@ -421,7 +414,7 @@ export default function ModelSettings({ onBack }: { onBack: () => void }) {
                         {...slotProps(model, "idle_png", model.idlePng, "scaleIdle")}
                     />
 
-                    <h2>Động tác đứng yên</h2>
+                    <h2 className="group-title">Động tác đứng yên</h2>
                     {model.idleGifs.map((path, i) => (
                         <SlotCard
                             key={`${model.id}-${i}`}
@@ -440,90 +433,80 @@ export default function ModelSettings({ onBack }: { onBack: () => void }) {
                             }
                         />
                     ))}
-                    <AddIdle
-                        nextNumber={nextIdle}
-                        onFile={(f) => void upload(model, "idle_gif", f, nextIdle)}
-                    />
-                    <p className="hint">
-                        Xóa một động tác thì các động tác sau tự đánh số lại liên tục. Mỗi lần chạy đúng 1 vòng
-                        GIF rồi quay về PNG.
-                    </p>
-                    <div className="sizerow">
-                        <label htmlFor="idle-min">Chờ giữa 2 lần</label>
-                        <input
-                            id="idle-min"
-                            className="mnum"
-                            type="number"
-                            min={WAIT_MIN_S}
-                            max={WAIT_MAX_S}
-                            step={0.5}
-                            value={model.idleWaitMinS}
-                            onChange={(e) => {
-                                const lo = clamp(+e.target.value || WAIT_MIN_S, WAIT_MIN_S, WAIT_MAX_S);
-                                patch(model, { idleWaitMinS: lo, idleWaitMaxS: Math.max(model.idleWaitMaxS, lo) }, true);
-                            }}
-                        />
-                        <span>–</span>
-                        <input
-                            id="idle-max"
-                            className="mnum"
-                            type="number"
-                            min={WAIT_MIN_S}
-                            max={WAIT_MAX_S}
-                            step={0.5}
-                            aria-label="Chờ tối đa (giây)"
-                            value={model.idleWaitMaxS}
-                            onChange={(e) => {
-                                const hi = clamp(+e.target.value || WAIT_MIN_S, WAIT_MIN_S, WAIT_MAX_S);
-                                patch(model, { idleWaitMaxS: hi, idleWaitMinS: Math.min(model.idleWaitMinS, hi) }, true);
-                            }}
-                        />
-                        <b>giây</b>
-                    </div>
-                    <label className="check">
-                        <input
-                            type="checkbox"
-                            checked={model.shuffle}
-                            onChange={(e) => patch(model, { shuffle: e.target.checked }, true)}
-                        />
-                        Túi xáo: mỗi động tác ra đủ một lượt rồi mới xáo lại
-                    </label>
+                    <AddIdle nextNumber={nextIdle} onFile={(f) => void upload(model, "idle_gif", f, nextIdle)} />
+                    <Card desc="Xóa một động tác thì các động tác sau tự đánh số lại liên tục. Mỗi lần chạy đúng 1 vòng GIF rồi quay về PNG.">
+                        <Row label="Chờ giữa 2 lần" hint="Khoảng ngẫu nhiên giữa hai lần làm động tác">
+                            <span className="inline">
+                                <NumberField
+                                    label="Chờ tối thiểu (giây)"
+                                    min={WAIT_MIN_S}
+                                    max={WAIT_MAX_S}
+                                    step={0.5}
+                                    decimals={1}
+                                    value={model.idleWaitMinS}
+                                    onCommit={(lo) =>
+                                        patch(model, { idleWaitMinS: lo, idleWaitMaxS: Math.max(model.idleWaitMaxS, lo) }, true)
+                                    }
+                                />
+                                <span className="arrow">–</span>
+                                <NumberField
+                                    label="Chờ tối đa (giây)"
+                                    min={WAIT_MIN_S}
+                                    max={WAIT_MAX_S}
+                                    step={0.5}
+                                    decimals={1}
+                                    suffix="giây"
+                                    value={model.idleWaitMaxS}
+                                    onCommit={(hi) =>
+                                        patch(model, { idleWaitMaxS: hi, idleWaitMinS: Math.min(model.idleWaitMinS, hi) }, true)
+                                    }
+                                />
+                            </span>
+                        </Row>
+                        <Row label="Túi xáo" hint="Mỗi động tác ra đủ một lượt rồi mới xáo lại">
+                            <Toggle
+                                label="Túi xáo"
+                                checked={model.shuffle}
+                                onChange={(shuffle) => patch(model, { shuffle }, true)}
+                            />
+                        </Row>
+                    </Card>
 
-                    <h2>Đi</h2>
+                    <h2 className="group-title">Di chuyển</h2>
                     <SlotCard
                         label="Đi (walk.gif)"
                         hint="Cũng dùng khi đu tơ. Thiếu thì đứng yên bằng PNG."
                         kind="gif"
                         {...slotProps(model, "walk", model.walk, "scaleWalk")}
                     />
-                    <h2>Lăn</h2>
                     <SlotCard
                         label="Lăn (roll.gif)"
                         hint="Khi bị ném. Thiếu thì dùng PNG."
                         kind="gif"
                         {...slotProps(model, "roll", model.roll, "scaleRoll")}
                     />
-                    <h2>Dây trần bị đứt</h2>
+
+                    <h2 className="group-title">Phản ứng</h2>
                     <SlotCard
                         label="Ngạc nhiên (puzzled.gif)"
-                        hint="Thiếu thì dùng PNG."
+                        hint="Khi bị bấm và khi dây trần bị đứt. Thiếu thì dùng PNG."
                         kind="gif"
                         {...slotProps(model, "puzzled", model.puzzled, "scalePuzzled")}
                     />
                     <SlotCard
                         label="Tức giận (angry.gif)"
-                        hint="Thiếu thì dùng PNG."
+                        hint="Khi bị bấm dồn dập và khi dây trần bị đứt. Thiếu thì dùng PNG."
                         kind="gif"
                         {...slotProps(model, "angry", model.angry, "scaleAngry")}
                     />
-                    <h2>Bị nhấc lên</h2>
                     <SlotCard
                         label="Sợ hãi (scare.gif)"
                         hint="Chạy khi bạn cầm/nhấc pet lên. Thiếu thì pet đứng yên như cũ."
                         kind="gif"
                         {...slotProps(model, "scare", model.scare, "scaleScare")}
                     />
-                    <h2>Giấc ngủ</h2>
+
+                    <h2 className="group-title">Giấc ngủ</h2>
                     <SlotCard
                         label="Buồn ngủ (drowsy.gif)"
                         hint="Chạy khi lâu không ai chạm vào pet. Thiếu thì dùng ảnh Ngủ, không có nữa thì đứng yên."
