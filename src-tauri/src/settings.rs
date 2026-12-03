@@ -58,6 +58,12 @@ pub(crate) struct Saved {
     pub(crate) pet_fps: u16,
     pub(crate) web_fps: u16,
     pub(crate) auto_pause: bool,
+    pub(crate) window_perch: bool,
+    pub(crate) sleep_enabled: bool,
+    pub(crate) sleep_idle_min: u16,
+    pub(crate) night_sleep: bool,
+    pub(crate) night_start: u8,
+    pub(crate) night_end: u8,
 }
 
 impl Default for Saved {
@@ -78,6 +84,12 @@ impl Default for Saved {
             pet_fps: PET_FPS_DEFAULT,
             web_fps: WEB_FPS_DEFAULT,
             auto_pause: true,
+            window_perch: true,
+            sleep_enabled: true,
+            sleep_idle_min: SLEEP_IDLE_MIN_DEFAULT,
+            night_sleep: true,
+            night_start: NIGHT_START_DEFAULT,
+            night_end: NIGHT_END_DEFAULT,
         }
     }
 }
@@ -112,6 +124,12 @@ pub(crate) fn save(app: &AppHandle, s: &Sim) {
         pet_fps: s.pet_fps,
         web_fps: s.web_fps,
         auto_pause: s.auto_pause,
+        window_perch: s.window_perch,
+        sleep_enabled: s.sleep_enabled,
+        sleep_idle_min: s.sleep_idle_min,
+        night_sleep: s.night_sleep,
+        night_start: s.night_start,
+        night_end: s.night_end,
     };
     if let (Some(p), Ok(t)) = (settings_path(app), serde_json::to_string_pretty(&saved)) {
         let _ = std::fs::write(p, t);

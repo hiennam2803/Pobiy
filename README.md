@@ -26,7 +26,7 @@ Thoát app khi dev: nhấn `Ctrl+C` ở terminal (cửa sổ pet không có nút
 
 ## 3. Thay hình nhân vật
 
-Mở **Cài đặt → Mô hình nhân vật** (chuột trái vào icon tray) rồi kéo-thả ảnh vào từng ô; xem mục 9.
+Mở **Cài đặt → Nhân vật** (chuột trái vào icon tray) rồi kéo-thả ảnh vào từng ô; xem mục 9.
 
 `public/idle.png`, `idle.gif`, `walk.gif`, `roll.gif`, `puzzled.gif`, `angry.gif` chỉ là **dữ liệu mặc định của `model_1`** (POBIY): lần chạy đầu chúng được đóng gói vào file chạy rồi chép ra thư mục cấu hình. Muốn đổi nhân vật mặc định ngay từ bản build, thay các file này trước khi build; còn người chơi thì tự đổi trong Cài đặt. Ảnh bị ép vào khung vuông và căn đáy – giữa nên chân luôn chạm sàn.
 
@@ -68,7 +68,8 @@ src-tauri/src/
   window_frame.rs  # (Windows) tắt viền DWM
   native_overlay.rs# (Windows) overlay vẽ native
 src/App.tsx        # hiển thị model đang chọn, xoay theo mặt bám, báo kéo/thả
-src/Settings.tsx   # cài đặt
+src/Settings.tsx   # cài đặt: thanh bên + các trang (Nhân vật, Di chuyển, Vùng hoạt động, Tơ nhện, Giấc ngủ, Hiệu năng, Hệ thống)
+src/ui.tsx         # component dùng chung: Card, Row, Toggle, Slider, NumberField, TextField, ChoiceCards
 src/ModelSettings.tsx # trang "Mô hình nhân vật" (tab model, kéo-thả ảnh, scale, tỷ lệ)
 src/models.ts      # kiểu dữ liệu + tiện ích dùng chung cho model
 src/styles.css     # nền transparent + style cài đặt

@@ -12,7 +12,7 @@ pub(crate) const PET_FPS_MAX: u16 = 144;
 pub(crate) const PET_FPS_DEFAULT: u16 = 60;
 pub(crate) const WEB_FPS_MIN: u16 = 10;
 pub(crate) const WEB_FPS_MAX: u16 = 144;
-pub(crate) const WEB_FPS_DEFAULT: u16 = 30;
+pub(crate) const WEB_FPS_DEFAULT: u16 = 60;
 /// Đi bộ rất chậm (vài px mỗi khung) nên chỉ cần chừng này FPS dù FPS của nhện đặt cao hơn.
 /// Các chuyển động nhanh (đu tơ, rơi, bị kéo) vẫn dùng đủ FPS đã đặt.
 pub(crate) const WALK_FPS_CAP: u16 = 30;
