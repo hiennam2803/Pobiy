@@ -2,7 +2,7 @@
 
 use crate::geometry::geometry;
 #[cfg(windows)]
-use crate::native_overlay;
+use crate::skills::swing::native_overlay;
 use tauri::{AppHandle, Manager};
 
 pub(crate) fn setup_swing_overlay(app: &AppHandle) -> tauri::Result<()> {

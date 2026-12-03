@@ -3,6 +3,7 @@
 use crate::config::*;
 use crate::physics::Surface;
 use crate::sim::Sim;
+use crate::skills::SpecialSkill;
 use crate::sleep::SleepStage;
 use std::time::Instant;
 
@@ -48,6 +49,7 @@ impl Sim {
         if self.body.settled
             && matches!(self.body.surface, None | Some(Surface::Floor))
             && self.platform.is_none() // đang đứng trên cửa sổ thì không bắn tơ lên trần
+            && self.skill == SpecialSkill::Swing
             && self.ceiling_edge_swing_enabled
             && self.rnd() * 100.0 < f64::from(self.ceiling_edge_swing_chance)
             && self.try_start_floor_edge_swing(now)
@@ -55,13 +57,15 @@ impl Sim {
             return Some("swing");
         }
         if self.body.surface == Some(Surface::Ceiling)
+            && self.skill == SpecialSkill::Swing
             && self.ceiling_web_enabled
             && self.rnd() * 100.0 < f64::from(self.ceiling_web_chance)
             && self.try_start_ceiling_web(now)
         {
             return Some("swing");
         }
-        if self.web_swing_enabled
+        if self.skill == SpecialSkill::Swing
+            && self.web_swing_enabled
             && self.rnd() * 100.0 < f64::from(self.web_swing_chance)
             && self.try_start_web_swing(now)
         {

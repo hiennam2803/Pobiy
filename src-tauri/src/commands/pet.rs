@@ -4,7 +4,7 @@ use crate::config::*;
 use crate::events::{emit_anim, emit_surface};
 use crate::geometry::{apply_size, geometry, put};
 use crate::models::ModelState;
-use crate::overlay::hide_swing_overlay;
+use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::physics::{limit_speed, Body};
 use crate::sim::PetState;
 #[cfg(windows)]

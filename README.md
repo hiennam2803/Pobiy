@@ -55,20 +55,27 @@ src-tauri/src/
   geometry.rs      # đo màn hình, đặt vị trí/kích thước cửa sổ
   sim.rs           # trạng thái mô phỏng Sim, random, lập lịch nghỉ, wake
   behavior.rs      # lập lịch hành vi: nghỉ / đi / đu tơ / thả dây
-  walk.rs          # đi dọc sàn–tường–trần, vòng qua góc (có test)
-  web_swing.rs     # đu tơ giữa hai tường + co dây từ sàn lên trần (có test)
-  ceiling_web.rs   # thả dây từ trần xuống (tối đa 1/3 màn hình, có test)
+  skills/          # mỗi kỹ năng di chuyển một file/thư mục
+    walk.rs        # đi bộ dọc sàn–tường–trần, vòng qua góc (có test)
+    swing/         # đu tơ, gom mọi thứ về sợi tơ
+      wall.rs      # đu giữa hai tường + co dây từ sàn lên trần (có test)
+      ceiling.rs   # thả dây từ trần xuống (tối đa 1/3 màn hình, có test)
+      overlay.rs   # overlay vẽ sợi tơ
+      native_overlay.rs # (Windows) overlay vẽ native
+    jump.rs        # nhảy (chưa làm)
+    teleport.rs    # dịch chuyển (chưa làm)
+    fly.rs         # bay (chưa làm)
   sim_loop.rs      # vòng lặp mô phỏng thread nền, phát sự kiện sau mỗi tick
   events.rs        # sự kiện gửi sang frontend + TickEvents
-  overlay.rs       # overlay vẽ sợi tơ
   models.rs        # mô hình nhân vật: models.json, thư mục models/model_N, kiểm tra PNG/GIF (có test)
   model_select.rs  # chọn model có trọng số + chọn động tác đứng yên (có test)
   commands/        # lệnh Tauri: pet.rs (khởi tạo, kéo/thả), settings.rs (cài đặt), models.rs (model)
   tray.rs          # system tray
   window_frame.rs  # (Windows) tắt viền DWM
-  native_overlay.rs# (Windows) overlay vẽ native
 src/App.tsx        # hiển thị model đang chọn, xoay theo mặt bám, báo kéo/thả
 src/Settings.tsx   # cài đặt: thanh bên + các trang (Nhân vật, Di chuyển, Vùng hoạt động, Tơ nhện, Giấc ngủ, Hiệu năng, Hệ thống)
+src/SkillsPage.tsx # trang Kỹ năng: đi bộ luôn bật + chọn MỘT kỹ năng đặc biệt (không dùng / đu tơ / nhảy / dịch chuyển / bay)
+src/SkillArt.tsx   # hình minh họa động cho từng kỹ năng
 src/ui.tsx         # component dùng chung: Card, Row, Toggle, Slider, NumberField, TextField, ChoiceCards
 src/ModelSettings.tsx # trang "Mô hình nhân vật" (tab model, kéo-thả ảnh, scale, tỷ lệ)
 src/models.ts      # kiểu dữ liệu + tiện ích dùng chung cho model
@@ -93,7 +100,7 @@ src-tauri/tauri.conf.json, capabilities/default.json
 - **Đáp lên cửa sổ** (`perch.rs`, `window_scan.rs`, Windows): rơi xuống (sau khi đu tơ hoặc bị ném) cắt qua mép trên cửa sổ đang mở thì đứng lên đó và đi lại trong phạm vi mép; cửa sổ đóng/thu nhỏ/kéo đi/bị che thì rơi xuống. Mép là một chiều (chỉ đáp từ trên xuống). Có công tắc trong Cài đặt.
 - **Buồn ngủ / ngủ** (`sleep.rs`): ban đêm (mặc định 23h → 6h) pet ngủ (`sleep.gif`); lâu không ai chạm (mặc định 15 phút) pet buồn ngủ (`drowsy.gif`) và đứng yên. Bấm hoặc nhấc pet lên là tỉnh. Cài trong Cài đặt → Cửa sổ và giấc ngủ.
 - **Đo CPU** (`perf.rs`): đặt `POBIY_PERF=1` rồi chạy (PowerShell: `$env:POBIY_PERF=1; npm run tauri dev`) thì mỗi giây in thời gian vòng mô phỏng / dời cửa sổ / vẽ tơ. `ms/s` ≈ 10 × %CPU. Không đặt biến này thì không đo gì.
-- Tơ trên Windows (`native_overlay.rs`) vẽ bằng `UpdateLayeredWindow` vào bitmap alpha nhỏ đúng bằng khung bao sợi tơ, nên không chớp và nhẹ hơn cửa sổ phủ cả màn hình.
+- Tơ trên Windows (`skills/swing/native_overlay.rs`) vẽ bằng `UpdateLayeredWindow` vào bitmap alpha nhỏ đúng bằng khung bao sợi tơ, nên không chớp và nhẹ hơn cửa sổ phủ cả màn hình.
 
 ## 8. Cửa sổ trong suốt hoàn toàn (Windows 11)
 
@@ -135,3 +142,10 @@ File thả vào được chép sang đó; webview đọc qua asset protocol (`co
 Lệnh Tauri mới: `list_models`, `get_current_model`, `add_model`, `delete_model`, `import_model_file` (nhận file dạng nhị phân, thông tin ô ở header), `remove_model_file`, `update_model`, `set_current_model`, `next_idle_action`.
 
 Test: `cargo test --manifest-path src-tauri/Cargo.toml` (gồm `model_select` và `models`).
+
+## Kỹ năng
+
+- **Đi bộ** luôn bật, không tắt được.
+- Kỹ năng đặc biệt chỉ chọn **một** (`skill` trong `settings.json`: `none`, `swing`, `jump`, `teleport`, `fly`; mặc định `swing`). Chọn `none` cho nhân vật chỉ đi bộ như con bò.
+- Hiện chỉ `swing` có logic; `jump`, `teleport`, `fly` chọn được nhưng chưa có tác dụng.
+- Cửa sổ Cài đặt không còn luôn nằm trên cùng.

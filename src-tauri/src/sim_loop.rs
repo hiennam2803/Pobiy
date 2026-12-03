@@ -1,18 +1,18 @@
 //! Vòng lặp mô phỏng chạy ở thread nền: mỗi tick chọn đúng một pha (kéo / thả dây / đu tơ /
 //! đi bộ / vật lý), rồi phát sự kiện + vẽ overlay sau khi đã nhả khoá.
 
-use crate::ceiling_web::step_ceiling_web;
+use crate::skills::swing::ceiling::step_ceiling_web;
 use crate::config::*;
 use crate::perf;
 use crate::events::{emit_anim, emit_surface, TickEvents};
 use crate::geometry::{put, Geo};
-use crate::overlay::{hide_swing_overlay, setup_swing_overlay};
+use crate::skills::swing::overlay::{hide_swing_overlay, setup_swing_overlay};
 use crate::physics::{clamp, step, Bounds};
 use crate::sim::{PetState, Sim};
-use crate::walk::step_walk;
-use crate::web_swing::step_swing;
+use crate::skills::walk::step_walk;
+use crate::skills::swing::wall::step_swing;
 #[cfg(windows)]
-use crate::native_overlay;
+use crate::skills::swing::native_overlay;
 use std::time::{Duration, Instant};
 #[cfg(not(windows))]
 use tauri::Emitter;

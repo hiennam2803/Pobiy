@@ -4,10 +4,11 @@ use crate::config::*;
 use crate::events::{emit_anim, emit_upright};
 use crate::geometry::{apply_size, measure_size, put};
 use crate::models::ModelState;
-use crate::overlay::hide_swing_overlay;
+use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::physics::{clamp, SurfaceMode};
 use crate::settings::{save, ActivityLevel, Insets};
 use crate::sim::PetState;
+use crate::skills::SpecialSkill;
 use serde::Serialize;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, State};
@@ -28,7 +29,6 @@ pub(crate) fn open_settings_window(app: &AppHandle) -> Result<(), String> {
     .inner_size(860.0, 660.0)
     .min_inner_size(720.0, 520.0)
     .resizable(true)
-    .always_on_top(true)
     .center()
     // Cần để kéo-thả file ảnh (HTML5 drag & drop) trong trang "Mô hình nhân vật" trên Windows.
     .disable_drag_drop_handler()
@@ -47,7 +47,7 @@ pub struct SettingsView {
     pet_w: f64,
     pet_h: f64,
     pet_size: f64,
-    wander: bool,
+    skill: SpecialSkill,
     activity_level: ActivityLevel,
     web_swing_enabled: bool,
     web_swing_chance: u8,
@@ -80,7 +80,7 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         pet_w: s.geo.map_or(s.size, |g| g.pw),
         pet_h: s.geo.map_or(s.size, |g| g.ph),
         pet_size: s.size,
-        wander: s.wander,
+        skill: s.skill,
         activity_level: s.activity_level,
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,
@@ -174,26 +174,26 @@ pub fn set_mode(app: AppHandle, state: State<PetState>, mode: String) {
     emit_upright(&app);
 }
 
-/// Bật/tắt hành vi tự đi lại.
+/// Chọn kỹ năng đặc biệt (chỉ một). Rời khỏi đu tơ thì huỷ sợi tơ đang có.
 #[tauri::command]
-pub fn set_wander(app: AppHandle, state: State<PetState>, enabled: bool) {
-    {
+pub fn set_skill(app: AppHandle, state: State<PetState>, skill: SpecialSkill) {
+    let cancelled = {
         let mut s = state.0.lock().unwrap();
-        s.wander = enabled;
-        if !enabled {
+        let leaving_swing = s.skill == SpecialSkill::Swing && skill != SpecialSkill::Swing;
+        s.skill = skill;
+        if leaving_swing {
             s.walk_dir = 0.0;
             s.swing = None;
             s.ceiling_web = None;
             if s.body.settled {
                 s.active = false;
             }
-        } else {
-            let now = Instant::now();
-            s.schedule_rest(now);
+            s.schedule_rest(Instant::now());
         }
         save(&app, &s);
-    }
-    if !enabled {
+        leaving_swing
+    };
+    if cancelled {
         hide_swing_overlay(&app);
         if let Some(w) = app.get_webview_window("main") {
             emit_anim(&w, "idle");

@@ -1,6 +1,6 @@
 //! Sự kiện gửi sang frontend + gói kết quả của một tick mô phỏng.
 
-use crate::web_swing::SwingLine;
+use crate::skills::swing::wall::SwingLine;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 /// Những gì xảy ra trong một tick mô phỏng; vòng lặp dùng để phát sự kiện/vẽ sau khi nhả khoá.
