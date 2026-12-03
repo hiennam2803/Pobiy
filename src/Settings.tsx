@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ModelSettings from "./ModelSettings";
+import SkillsPage from "./SkillsPage";
+import type { ActivityLevel, Insets, Mode, SkillChoice, View } from "./settingsTypes";
 import {
     Card,
     ChoiceCards,
@@ -13,48 +15,16 @@ import {
     Toggle,
 } from "./ui";
 
-type Mode = "bounce" | "stick";
-type ActivityLevel = "high" | "normal" | "lazy";
-interface Insets { left: number; right: number; top: number; bottom: number }
-interface View {
-    mode: Mode;
-    insets: Insets;
-    screenW: number;
-    screenH: number;
-    petW: number;
-    petH: number;
-    petSize: number;
-    wander: boolean;
-    activityLevel: ActivityLevel;
-    webSwingEnabled: boolean;
-    webSwingChance: number;
-    ceilingWebEnabled: boolean;
-    ceilingWebChance: number;
-    ceilingWebBreakChance: number;
-    ceilingEdgeSwingEnabled: boolean;
-    ceilingEdgeSwingChance: number;
-    petFps: number;
-    webFps: number;
-    autoPause: boolean;
-    autostart: boolean;
-    windowPerch: boolean;
-    sleepEnabled: boolean;
-    sleepIdleMin: number;
-    nightSleep: boolean;
-    nightStart: number;
-    nightEnd: number;
-}
+type PageId = "character" | "movement" | "skills" | "area" | "sleep" | "perf" | "system";
 
-type PageId = "character" | "movement" | "area" | "web" | "sleep" | "perf" | "system";
-
-const PAGES: { id: PageId; label: string; icon: string }[] = [
-    { id: "character", label: "Nhân vật", icon: "character" },
-    { id: "movement", label: "Di chuyển", icon: "move" },
-    { id: "area", label: "Vùng hoạt động", icon: "screen" },
-    { id: "web", label: "Tơ nhện", icon: "web" },
-    { id: "sleep", label: "Cửa sổ và giấc ngủ", icon: "sleep" },
-    { id: "perf", label: "Hiệu năng", icon: "perf" },
-    { id: "system", label: "Hệ thống", icon: "system" },
+const PAGES: { id: PageId; label: string; icon: string; c1: string; c2: string }[] = [
+    { id: "character", label: "Nhân vật", icon: "character", c1: "#ff7ab8", c2: "#ffb36b" },
+    { id: "movement", label: "Di chuyển", icon: "move", c1: "#4ade80", c2: "#38d6f5" },
+    { id: "skills", label: "Kỹ năng", icon: "skill", c1: "#9a7bff", c2: "#ff6bb5" },
+    { id: "area", label: "Vùng hoạt động", icon: "screen", c1: "#38d6f5", c2: "#6d8dff" },
+    { id: "sleep", label: "Cửa sổ và giấc ngủ", icon: "sleep", c1: "#7c83ff", c2: "#c58bff" },
+    { id: "perf", label: "Hiệu năng", icon: "perf", c1: "#ffb347", c2: "#ff6b6b" },
+    { id: "system", label: "Hệ thống", icon: "system", c1: "#4ade80", c2: "#a3e635" },
 ];
 
 const FPS_MIN = 10;
@@ -105,9 +75,9 @@ export default function Settings() {
         void invoke("set_mode", { mode }).catch(logError("Không đổi được chế độ"));
     };
 
-    const setWander = (enabled: boolean) => {
-        update({ wander: enabled });
-        void invoke("set_wander", { enabled }).catch(logError("Không đổi được tự đi lại"));
+    const setSkill = (skill: SkillChoice) => {
+        update({ skill });
+        void invoke("set_skill", { skill }).catch(logError("Không đổi được kỹ năng"));
     };
 
     const setActivityLevel = (activityLevel: ActivityLevel) => {
@@ -189,7 +159,16 @@ export default function Settings() {
     const current = PAGES.find((p) => p.id === page)!;
 
     return (
-        <div className="settings">
+        <div
+            className="settings"
+            style={
+                {
+                    "--accent": current.c1,
+                    "--accent-2": current.c2,
+                    "--accent-soft": `color-mix(in srgb, ${current.c1} 16%, transparent)`,
+                } as React.CSSProperties
+            }
+        >
             <aside className="sidebar">
                 <div className="brand">
                     <span className="brand-mark">P</span>
@@ -198,12 +177,14 @@ export default function Settings() {
                         <span>Cài đặt</span>
                     </div>
                 </div>
-                <nav aria-label="Mục cài đặt">
+                <nav aria-label="Mục cài đặt" style={{ "--i": PAGES.findIndex((p) => p.id === page) } as React.CSSProperties}>
+                    <span className="nav-pill" aria-hidden="true" />
                     {PAGES.map((p) => (
                         <button
                             key={p.id}
                             className={`nav${p.id === page ? " on" : ""}`}
                             aria-current={p.id === page ? "page" : undefined}
+                            style={{ "--nc": p.c1 } as React.CSSProperties}
                             onClick={() => setPage(p.id)}
                         >
                             <Icon name={p.icon} />
@@ -218,7 +199,7 @@ export default function Settings() {
 
                 {page === "movement" && (
                     <>
-                        <PageHeader title="Di chuyển" desc="Cách pet rơi, bám bề mặt và đi lại." />
+                        <PageHeader title="Di chuyển" desc="Cách pet rơi, bám bề mặt và kích thước. Mức hoạt động nằm trong mục Kỹ năng." />
                         <Card title="Chế độ bám">
                             <ChoiceCards<Mode>
                                 label="Chế độ di chuyển"
@@ -230,22 +211,7 @@ export default function Settings() {
                                 ]}
                             />
                         </Card>
-                        <Card title="Mức hoạt động" desc="Thời gian pet nghỉ giữa các lần đi lại.">
-                            <ChoiceCards<ActivityLevel>
-                                label="Mức hoạt động"
-                                value={data.activityLevel}
-                                onChange={setActivityLevel}
-                                options={[
-                                    { value: "high", title: "Nhiều", desc: "Nghỉ ngắn nhất" },
-                                    { value: "normal", title: "Bình thường", desc: "Nghỉ gấp 2" },
-                                    { value: "lazy", title: "Lười", desc: "Nghỉ gấp 4" },
-                                ]}
-                            />
-                        </Card>
                         <Card>
-                            <Row label="Tự đi lại" hint="Đi dọc theo mặt đang bám">
-                                <Toggle label="Tự đi lại" checked={data.wander} onChange={setWander} />
-                            </Row>
                             <Row label="Kích thước pet" hint={`Cửa sổ hiện ${Math.round(data.petW)}×${Math.round(data.petH)} px`}>
                                 <Slider
                                     label="Kích thước pet"
@@ -273,90 +239,11 @@ export default function Settings() {
                     </>
                 )}
 
-                {page === "web" && (
-                    <>
-                        <PageHeader title="Tơ nhện" desc="Các kiểu đu tơ của nhện. Xác suất tính cho mỗi lần pet chọn hành vi mới." />
-                        <Card title="Đu tơ từ tường" desc="Nhện bám tường có thể đu về phía bên kia.">
-                            <Row label="Cho phép đu tơ">
-                                <Toggle
-                                    label="Cho phép đu tơ từ tường"
-                                    checked={data.webSwingEnabled}
-                                    onChange={(v) => setWebSwing(v, data.webSwingChance, true)}
-                                />
-                            </Row>
-                            <Row label="Xác suất" disabled={!data.webSwingEnabled}>
-                                <Slider
-                                    label="Xác suất đu tơ"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.webSwingChance}
-                                    disabled={!data.webSwingEnabled}
-                                    onChange={(v, c) => setWebSwing(data.webSwingEnabled, v, c)}
-                                />
-                            </Row>
-                        </Card>
-                        <Card title="Thả tơ từ trần" desc="Không chờ trước khi thả; dây dài tối đa 1/3 chiều cao màn hình.">
-                            <Row label="Cho phép thả tơ">
-                                <Toggle
-                                    label="Cho phép thả tơ từ trần"
-                                    checked={data.ceilingWebEnabled}
-                                    onChange={(v) =>
-                                        setCeilingWeb(v, data.ceilingWebChance, data.ceilingWebBreakChance, true)
-                                    }
-                                />
-                            </Row>
-                            <Row label="Xác suất" disabled={!data.ceilingWebEnabled}>
-                                <Slider
-                                    label="Xác suất thả tơ từ trần"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.ceilingWebChance}
-                                    disabled={!data.ceilingWebEnabled}
-                                    onChange={(v, c) =>
-                                        setCeilingWeb(data.ceilingWebEnabled, v, data.ceilingWebBreakChance, c)
-                                    }
-                                />
-                            </Row>
-                            <Row label="Tỷ lệ đứt dây" disabled={!data.ceilingWebEnabled}>
-                                <Slider
-                                    label="Tỷ lệ đứt dây"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.ceilingWebBreakChance}
-                                    disabled={!data.ceilingWebEnabled}
-                                    onChange={(v, c) =>
-                                        setCeilingWeb(data.ceilingWebEnabled, data.ceilingWebChance, v, c)
-                                    }
-                                />
-                            </Row>
-                        </Card>
-                        <Card
-                            title="Bắn tơ từ sàn lên trần"
-                            desc="Điểm neo ngẫu nhiên trên trần, lệch ngang tối đa 0,6 lần khoảng cách dọc từ pet lên trần để dây không kéo pet xuống sàn."
-                        >
-                            <Row label="Cho phép bắn tơ">
-                                <Toggle
-                                    label="Cho phép bắn tơ từ sàn lên trần"
-                                    checked={data.ceilingEdgeSwingEnabled}
-                                    onChange={(v) => setCeilingEdge(v, data.ceilingEdgeSwingChance, true)}
-                                />
-                            </Row>
-                            <Row label="Xác suất" disabled={!data.ceilingEdgeSwingEnabled}>
-                                <Slider
-                                    label="Xác suất bắn tơ lên trần"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.ceilingEdgeSwingChance}
-                                    disabled={!data.ceilingEdgeSwingEnabled}
-                                    onChange={(v, c) => setCeilingEdge(data.ceilingEdgeSwingEnabled, v, c)}
-                                />
-                            </Row>
-                        </Card>
-                    </>
+                {page === "skills" && (
+                    <SkillsPage
+                        data={data}
+                        h={{ setSkill, setActivityLevel, setWebSwing, setCeilingWeb, setCeilingEdge }}
+                    />
                 )}
 
                 {page === "sleep" && (

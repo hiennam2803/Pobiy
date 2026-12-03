@@ -5,7 +5,7 @@ use crate::events::TickEvents;
 use crate::geometry::Geo;
 use crate::physics::Surface;
 use crate::sim::Sim;
-use crate::web_swing::SwingLine;
+use crate::skills::swing::wall::SwingLine;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy)]

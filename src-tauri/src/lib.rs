@@ -7,24 +7,21 @@
 //! - `geometry`     đo màn hình, đặt vị trí/kích thước cửa sổ
 //! - `sim`          trạng thái mô phỏng `Sim`
 //! - `behavior`     lập lịch hành vi (nghỉ / đi / đu tơ / thả dây)
-//! - `walk`         đi dọc sàn–tường–trần
-//! - `web_swing`    đu tơ giữa hai tường và co dây lên trần
-//! - `ceiling_web`  thả dây từ trần
+//! - `skills`       các kỹ năng di chuyển, mỗi kỹ năng một file/thư mục:
+//!   `walk` (đi bộ), `swing` (đu tơ: wall / ceiling / overlay), `jump` (nhảy),
+//!   `teleport` (dịch chuyển), `fly` (bay)
 //! - `sim_loop`     vòng lặp mô phỏng thread nền
 //! - `events`       sự kiện gửi sang frontend
 //! - `focus_guard`  tự ẩn pet khi toàn màn hình / khóa máy
 //! - `perch`        đáp lên mép trên cửa sổ đang mở (`window_scan` quét cửa sổ)
 //! - `sleep`        buồn ngủ / ngủ theo giờ và theo thời gian không ai chạm
-//! - `overlay`      overlay vẽ sợi tơ
 //! - `models`       mô hình nhân vật: models.json, thư mục models/model_N, kiểm tra file
 //! - `model_select` chọn model có trọng số, chọn động tác đứng yên (có test)
 //! - `commands`     lệnh Tauri (pet / settings / models)
 //! - `tray`         system tray
 //! - `window_frame` (Windows) tắt viền DWM
-//! - `native_overlay` (Windows) overlay vẽ native
 
 mod behavior;
-mod ceiling_web;
 mod commands;
 mod config;
 mod events;
@@ -36,17 +33,13 @@ mod window_scan;
 mod geometry;
 mod model_select;
 mod models;
-mod overlay;
 mod physics;
 mod settings;
 mod sim;
 mod sim_loop;
+mod skills;
 mod tray;
-mod walk;
-mod web_swing;
 
-#[cfg(windows)]
-mod native_overlay;
 #[cfg(windows)]
 mod window_frame;
 
@@ -84,7 +77,7 @@ pub fn run() {
             commands::settings::set_mode,
             commands::settings::set_insets,
             commands::settings::set_size,
-            commands::settings::set_wander,
+            commands::settings::set_skill,
             commands::settings::set_activity_level,
             commands::settings::set_web_swing_settings,
             commands::settings::set_ceiling_web_settings,
@@ -114,7 +107,8 @@ pub fn run() {
                 s.cfg.surface_mode = SurfaceMode::parse(&saved.mode);
                 s.insets = saved.insets;
                 s.size = saved.size.clamp(SIZE_MIN, SIZE_MAX);
-                s.wander = saved.wander;
+                s.wander = true; // đi bộ luôn bật
+                s.skill = saved.skill;
                 s.activity_level = saved.activity_level;
                 s.web_swing_enabled = saved.web_swing_enabled;
                 s.web_swing_chance = saved.web_swing_chance.min(100);
@@ -151,7 +145,7 @@ pub fn run() {
             match event {
                 RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
                 #[cfg(windows)]
-                RunEvent::Exit => native_overlay::shutdown(),
+                RunEvent::Exit => skills::swing::native_overlay::shutdown(),
                 _ => {}
             }
         });

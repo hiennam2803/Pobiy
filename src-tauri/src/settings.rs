@@ -2,6 +2,7 @@
 
 use crate::config::*;
 use crate::sim::Sim;
+use crate::skills::SpecialSkill;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -46,7 +47,8 @@ pub(crate) struct Saved {
     pub(crate) mode: String,
     pub(crate) insets: Insets,
     pub(crate) size: f64,
-    pub(crate) wander: bool,
+    pub(crate) wander: bool, // không còn dùng: đi bộ luôn bật (giữ lại để đọc file cũ)
+    pub(crate) skill: SpecialSkill,
     pub(crate) activity_level: ActivityLevel,
     pub(crate) web_swing_enabled: bool,
     pub(crate) web_swing_chance: u8,
@@ -73,6 +75,7 @@ impl Default for Saved {
             insets: Insets::default(),
             size: SIZE_DEFAULT,
             wander: true,
+            skill: SpecialSkill::default(),
             activity_level: ActivityLevel::High,
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
@@ -112,7 +115,8 @@ pub(crate) fn save(app: &AppHandle, s: &Sim) {
         mode: s.cfg.surface_mode.as_str().into(),
         insets: s.insets,
         size: s.size,
-        wander: s.wander,
+        wander: true,
+        skill: s.skill,
         activity_level: s.activity_level,
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,

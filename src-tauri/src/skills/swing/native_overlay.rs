@@ -9,7 +9,7 @@
 //! - luồng ngủ hẳn khi không có việc, và gộp các lệnh vẽ dồn ứ (chỉ vẽ khung mới nhất).
 
 use crate::perf;
-use crate::web_swing::SwingLine;
+use crate::skills::swing::wall::SwingLine;
 use std::{
     ffi::c_void,
     sync::{
@@ -137,7 +137,7 @@ impl Canvas {
 struct Overlay {
     hwnd: HWND,
     area: (i32, i32),
-    /// Kích thước work area: bitmap được cấp MỘT lần cỡ này rồi dùng lại tới khi ẩn tơ.
+    /// Kích thước work area: giới hạn trên của bitmap (bitmap thực tế chỉ cấp vừa đủ).
     work: (i32, i32),
     canvas: Option<Canvas>,
     visible: bool,
@@ -159,6 +159,7 @@ impl Overlay {
         self.visible = false;
         self.last_key = None;
         self.touched.clear();
+        self.touched.shrink_to_fit();
     }
 
     fn draw(&mut self, line: SwingLine) {
@@ -183,7 +184,7 @@ impl Overlay {
         perf::add(&perf::DRAW_PX, (w as u64) * (h as u64));
 
         unsafe {
-            // Bitmap cấp một lần cỡ cả work area → không phải cấp lại khi sợi tơ dài ra.
+            // Bitmap có dư 50% nên hiếm khi phải cấp lại khi sợi tơ dài ra.
             let fits = self.canvas.as_ref().map_or(false, |c| w <= c.cap_w && h <= c.cap_h);
             if !fits {
                 if let Some(old) = self.canvas.take() {
@@ -191,7 +192,13 @@ impl Overlay {
                 }
                 self.touched.clear(); // bitmap mới toàn số 0
                 perf::add(&perf::DRAW_ALLOC, 1);
-                self.canvas = Canvas::new((self.work.0 + 2 * PAD + 8).max(w), (self.work.1 + 2 * PAD + 8).max(h));
+                // Cấp vừa đủ (nới 50%, làm tròn 128) thay vì cả work area (~8 MB): dây thường chỉ
+                // vài trăm px. Dây dài ra thì cấp lại lớn hơn; tối đa bằng work area.
+                let grow = |need: i32, limit: i32| (((need * 3 / 2) + 127) / 128 * 128).min(limit).max(need);
+                self.canvas = Canvas::new(
+                    grow(w, self.work.0 + 2 * PAD + 8),
+                    grow(h, self.work.1 + 2 * PAD + 8),
+                );
             }
             let Some(canvas) = self.canvas.as_ref() else { return };
 

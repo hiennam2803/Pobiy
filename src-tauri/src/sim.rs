@@ -1,13 +1,14 @@
 //! Trạng thái mô phỏng của pet (`Sim`) và các tiện ích dùng chung (random, lập lịch nghỉ, wake).
 
-use crate::ceiling_web::CeilingWeb;
+use crate::skills::swing::ceiling::CeilingWeb;
 use crate::config::*;
 use crate::geometry::Geo;
 use crate::physics::{Body, Bounds, Config};
 use crate::perch::Platform;
 use crate::settings::{ActivityLevel, Insets};
 use crate::sleep::SleepStage;
-use crate::web_swing::WebSwing;
+use crate::skills::swing::wall::WebSwing;
+use crate::skills::SpecialSkill;
 use std::{
     collections::VecDeque,
     sync::Mutex,
@@ -26,7 +27,8 @@ pub(crate) struct Sim {
     pub(crate) samples: VecDeque<(Instant, f64, f64)>,
     pub(crate) last_tick: Instant,
     // --- hành vi ---
-    pub(crate) wander: bool, // bật/tắt tự đi lại
+    pub(crate) wander: bool, // luôn true: đi bộ luôn bật
+    pub(crate) skill: SpecialSkill, // kỹ năng đặc biệt đang dùng (chỉ một)
     pub(crate) activity_level: ActivityLevel,
     pub(crate) web_swing_enabled: bool,
     pub(crate) web_swing_chance: u8,
@@ -79,6 +81,7 @@ impl Sim {
             samples: VecDeque::new(),
             last_tick: Instant::now(),
             wander: true,
+            skill: SpecialSkill::default(),
             activity_level: ActivityLevel::High,
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,

@@ -6,7 +6,7 @@
 //! Pet đang bị ẩn thủ công từ tray (`paused`) thì không can thiệp.
 
 use crate::events::{emit_anim, emit_upright};
-use crate::overlay::hide_swing_overlay;
+use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::sim::PetState;
 use std::{thread, time::{Duration, Instant}};
 use tauri::{AppHandle, Manager};

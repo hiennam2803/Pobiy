@@ -3,7 +3,7 @@
 use crate::commands::models::reroll_current;
 use crate::commands::settings::open_settings_window;
 use crate::events::emit_anim;
-use crate::overlay::hide_swing_overlay;
+use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::sim::PetState;
 #[cfg(windows)]
 use crate::window_frame::remove_dwm_frame;
