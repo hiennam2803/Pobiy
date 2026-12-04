@@ -70,13 +70,14 @@ body,
 /* ===== Cửa sổ cài đặt (phong cách hoạt hình: viền đậm, bóng đổ cứng) ===== */
 .settings {
   --ink: #12142b;
-  --paper: #eceeff;
-  --card: #ffffff;
-  --blue: #3d4bff;
-  --lime: #d7f25c;
-  --yellow: #ffd24d;
-  --muted: #5b6088;
-  --dash: #c4c9ee;
+  --paper: #fff7ed;
+  --card: #fffdf9;
+  --blue: #0e9bd3;
+  --lime: #ffac5f;
+  --mint: #63d5b8;
+  --yellow: #ffd166;
+  --muted: #64748b;
+  --dash: #c9d8e2;
   --danger: #ff4d6d;
   --bw: 2.5px;
   --radius: 18px;
@@ -87,12 +88,36 @@ body,
   height: 100%;
   color: var(--ink);
   font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
-  background: radial-gradient(circle, #cfd3f3 1.3px, transparent 1.5px) 0 0 / 20px 20px, var(--paper);
+  background: radial-gradient(circle, #f5d4b4 1.3px, transparent 1.5px) 0 0 / 20px 20px, var(--paper);
   user-select: none;
   -webkit-user-select: none;
 }
 .settings * { box-sizing: border-box; }
 .settings.splash { align-items: center; justify-content: center; color: var(--muted); font-weight: 700; }
+
+/* ----- Thanh tiêu đề cửa sổ ----- */
+.settings .window-titlebar {
+  height: 40px; flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 8px 0 12px; color: var(--ink); background: var(--blue);
+  border-bottom: var(--bw) solid var(--ink); cursor: default;
+}
+.settings .window-titlebar-brand { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 13px; font-weight: 900; }
+.settings .window-titlebar-brand img {
+  width: 23px; height: 23px; flex: none; object-fit: contain; border: 1.5px solid var(--ink);
+  border-radius: 7px; box-shadow: 2px 2px 0 var(--lime);
+}
+.settings .window-titlebar-actions { display: flex; align-items: center; gap: 5px; }
+.settings .window-titlebar-button {
+  display: grid; place-items: center; width: 32px; height: 27px; padding: 0; color: var(--ink);
+  background: transparent; border: 1.5px solid transparent; border-radius: 8px; cursor: pointer;
+  transition: transform .15s, background .15s, box-shadow .15s;
+}
+.settings .window-titlebar-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.settings .window-titlebar-button:hover {
+  background: var(--lime); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: translate(-1px, -1px);
+}
+.settings .window-titlebar-button:active { transform: translate(1px, 1px); box-shadow: none; }
+.settings .window-titlebar-button.close:hover { color: #fff; background: var(--danger); }
 
 /* ----- Thanh điều hướng (nằm ngang phía trên) ----- */
 .settings .topbar {
@@ -104,8 +129,8 @@ body,
 .settings .brand b { display: block; font-size: 20px; font-weight: 900; letter-spacing: 1.5px; line-height: 1.1; }
 .settings .brand span:not(.brand-mark) { font-size: 12px; font-weight: 600; color: var(--muted); }
 .settings .brand-mark {
-  display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 14px;
-  font-size: 22px; font-weight: 900; color: var(--lime); background: var(--ink);
+  display: block; width: 44px; height: 44px; flex: none; border-radius: 14px;
+  object-fit: contain; background: var(--ink);
   border: var(--bw) solid var(--ink); box-shadow: 3px 3px 0 var(--blue);
   animation: wobble 3.2s ease-in-out infinite;
 }
@@ -272,7 +297,7 @@ body,
 .settings .choice:hover { transform: translate(-1px, -2px) rotate(-.5deg); box-shadow: 5px 5px 0 var(--ink); }
 .settings .choice span:not(.choice-tick) { font-size: 12px; font-weight: 500; color: var(--muted); }
 .settings .choice.on { background: var(--lime); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-.settings .choice.on span:not(.choice-tick) { color: #3b4113; }
+.settings .choice.on span:not(.choice-tick) { color: #6e3d12; }
 .settings .choice-tick {
   position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 22px; height: 22px;
   border-radius: 50%; border: var(--bw) solid var(--ink); background: #fff; color: #fff;
@@ -286,10 +311,10 @@ body,
   border-radius: 16px; touch-action: none;
 }
 .settings .mini .real { position: absolute; border: 2px dashed #8d93c9; border-radius: 4px; }
-.settings .mini .area { position: absolute; border: 3px solid var(--lime); background: rgba(215, 242, 92, .14); border-radius: 4px; }
+.settings .mini .area { position: absolute; border: 3px solid var(--lime); background: rgba(255, 159, 67, .14); border-radius: 4px; }
 .settings .mini .petbox { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); background: var(--yellow); border: 2px solid #fff; border-radius: 3px; }
 .settings .mini .handle { position: absolute; border-radius: 6px; transition: background .12s; }
-.settings .mini .handle:hover { background: rgba(215, 242, 92, .5); }
+.settings .mini .handle:hover { background: rgba(255, 159, 67, .5); }
 .settings .mini .handle.ew { cursor: ew-resize; }
 .settings .mini .handle.ns { cursor: ns-resize; }
 .settings .legend { display: flex; justify-content: center; gap: 20px; margin-top: 14px; font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -345,15 +370,15 @@ body,
 
 /* ----- Kỹ năng ----- */
 .settings .walk-card {
-  --c: #d7f25c;
+  --c: #ff9f43;
   display: flex; align-items: center; gap: 16px; margin-bottom: 18px; padding: 16px 20px; color: #fff;
-  background: radial-gradient(260px 120px at 12% 0%, rgba(98, 112, 255, .55), transparent 70%), var(--ink);
+  background: radial-gradient(260px 120px at 12% 0%, rgba(83, 191, 232, .55), transparent 70%), var(--ink);
   border: var(--bw) solid var(--ink); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--blue);
 }
 .settings .walk-art { display: grid; place-items: center; width: 68px; height: 68px; flex: none; border-radius: 16px; background: rgba(255, 255, 255, .08); border: 2px solid rgba(255, 255, 255, .25); }
 .settings .walk-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .settings .walk-text b { font-size: 17px; font-weight: 900; }
-.settings .walk-text span { font-size: 12.5px; font-weight: 500; color: #c9ceff; }
+.settings .walk-text span { font-size: 12.5px; font-weight: 500; color: #bdeaff; }
 
 .settings .skill-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .settings .skill-tile {
@@ -376,7 +401,7 @@ body,
 .settings .skill-tile.on .chip-on { background: var(--ink); color: var(--lime); }
 .settings .chip-soon { background: var(--yellow); color: var(--ink); }
 .settings .chip.pulse { animation: chipPulse 2s infinite; }
-@keyframes chipPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(215, 242, 92, .6); } 50% { box-shadow: 0 0 0 7px rgba(215, 242, 92, 0); } }
+@keyframes chipPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 159, 67, .6); } 50% { box-shadow: 0 0 0 7px rgba(255, 159, 67, 0); } }
 .settings .skill-desc { margin: 0 2px 14px; color: var(--muted); font-weight: 600; }
 .settings .soon-box { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 0; text-align: center; color: var(--muted); font-weight: 600; }
 .settings .soon-box p { margin: 0; }
@@ -387,7 +412,7 @@ body,
 .settings .art { overflow: visible; }
 .settings .skill-tile:not(.on):not(:hover) .art * { animation-play-state: paused; }
 .settings .always .art * { animation-play-state: running !important; }
-.settings .art .critter circle:first-child { fill: var(--c, #d7f25c); stroke: #fff; stroke-width: 1.2; }
+.settings .art .critter circle:first-child { fill: var(--c, #ff9f43); stroke: #fff; stroke-width: 1.2; }
 .settings .art .eye { fill: #fff; }
 .settings .art .pupil { fill: var(--ink); }
 .settings .art-ceiling, .settings .walk-ground { stroke: #8d93c9; stroke-width: 2; stroke-linecap: round; fill: none; }
@@ -406,7 +431,7 @@ body,
 }
 .settings .jump-shadow { fill: rgba(255, 255, 255, .2); transform-origin: 32px 56px; animation: shadow 1.3s cubic-bezier(.3, 0, .4, 1) infinite; }
 @keyframes shadow { 0%, 93%, 100% { transform: scale(1.1); opacity: .7; } 50% { transform: scale(.55); opacity: .3; } }
-.settings .tp-ring { fill: rgba(215, 242, 92, .1); stroke: var(--lime); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 1.2s ease-in-out infinite alternate; }
+.settings .tp-ring { fill: rgba(255, 159, 67, .1); stroke: var(--lime); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 1.2s ease-in-out infinite alternate; }
 .settings .tp-b { animation-delay: .6s; }
 @keyframes ring { from { opacity: .35; transform: scale(.85); } to { opacity: 1; transform: scale(1.08); } }
 .settings .tp-body { transform-box: fill-box; transform-origin: center; animation: warp 2.8s infinite; }
@@ -435,7 +460,7 @@ body,
 @keyframes ground { to { stroke-dashoffset: -9; } }
 .settings .walk-body { animation: step .5s ease-in-out infinite alternate; }
 @keyframes step { from { transform: translateY(0); } to { transform: translateY(-2px); } }
-.settings .leg { stroke: var(--c, #d7f25c); stroke-width: 2.8; stroke-linecap: round; transform-box: fill-box; transform-origin: 50% 0; animation: legSwing .5s ease-in-out infinite alternate; }
+.settings .leg { stroke: var(--c, #ff9f43); stroke-width: 2.8; stroke-linecap: round; transform-box: fill-box; transform-origin: 50% 0; animation: legSwing .5s ease-in-out infinite alternate; }
 .settings .leg-b { animation-direction: alternate-reverse; }
 @keyframes legSwing { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
 .settings .none-body { transform-origin: 32px 54px; animation: breathe 2.2s ease-in-out infinite alternate; }

@@ -25,7 +25,7 @@ export const WEB_SHAPES: { value: WebShape; title: string; desc: string }[] = [
   { value: "wavy", title: "Lượn sóng", desc: "Mềm mại, uốn lượn" },
 ];
 
-export const WEB_SWATCHES = ["#fff5f5", "#ff5078", "#ffb347", "#d7f25c", "#38d6f5", "#9a7bff", "#12142b"];
+export const WEB_SWATCHES = ["#fff7ed", "#ff5078", "#ff9f43", "#63d5b8", "#53bfe8", "#9a7bff", "#12142b"];
 
 const waveAmp = (t: number) => 2.5 + 0.8 * t;
 const waveLen = (t: number) => 16 + 3 * t;

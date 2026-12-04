@@ -22,10 +22,10 @@ interface SkillInfo {
 
 const SKILLS: SkillInfo[] = [
     { id: "none", name: "Không dùng", desc: "Nhân vật chỉ đi bộ, không có kỹ năng đặc biệt. Hợp với bò, chó, gà.", color: "#b9bfe6", ready: true },
-    { id: "swing", name: "Đu tơ", desc: "Đu giữa hai tường, thả dây từ trần, bắn tơ lên trần. Hợp với nhện, khỉ.", color: "#d7f25c", ready: true },
-    { id: "jump", name: "Nhảy", desc: "Phóng theo đường cong rồi tiếp đất. Hợp với mèo, thỏ, slime.", color: "#d7f25c", ready: false },
-    { id: "teleport", name: "Dịch chuyển", desc: "Mờ dần ở điểm này, hiện ra ở điểm khác. Hợp với ma, phù thủy, robot.", color: "#d7f25c", ready: false },
-    { id: "fly", name: "Bay", desc: "Di chuyển không chịu trọng lực. Hợp với chim, rồng, dơi.", color: "#d7f25c", ready: false },
+    { id: "swing", name: "Đu tơ", desc: "Đu giữa hai tường, thả dây từ trần, bắn tơ lên trần. Hợp với nhện, khỉ.", color: "#ff9f43", ready: true },
+    { id: "jump", name: "Nhảy", desc: "Phóng theo đường cong rồi tiếp đất. Hợp với mèo, thỏ, slime.", color: "#63d5b8", ready: false },
+    { id: "teleport", name: "Dịch chuyển", desc: "Mờ dần ở điểm này, hiện ra ở điểm khác. Hợp với ma, phù thủy, robot.", color: "#63d5b8", ready: false },
+    { id: "fly", name: "Bay", desc: "Di chuyển không chịu trọng lực. Hợp với chim, rồng, dơi.", color: "#63d5b8", ready: false },
 ];
 
 export default function SkillsPage({
@@ -44,7 +44,7 @@ export default function SkillsPage({
                 desc="Đi bộ luôn bật. Ngoài ra bạn chọn MỘT kỹ năng đặc biệt cho nhân vật: nhện đu tơ, mèo nhảy, ma dịch chuyển, bò thì không cần."
             />
 
-            <section className="walk-card" style={{ "--c": "#d7f25c" } as React.CSSProperties}>
+            <section className="walk-card" style={{ "--c": "#ff9f43" } as React.CSSProperties}>
                 <span className="walk-art always">
                     <SkillArt id="walk" />
                 </span>

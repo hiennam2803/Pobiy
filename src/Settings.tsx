@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import pobiyIcon from "./pobiycolor.png";
 import ModelSettings from "./ModelSettings";
 import SkillsPage from "./SkillsPage";
 import type { ActivityLevel, Insets, Mode, SkillChoice, View } from "./settingsTypes";
@@ -35,6 +37,88 @@ const INSET_MIN = -400;
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
 
 const logError = (what: string) => (error: unknown) => console.error(what, error);
+
+function WindowTitleBar() {
+    const [maximized, setMaximized] = useState(false);
+
+    useEffect(() => {
+        const win = getCurrentWindow();
+        let disposed = false;
+        let unlisten: (() => void) | undefined;
+        const syncMaximized = () => {
+            win.isMaximized()
+                .then((value) => {
+                    if (!disposed) setMaximized(value);
+                })
+                .catch(logError("Không đọc được trạng thái cửa sổ"));
+        };
+
+        syncMaximized();
+        win.onResized(syncMaximized)
+            .then((stop) => {
+                if (disposed) stop();
+                else unlisten = stop;
+            })
+            .catch(logError("Không theo dõi được kích thước cửa sổ"));
+
+        return () => {
+            disposed = true;
+            unlisten?.();
+        };
+    }, []);
+
+    const win = getCurrentWindow();
+    const dragWindow = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (event.button === 0) {
+            win.startDragging().catch(logError("Không kéo được cửa sổ"));
+        }
+    };
+
+    return (
+        <div
+            className="window-titlebar"
+            onMouseDown={dragWindow}
+            onDoubleClick={() => win.toggleMaximize().catch(logError("Không đổi được kích thước cửa sổ"))}
+        >
+            <div className="window-titlebar-brand">
+                <img src={pobiyIcon} alt="" draggable={false} />
+                <span>POBIY – Cài đặt</span>
+            </div>
+            <div
+                className="window-titlebar-actions"
+                onMouseDown={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => event.stopPropagation()}
+            >
+                <button
+                    className="window-titlebar-button"
+                    aria-label="Thu nhỏ"
+                    title="Thu nhỏ"
+                    onClick={() => win.minimize().catch(logError("Không thu nhỏ được cửa sổ"))}
+                >
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+                </button>
+                <button
+                    className="window-titlebar-button"
+                    aria-label={maximized ? "Khôi phục" : "Phóng to"}
+                    title={maximized ? "Khôi phục" : "Phóng to"}
+                    onClick={() => win.toggleMaximize().catch(logError("Không đổi được kích thước cửa sổ"))}
+                >
+                    {maximized
+                        ? <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 5h8v8H5z" /><path d="M3 11V3h8" /></svg>
+                        : <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" /></svg>}
+                </button>
+                <button
+                    className="window-titlebar-button close"
+                    aria-label="Đóng"
+                    title="Đóng"
+                    onClick={() => win.close().catch(logError("Không đóng được cửa sổ"))}
+                >
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>
+                </button>
+            </div>
+        </div>
+    );
+}
 
 export default function Settings() {
     const [page, setPage] = useState<PageId>("character");
@@ -170,9 +254,10 @@ export default function Settings() {
 
     return (
         <div className="settings">
+            <WindowTitleBar />
             <header className="topbar">
                 <div className="brand">
-                    <span className="brand-mark">P</span>
+                    <img className="brand-mark" src={pobiyIcon} alt="POBIY" draggable={false} />
                     <div>
                         <b>POBIY</b>
                         <span>Cài đặt</span>

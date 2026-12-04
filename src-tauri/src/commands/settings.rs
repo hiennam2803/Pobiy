@@ -28,6 +28,7 @@ pub(crate) fn open_settings_window(app: &AppHandle) -> Result<(), String> {
     .title("POBIY – Cài đặt")
     .inner_size(860.0, 660.0)
     .min_inner_size(720.0, 520.0)
+    .decorations(false)
     .resizable(true)
     .center()
     // Cần để kéo-thả file ảnh (HTML5 drag & drop) trong trang "Mô hình nhân vật" trên Windows.
