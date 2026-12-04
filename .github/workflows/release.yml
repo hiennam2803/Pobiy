@@ -26,11 +26,11 @@ jobs:
         with:
           workspaces: ./src-tauri -> target
 
+      - run: npm ci
+
       - name: Gán version theo tag
         shell: bash
         run: node scripts/set-version.mjs "${GITHUB_REF_NAME}"
-
-      - run: npm ci
 
       - uses: tauri-apps/tauri-action@v0
         env:
