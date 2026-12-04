@@ -1,10 +1,10 @@
 import SkillArt, { type SkillId } from "./SkillArt";
-import type { ActivityLevel, SkillChoice, View } from "./settingsTypes";
-import { Card, ChoiceCards, PageHeader, Row, Slider, Toggle } from "./ui";
+import type { SkillChoice, View } from "./settingsTypes";
+import WebStyleCard from "./WebStyleCard";
+import { Card, PageHeader, Row, Slider, Toggle } from "./ui";
 
 export interface SkillHandlers {
     setSkill: (skill: SkillChoice) => void;
-    setActivityLevel: (level: ActivityLevel) => void;
     setWebSwing: (enabled: boolean, chance: number, commit: boolean) => void;
     setCeilingWeb: (enabled: boolean, chance: number, breakChance: number, commit: boolean) => void;
     setCeilingEdge: (enabled: boolean, chance: number, commit: boolean) => void;
@@ -28,7 +28,13 @@ const SKILLS: SkillInfo[] = [
     { id: "fly", name: "Bay", desc: "Di chuyển không chịu trọng lực. Hợp với chim, rồng, dơi.", color: "#d7f25c", ready: false },
 ];
 
-export default function SkillsPage({ data, h }: { data: View; h: SkillHandlers }) {
+export default function SkillsPage({
+    data,
+    h,
+}: {
+    data: View;
+    h: SkillHandlers;
+}) {
     const skill = SKILLS.find((s) => s.id === data.skill) ?? SKILLS[0];
 
     return (
@@ -48,19 +54,6 @@ export default function SkillsPage({ data, h }: { data: View; h: SkillHandlers }
                 </div>
                 <span className="chip chip-on pulse">Luôn bật</span>
             </section>
-
-            <Card title="Mức hoạt động" desc="Thời gian pet nghỉ giữa các lần đi lại.">
-                <ChoiceCards<ActivityLevel>
-                    label="Mức hoạt động"
-                    value={data.activityLevel}
-                    onChange={h.setActivityLevel}
-                    options={[
-                        { value: "high", title: "Nhiều", desc: "Nghỉ ngắn nhất" },
-                        { value: "normal", title: "Bình thường", desc: "Nghỉ gấp 2" },
-                        { value: "lazy", title: "Lười", desc: "Nghỉ gấp 4" },
-                    ]}
-                />
-            </Card>
 
             <h2 className="group-title">Kỹ năng đặc biệt · chọn một</h2>
             <div className="skill-grid" role="radiogroup" aria-label="Kỹ năng đặc biệt">
@@ -125,6 +118,7 @@ export default function SkillsPage({ data, h }: { data: View; h: SkillHandlers }
                                 />
                             </Row>
                         </Card>
+                        <WebStyleCard />
                         <Card title="Thả tơ từ trần" desc="Không chờ trước khi thả; dây dài tối đa 1/3 chiều cao màn hình.">
                             <Row label="Cho phép thả tơ">
                                 <Toggle

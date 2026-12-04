@@ -35,7 +35,9 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPCONFIG/models/**"]
+        "scope": [
+          "$APPCONFIG/models/**"
+        ]
       }
     }
   },
@@ -46,6 +48,18 @@
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUxRDk2NDFBODZCQTVEQUEKUldTcVhicUdHbVRaNFFRMWp3NXBQOFJqTEczbmpyek9kODlsOXI4S3N3RUVhc0lUb0xFS2VZeVQK",
+      "endpoints": [
+        "https://github.com/hiennam2803/Pobiy/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

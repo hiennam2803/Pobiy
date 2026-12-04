@@ -1,4 +1,4 @@
-//! System tray: menu Cài đặt / Ẩn-Hiện / Thoát.
+//! System tray: menu Cài đặt / Ẩn-Hiện / Kiểm tra cập nhật / Thoát.
 
 use crate::commands::models::reroll_current;
 use crate::commands::settings::open_settings_window;
@@ -49,8 +49,9 @@ fn toggle_pet(app: &AppHandle, item: &MenuItem<tauri::Wry>) {
 pub(crate) fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Cài đặt", true, None::<&str>)?;
     let toggle = MenuItem::with_id(app, "toggle", "Ẩn POBIY", true, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", "Kiểm tra cập nhật", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Thoát", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&settings, &toggle, &quit])?;
+    let menu = Menu::with_items(app, &[&settings, &toggle, &update, &quit])?;
 
     let toggle_item = toggle.clone();
     let mut builder = TrayIconBuilder::with_id("main")
@@ -64,6 +65,7 @@ pub(crate) fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
             }
             "toggle" => toggle_pet(app, &toggle_item),
+            "update" => crate::updater::spawn_manual_check(app.clone()),
             "quit" => app.exit(0),
             _ => {}
         })

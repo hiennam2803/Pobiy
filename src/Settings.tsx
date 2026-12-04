@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
 import ModelSettings from "./ModelSettings";
 import SkillsPage from "./SkillsPage";
 import type { ActivityLevel, Insets, Mode, SkillChoice, View } from "./settingsTypes";
@@ -15,15 +16,12 @@ import {
     Toggle,
 } from "./ui";
 
-type PageId = "character" | "movement" | "skills" | "area" | "sleep" | "perf" | "system";
+type PageId = "character" | "behavior" | "skills" | "system";
 
 const PAGES: { id: PageId; label: string; icon: string }[] = [
     { id: "character", label: "Nhân vật", icon: "character" },
-    { id: "movement", label: "Di chuyển", icon: "move" },
+    { id: "behavior", label: "Hành vi", icon: "move" },
     { id: "skills", label: "Kỹ năng", icon: "skill" },
-    { id: "area", label: "Vùng hoạt động", icon: "screen" },
-    { id: "sleep", label: "Cửa sổ và giấc ngủ", icon: "sleep" },
-    { id: "perf", label: "Hiệu năng", icon: "perf" },
     { id: "system", label: "Hệ thống", icon: "system" },
 ];
 
@@ -42,11 +40,17 @@ export default function Settings() {
     const [page, setPage] = useState<PageId>("character");
     const [data, setData] = useState<View | null>(null);
     const [loadError, setLoadError] = useState("");
+    const [appVersion, setAppVersion] = useState("");
+    const [checkingUpdate, setCheckingUpdate] = useState(false);
 
     useEffect(() => {
         invoke<View>("get_settings")
             .then(setData)
             .catch((e) => setLoadError(String(e)));
+    }, []);
+
+    useEffect(() => {
+        getVersion().then(setAppVersion).catch(logError("Không đọc được phiên bản"));
     }, []);
 
     // Thả file ra ngoài ô thả sẽ khiến webview mở file ảnh thay cho trang → chặn.
@@ -149,6 +153,14 @@ export default function Settings() {
             });
     };
 
+    // Hộp thoại hỏi "Cập nhật / Để sau" do Rust hiển thị; ở đây chỉ chờ xong để mở lại nút.
+    const checkUpdate = () => {
+        setCheckingUpdate(true);
+        invoke<string>("check_for_updates")
+            .catch(logError("Không kiểm tra được cập nhật"))
+            .finally(() => setCheckingUpdate(false));
+    };
+
     const changeSize = (size: number, commit: boolean) => {
         update({ petSize: size });
         invoke<[number, number]>("set_size", { size, commit })
@@ -156,11 +168,9 @@ export default function Settings() {
             .catch(logError("Không đổi được kích thước pet"));
     };
 
-    const current = PAGES.find((p) => p.id === page)!;
-
     return (
         <div className="settings">
-            <aside className="sidebar">
+            <header className="topbar">
                 <div className="brand">
                     <span className="brand-mark">P</span>
                     <div>
@@ -184,7 +194,7 @@ export default function Settings() {
                         </button>
                     ))}
                 </nav>
-            </aside>
+            </header>
 
             <main className="content" key={page}>
                 {page === "character" && (
@@ -195,10 +205,15 @@ export default function Settings() {
                     />
                 )}
 
-                {page === "movement" && (
+                {page === "behavior" && (
                     <>
-                        <PageHeader title="Di chuyển" desc="Cách pet rơi và bám vào các bề mặt." />
-                        <Card title="Chế độ bám">
+                        <PageHeader
+                            title="Hành vi"
+                            desc="Pet di chuyển thế nào, được đi đâu và khi nào đi ngủ."
+                        />
+
+                        <h2 className="group-title">Di chuyển</h2>
+                        <Card title="Chế độ bám" desc="Cách pet rơi và bám vào sàn, tường, trần.">
                             <ChoiceCards<Mode>
                                 label="Chế độ di chuyển"
                                 value={data.mode}
@@ -209,37 +224,34 @@ export default function Settings() {
                                 ]}
                             />
                         </Card>
-                    </>
-                )}
+                        <Card title="Mức hoạt động" desc="Thời gian pet nghỉ giữa các lần đi lại.">
+                            <ChoiceCards<ActivityLevel>
+                                label="Mức hoạt động"
+                                value={data.activityLevel}
+                                onChange={setActivityLevel}
+                                options={[
+                                    { value: "high", title: "Nhiều", desc: "Nghỉ ngắn nhất" },
+                                    { value: "normal", title: "Bình thường", desc: "Nghỉ gấp 2" },
+                                    { value: "lazy", title: "Lười", desc: "Nghỉ gấp 4" },
+                                ]}
+                            />
+                        </Card>
 
-                {page === "area" && (
-                    <>
-                        <PageHeader
-                            title="Vùng hoạt động"
+                        <h2 className="group-title">Vùng hoạt động</h2>
+                        <Card
+                            title="Giới hạn trên màn hình"
                             desc="Kéo 4 cạnh khung xanh để chọn nơi pet được phép đi. Pet cập nhật trực tiếp khi bạn kéo."
-                        />
-                        <Card>
+                        >
                             <AreaEditor data={data} setInsets={(insets) => update({ insets })} />
                         </Card>
-                    </>
-                )}
-
-                {page === "skills" && (
-                    <SkillsPage
-                        data={data}
-                        h={{ setSkill, setActivityLevel, setWebSwing, setCeilingWeb, setCeilingEdge }}
-                    />
-                )}
-
-                {page === "sleep" && (
-                    <>
-                        <PageHeader title="Cửa sổ và giấc ngủ" />
-                        <Card title="Đáp lên cửa sổ">
-                            <Row label="Đáp lên mép trên cửa sổ đang mở" hint="Khi rơi hoặc đu tơ xong">
+                        <Card>
+                            <Row label="Đáp lên cửa sổ" hint="Đứng trên mép trên cửa sổ đang mở, khi rơi hoặc đu tơ xong">
                                 <Toggle label="Đáp lên cửa sổ" checked={data.windowPerch} onChange={setWindowPerch} />
                             </Row>
                         </Card>
-                        <Card title="Giấc ngủ" desc="Bấm hoặc nhấc pet lên là nó tỉnh. Cần sleep.gif / drowsy.gif trong mục Nhân vật.">
+
+                        <h2 className="group-title">Giấc ngủ</h2>
+                        <Card desc="Bấm hoặc nhấc pet lên là nó tỉnh. Cần sleep.gif / drowsy.gif trong mục Nhân vật.">
                             <Row label="Cho phép buồn ngủ / ngủ">
                                 <Toggle
                                     label="Cho phép buồn ngủ và ngủ"
@@ -297,10 +309,40 @@ export default function Settings() {
                     </>
                 )}
 
-                {page === "perf" && (
+                {page === "skills" && (
+                    <SkillsPage
+                        data={data}
+                        h={{ setSkill, setWebSwing, setCeilingWeb, setCeilingEdge }}
+                    />
+                )}
+
+                {page === "system" && (
                     <>
-                        <PageHeader title="Hiệu năng" desc="FPS thấp hơn thì tốn ít CPU hơn. Mặc định 60; thử 30 nếu muốn nhẹ hơn nữa." />
+                        <PageHeader title="Hệ thống" desc="Khởi động, tự ẩn và hiệu năng của ứng dụng." />
+
+                        <h2 className="group-title">Khởi động và hiển thị</h2>
                         <Card>
+                            <Row label="Tự khởi động cùng Windows" hint="Chỉ đúng với bản đã cài (build), không phải `tauri dev`">
+                                <Toggle label="Tự khởi động cùng Windows" checked={data.autostart} onChange={setAutostart} />
+                            </Row>
+                            <Row label="Tự ẩn khi toàn màn hình hoặc khóa máy" hint="Khi ẩn, pet dừng hẳn nên gần như không tốn CPU">
+                                <Toggle label="Tự ẩn khi toàn màn hình" checked={data.autoPause} onChange={setAutoPause} />
+                            </Row>
+                        </Card>
+                        <Note>Hết toàn màn hình thì pet tự hiện lại. Ẩn thủ công từ khay hệ thống thì không bị can thiệp.</Note>
+
+                        <h2 className="group-title">Cập nhật</h2>
+                        <Card>
+                            <Row label="Phiên bản hiện tại" hint={appVersion ? `POBIY v${appVersion}` : "Đang đọc…"}>
+                                <button className="btn" disabled={checkingUpdate} onClick={checkUpdate}>
+                                    {checkingUpdate ? "Đang kiểm tra…" : "Kiểm tra cập nhật"}
+                                </button>
+                            </Row>
+                        </Card>
+                        <Note>POBIY tự kiểm tra bản mới mỗi lần mở app và sẽ hỏi bạn trước khi cập nhật.</Note>
+
+                        <h2 className="group-title">Hiệu năng</h2>
+                        <Card desc="FPS thấp hơn thì tốn ít CPU hơn. Mặc định 60; thử 30 nếu muốn nhẹ hơn nữa.">
                             <Row label="FPS của nhện" hint="Cử động, rơi, đi lại">
                                 <Slider
                                     label="FPS của nhện"
@@ -322,21 +364,6 @@ export default function Settings() {
                                 />
                             </Row>
                         </Card>
-                    </>
-                )}
-
-                {page === "system" && (
-                    <>
-                        <PageHeader title="Hệ thống" />
-                        <Card>
-                            <Row label="Tự khởi động cùng Windows" hint="Chỉ đúng với bản đã cài (build), không phải `tauri dev`">
-                                <Toggle label="Tự khởi động cùng Windows" checked={data.autostart} onChange={setAutostart} />
-                            </Row>
-                            <Row label="Tự ẩn khi toàn màn hình hoặc khóa máy" hint="Khi ẩn, pet dừng hẳn nên gần như không tốn CPU">
-                                <Toggle label="Tự ẩn khi toàn màn hình" checked={data.autoPause} onChange={setAutoPause} />
-                            </Row>
-                        </Card>
-                        <Note>Hết toàn màn hình thì pet tự hiện lại. Ẩn thủ công từ khay hệ thống thì không bị can thiệp.</Note>
                     </>
                 )}
             </main>

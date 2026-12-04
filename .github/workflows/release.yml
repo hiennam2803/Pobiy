@@ -1,0 +1,46 @@
+name: Release
+
+# Đẩy tag dạng v1.2.3 là build + phát hành bản mới (kèm latest.json cho tự cập nhật).
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+
+      - name: Gán version theo tag
+        shell: bash
+        run: node scripts/set-version.mjs "${GITHUB_REF_NAME}"
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "POBIY ${{ github.ref_name }}"
+          releaseBody: "Bản cập nhật POBIY ${{ github.ref_name }}. Mở app là sẽ được hỏi cập nhật."
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

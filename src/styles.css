@@ -83,6 +83,7 @@ body,
   --shadow: 4px 4px 0 var(--ink);
 
   display: flex;
+  flex-direction: column;
   height: 100%;
   color: var(--ink);
   font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -93,12 +94,13 @@ body,
 .settings * { box-sizing: border-box; }
 .settings.splash { align-items: center; justify-content: center; color: var(--muted); font-weight: 700; }
 
-/* ----- Thanh điều hướng ----- */
-.settings .sidebar {
-  width: 236px; flex: none; display: flex; flex-direction: column; gap: 22px; padding: 20px 16px;
-  background: var(--card); border-right: var(--bw) solid var(--ink);
+/* ----- Thanh điều hướng (nằm ngang phía trên) ----- */
+.settings .topbar {
+  --nav-w: 128px; --nav-gap: 6px;
+  flex: none; display: flex; align-items: center; gap: 28px; padding: 12px 24px;
+  background: var(--card); border-bottom: var(--bw) solid var(--ink);
 }
-.settings .brand { display: flex; align-items: center; gap: 12px; padding: 0 4px; }
+.settings .brand { display: flex; align-items: center; gap: 12px; padding: 0 4px; flex: none; }
 .settings .brand b { display: block; font-size: 20px; font-weight: 900; letter-spacing: 1.5px; line-height: 1.1; }
 .settings .brand span:not(.brand-mark) { font-size: 12px; font-weight: 600; color: var(--muted); }
 .settings .brand-mark {
@@ -109,20 +111,20 @@ body,
 }
 @keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-2px); } }
 
-.settings nav { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.settings nav { position: relative; display: flex; flex-direction: row; gap: var(--nav-gap); min-width: 0; }
 .settings .nav-pill {
-  position: absolute; top: 0; left: 0; right: 4px; height: 48px; border-radius: 15px;
+  position: absolute; top: 0; left: 0; width: var(--nav-w); height: 48px; border-radius: 15px;
   background: var(--blue); border: var(--bw) solid var(--ink); box-shadow: var(--shadow);
-  transform: translateY(calc(var(--i, 0) * 54px));
+  transform: translateX(calc(var(--i, 0) * (var(--nav-w) + var(--nav-gap))));
   transition: transform .42s cubic-bezier(.34, 1.5, .5, 1);
 }
 .settings .nav {
-  position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: calc(100% - 4px); height: 48px;
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; width: var(--nav-w); height: 48px; flex: none;
   padding: 0 10px; background: none; border: var(--bw) solid transparent; border-radius: 15px;
   color: var(--ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer;
   transition: color .2s, transform .2s cubic-bezier(.34, 1.56, .64, 1);
 }
-.settings .nav:hover:not(.on) { transform: translateX(4px) rotate(-.6deg); }
+.settings .nav:hover:not(.on) { transform: translateY(-2px) rotate(-.6deg); }
 .settings .nav.on { color: #fff; }
 .settings .nav-ico {
   display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 10px;
@@ -151,6 +153,7 @@ body,
   display: flex; align-items: center; gap: 12px; margin: 28px 0 12px; font-size: 13px; font-weight: 900;
   text-transform: uppercase; letter-spacing: 1px; color: var(--ink);
 }
+.settings .page-head + .group-title { margin-top: 4px; }
 .settings .group-title::after { content: ""; flex: 1; border-top: var(--bw) dashed var(--ink); opacity: .35; }
 
 /* ----- Thẻ và hàng ----- */
@@ -483,10 +486,9 @@ body,
 }
 
 @media (max-width: 800px) {
-  .settings .sidebar { width: 76px; padding-inline: 10px; }
-  .settings .sidebar .brand > div, .settings .nav-label { display: none; }
+  .settings .topbar { --nav-w: 52px; gap: 14px; padding-inline: 14px; }
+  .settings .topbar .brand > div, .settings .nav-label { display: none; }
   .settings .nav { justify-content: center; padding: 0; }
-  .settings .nav-pill { right: 0; }
   .settings .content { padding: 22px 18px 36px; }
   .settings .row { flex-direction: column; align-items: stretch; gap: 10px; }
   .settings .row-control { justify-content: flex-start; }

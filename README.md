@@ -74,11 +74,12 @@ src-tauri/src/
   tray.rs          # system tray
   window_frame.rs  # (Windows) tắt viền DWM
 src/App.tsx        # hiển thị model đang chọn, xoay theo mặt bám, báo kéo/thả
-src/Settings.tsx   # cài đặt: thanh bên + các trang (Nhân vật, Di chuyển, Vùng hoạt động, Tơ nhện, Giấc ngủ, Hiệu năng, Hệ thống)
+src/Settings.tsx   # cài đặt: thanh điều hướng ngang phía trên + các trang (Nhân vật, Di chuyển, Vùng hoạt động, Tơ nhện, Giấc ngủ, Hiệu năng, Hệ thống)
 src/SkillsPage.tsx # trang Kỹ năng: đi bộ luôn bật + chọn MỘT kỹ năng đặc biệt (không dùng / đu tơ / nhảy / dịch chuyển / bay)
 src/SkillArt.tsx   # hình minh họa động cho từng kỹ năng
 src/webStyle.ts    # hình học sợi tơ ở giao diện (khớp style.rs)
-src/WebPreview.tsx  # xem trước sợi tơ trong trang Nhân vật
+src/WebPreview.tsx  # xem trước sợi tơ (trong thẻ Sợi tơ ở trang Kỹ năng)
+src/WebStyleCard.tsx # thẻ chỉnh màu/độ dày/độ đậm/hình dáng sợi tơ theo model
 src/ui.tsx         # component dùng chung: Card, Row, Toggle, Slider, NumberField, TextField, ChoiceCards
 src/ModelSettings.tsx # trang "Mô hình nhân vật" (tab model, kéo-thả ảnh, scale, tỷ lệ)
 src/models.ts      # kiểu dữ liệu + tiện ích dùng chung cho model
@@ -94,14 +95,14 @@ src-tauri/tauri.conf.json, capabilities/default.json
 - GIF chỉ có alpha 1-bit nên viền có thể răng cưa; nếu xấu, cân nhắc APNG/WebP.
 - Physics và di chuyển cửa sổ chạy trong Rust (thread nền ~120Hz); frontend chỉ hiển thị và báo bắt đầu/kết thúc kéo.
 - Vòng lặp tự dừng khi nhân vật đứng yên nên CPU khi idle gần như chỉ còn GIF.
-- **FPS** (Cài đặt → Hiệu năng): FPS của nhện (10–144, mặc định 60) và FPS vẽ tơ (10–144, mặc định 60), lưu trong `settings.json` (`pet_fps`, `web_fps`).
+- **FPS** (Cài đặt → Hệ thống → Hiệu năng): FPS của nhện (10–144, mặc định 60) và FPS vẽ tơ (10–144, mặc định 60), lưu trong `settings.json` (`pet_fps`, `web_fps`).
 - Bắn tơ từ sàn lên trần: điểm neo ở bất cứ đâu trên trần nhưng lệch ngang tối đa 0,6 × khoảng cách dọc từ pet lên trần (`CEILING_EDGE_MAX_DX_RATIO` trong `config.rs`) để dây không kéo pet xuống dưới sàn.
 - **Bấm vào nhện** (không kéo): ngạc nhiên (`puzzled.gif`); bấm dồn dập ≥ 3 lần trong ~1,2 giây thì tức giận (`angry.gif`). Nhện dừng đi lại trong lúc phản ứng (lệnh `pet_poke`). Giữ > 180ms hoặc di chuyển > 4px thì tính là kéo.
 - **Nhấc nhện lên**: chạy `scare.gif` (ô "Sợ hãi" trong Cài đặt → Mô hình nhân vật). Muốn đóng gói sẵn cho model_1: đặt file vào `public/scare.gif` rồi build (`build.rs` tự nhận; không có file vẫn build bình thường).
 - **Tự ẩn khi toàn màn hình / khóa máy** (`focus_guard.rs`, Windows, dùng `SHQueryUserNotificationState`, kiểm tra mỗi 1,5 giây). Có công tắc trong Cài đặt → Hệ thống. Ẩn thủ công từ tray thì không bị can thiệp.
 - **Tự khởi động cùng Windows**: công tắc trong Cài đặt → Hệ thống (plugin `tauri-plugin-autostart`). Chỉ đúng với bản đã build/cài, không phải `tauri dev`.
-- **Đáp lên cửa sổ** (`perch.rs`, `window_scan.rs`, Windows): rơi xuống (sau khi đu tơ hoặc bị ném) cắt qua mép trên cửa sổ đang mở thì đứng lên đó và đi lại trong phạm vi mép; cửa sổ đóng/thu nhỏ/kéo đi/bị che thì rơi xuống. Mép là một chiều (chỉ đáp từ trên xuống). Có công tắc trong Cài đặt.
-- **Buồn ngủ / ngủ** (`sleep.rs`): ban đêm (mặc định 23h → 6h) pet ngủ (`sleep.gif`); lâu không ai chạm (mặc định 15 phút) pet buồn ngủ (`drowsy.gif`) và đứng yên. Bấm hoặc nhấc pet lên là tỉnh. Cài trong Cài đặt → Cửa sổ và giấc ngủ.
+- **Đáp lên cửa sổ** (`perch.rs`, `window_scan.rs`, Windows): rơi xuống (sau khi đu tơ hoặc bị ném) cắt qua mép trên cửa sổ đang mở thì đứng lên đó và đi lại trong phạm vi mép; cửa sổ đóng/thu nhỏ/kéo đi/bị che thì rơi xuống. Mép là một chiều (chỉ đáp từ trên xuống). Có công tắc trong Cài đặt → Hành vi.
+- **Buồn ngủ / ngủ** (`sleep.rs`): ban đêm (mặc định 23h → 6h) pet ngủ (`sleep.gif`); lâu không ai chạm (mặc định 15 phút) pet buồn ngủ (`drowsy.gif`) và đứng yên. Bấm hoặc nhấc pet lên là tỉnh. Cài trong Cài đặt → Hành vi → Giấc ngủ.
 - **Đo CPU** (`perf.rs`): đặt `POBIY_PERF=1` rồi chạy (PowerShell: `$env:POBIY_PERF=1; npm run tauri dev`) thì mỗi giây in thời gian vòng mô phỏng / dời cửa sổ / vẽ tơ. `ms/s` ≈ 10 × %CPU. Không đặt biến này thì không đo gì.
 - Tơ trên Windows (`skills/swing/native_overlay.rs`) vẽ bằng `UpdateLayeredWindow` vào bitmap alpha nhỏ đúng bằng khung bao sợi tơ, nên không chớp và nhẹ hơn cửa sổ phủ cả màn hình.
 
@@ -155,7 +156,7 @@ Test: `cargo test --manifest-path src-tauri/Cargo.toml` (gồm `model_select` v�
 
 ## Kiểu sợi tơ (theo từng model)
 
-Trang **Nhân vật → Sợi tơ** chỉnh cho model đang chọn, lưu trong `models.json`:
+Trang **Kỹ năng → Đu tơ → Sợi tơ** chỉnh kiểu tơ (có thanh chọn model ngay trong thẻ, mặc định là model đang dùng), lưu trong `models.json`:
 
 | Trường | Ý nghĩa | Khoảng |
 |---|---|---|
@@ -165,3 +166,32 @@ Trang **Nhân vật → Sợi tơ** chỉnh cho model đang chọn, lưu trong `
 | `webShape` | `solid`, `dashed`, `dotted`, `wavy` | mặc định `solid` |
 
 Thêm hình dáng mới: thêm biến thể vào `WebShape` và nhánh trong `for_each_segment` (`skills/swing/style.rs`), thêm cùng công thức vào `webPath` (`src/webStyle.ts`) và một dòng trong `WEB_SHAPES`.
+
+
+## 10. Tự cập nhật & phát hành bản mới (GitHub Releases)
+
+App tự kiểm tra bản mới 8 giây sau khi mở (bỏ qua ở `tauri dev`), có bản mới thì hiện hộp thoại **Cập nhật / Để sau**; chọn Cập nhật thì tải, kiểm tra chữ ký, cài rồi tự khởi động lại. Cũng bấm tay được ở tray (**Kiểm tra cập nhật**) hoặc Cài đặt → Hệ thống → Cập nhật. Code: `src-tauri/src/updater.rs`.
+
+### Thiết lập một lần
+
+1. Tạo cặp khóa ký (giữ file private **bí mật**, mất là không phát hành tiếp được cho người đã cài):
+   ```powershell
+   npm run tauri signer generate -- -w $HOME\.tauri\pobiy.key
+   ```
+2. Dán nội dung file `pobiy.key.pub` vào `plugins.updater.pubkey` trong `src-tauri/tauri.conf.json`.
+3. Sửa `OWNER` trong `plugins.updater.endpoints` thành tên tài khoản/tổ chức GitHub (và `Pobiy` nếu repo tên khác).
+4. Trên GitHub: **Settings → Secrets and variables → Actions** thêm
+   - `TAURI_SIGNING_PRIVATE_KEY`: nội dung file `pobiy.key`
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: mật khẩu khi tạo khóa (để trống nếu không đặt)
+5. **Settings → Actions → General → Workflow permissions**: chọn *Read and write permissions*.
+
+### Mỗi lần ra bản mới
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Workflow `.github/workflows/release.yml` tự: gán version theo tag → build → ký → tạo Release kèm bộ cài và `latest.json`. Máy người dùng đọc `releases/latest/download/latest.json` nên chỉ cần Release không phải draft/pre-release.
+
+> Build bản cài ở máy mình (`npm run tauri build`) giờ cần đặt biến môi trường `TAURI_SIGNING_PRIVATE_KEY` (và `..._PASSWORD`) vì đã bật `createUpdaterArtifacts`.

@@ -19,6 +19,7 @@
 //! - `model_select` chọn model có trọng số, chọn động tác đứng yên (có test)
 //! - `commands`     lệnh Tauri (pet / settings / models)
 //! - `tray`         system tray
+//! - `updater`      tự cập nhật từ GitHub Releases (hỏi người dùng trước khi cài)
 //! - `window_frame` (Windows) tắt viền DWM
 
 mod behavior;
@@ -39,6 +40,7 @@ mod sim;
 mod sim_loop;
 mod skills;
 mod tray;
+mod updater;
 
 #[cfg(windows)]
 mod window_frame;
@@ -67,6 +69,10 @@ pub fn run() {
         tauri_plugin_autostart::MacosLauncher::LaunchAgent,
         None,
     ));
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .manage(PetState(Mutex::new(Sim::new(seed))))
         .invoke_handler(tauri::generate_handler![
@@ -88,6 +94,7 @@ pub fn run() {
             commands::settings::set_window_perch,
             commands::settings::set_sleep_settings,
             commands::pet::pet_poke,
+            commands::updater::check_for_updates,
             commands::models::list_models,
             commands::models::get_current_model,
             commands::models::add_model,
@@ -135,6 +142,7 @@ pub fn run() {
             sim_loop::spawn(app.handle().clone());
             focus_guard::spawn(app.handle().clone());
             perf::spawn_report(); // chỉ chạy khi đặt POBIY_PERF=1
+            updater::spawn_startup_check(app.handle().clone()); // hỏi cập nhật nếu có bản mới
             Ok(())
         })
         .build(tauri::generate_context!())
