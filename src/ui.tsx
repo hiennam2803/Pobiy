@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 /* ---------- Icon (SVG nội tuyến, không phụ thuộc thư viện) ---------- */
 
@@ -281,6 +281,58 @@ export function ChoiceCards<T extends string>({
           <span>{o.desc}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Chọn màu: các màu gợi ý + bảng màu của hệ thống. `commit = false` khi đang kéo, `true` khi chốt. */
+export function ColorField({
+  value,
+  swatches,
+  label,
+  onChange,
+}: {
+  value: string;
+  swatches: string[];
+  label: string;
+  onChange: (hex: string, commit: boolean) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef(onChange);
+  latest.current = onChange;
+
+  // Sự kiện `change` gốc chỉ bắn khi người dùng đóng bảng màu → lúc đó mới lưu.
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    const done = () => latest.current(el.value, true);
+    el.addEventListener("change", done);
+    return () => el.removeEventListener("change", done);
+  }, []);
+
+  return (
+    <div className="colorfield">
+      <div className="swatches">
+        {swatches.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={`swatch${c.toLowerCase() === value.toLowerCase() ? " on" : ""}`}
+            style={{ background: c }}
+            aria-label={`Màu ${c}`}
+            onClick={() => onChange(c, true)}
+          />
+        ))}
+      </div>
+      <input
+        ref={input}
+        className="colorpick"
+        type="color"
+        value={value}
+        aria-label={label}
+        onChange={(e) => onChange(e.target.value, false)}
+      />
+      <code className="hex">{value}</code>
     </div>
   );
 }

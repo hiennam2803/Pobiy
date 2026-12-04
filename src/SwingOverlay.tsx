@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { webPath, type WebShape } from "./webStyle";
 
+/** Khớp `SwingFrame` trong sim_loop.rs: đoạn dây + kiểu vẽ của model đang dùng. */
 interface SwingLine {
   anchorX: number;
   anchorY: number;
   petX: number;
   petY: number;
+  color: string;
+  thickness: number;
+  opacity: number;
+  shape: WebShape;
 }
 
 export default function SwingOverlay() {
@@ -34,12 +40,15 @@ export default function SwingOverlay() {
   return (
     <svg className="swing-overlay" aria-hidden="true">
       {line && (
-        <line
+        <path
           className="swing-web"
-          x1={line.anchorX}
-          y1={line.anchorY}
-          x2={line.petX}
-          y2={line.petY}
+          d={webPath(line.anchorX, line.anchorY, line.petX, line.petY, line.shape, line.thickness)}
+          stroke={line.color}
+          strokeWidth={line.thickness}
+          strokeOpacity={line.opacity}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
         />
       )}
     </svg>

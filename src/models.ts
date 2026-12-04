@@ -1,4 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import type { WebShape } from "./webStyle";
 
 // Kiểu dữ liệu khớp với `ModelView` / `ModelsView` / `IdleAction` trong src-tauri/src/models.rs.
 
@@ -19,6 +20,11 @@ export interface ModelView {
   idleWaitMinS: number;
   idleWaitMaxS: number;
   shuffle: boolean;
+  /** kiểu sợi tơ của model này */
+  webColor: string;
+  webThickness: number;
+  webOpacity: number;
+  webShape: WebShape;
   valid: boolean;
   deletable: boolean;
   isCurrent: boolean;
@@ -72,6 +78,10 @@ export const toParams = (m: ModelView) => ({
   idleWaitMinS: m.idleWaitMinS,
   idleWaitMaxS: m.idleWaitMaxS,
   shuffle: m.shuffle,
+  webColor: m.webColor,
+  webThickness: m.webThickness,
+  webOpacity: m.webOpacity,
+  webShape: m.webShape,
 });
 
 /**

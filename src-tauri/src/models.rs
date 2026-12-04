@@ -7,6 +7,10 @@
 
 use crate::config::SIZE_MIN;
 use crate::model_select::{pick_weighted, IdlePicker};
+use crate::skills::swing::style::{
+    fix_opacity, fix_thickness, normalize_hex, WebPaint, WebShape, COLOR_DEFAULT, OPACITY_DEFAULT,
+    THICKNESS_DEFAULT,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -267,6 +271,11 @@ pub struct ModelConfig {
     pub(crate) idle_wait_max_s: f64,
     /// Túi xáo: mỗi động tác ra đủ một lượt rồi mới xáo lại.
     pub(crate) shuffle: bool,
+    /// Kiểu sợi tơ của model này: màu "#rrggbb", độ dày (px), độ đậm (0,2–1) và hình dáng.
+    pub(crate) web_color: String,
+    pub(crate) web_thickness: f64,
+    pub(crate) web_opacity: f64,
+    pub(crate) web_shape: WebShape,
 }
 
 impl Default for ModelConfig {
@@ -288,6 +297,10 @@ impl Default for ModelConfig {
             idle_wait_min_s: WAIT_DEFAULT_MIN_S,
             idle_wait_max_s: WAIT_DEFAULT_MAX_S,
             shuffle: false,
+            web_color: COLOR_DEFAULT.to_string(),
+            web_thickness: THICKNESS_DEFAULT,
+            web_opacity: OPACITY_DEFAULT,
+            web_shape: WebShape::default(),
         }
     }
 }
@@ -334,6 +347,14 @@ impl ModelConfig {
         self.idle_wait_min_s = fix_wait(self.idle_wait_min_s, WAIT_DEFAULT_MIN_S);
         self.idle_wait_max_s =
             fix_wait(self.idle_wait_max_s, WAIT_DEFAULT_MAX_S).max(self.idle_wait_min_s);
+        self.web_color = normalize_hex(&self.web_color);
+        self.web_thickness = fix_thickness(self.web_thickness);
+        self.web_opacity = fix_opacity(self.web_opacity);
+    }
+
+    /// Bộ thông số vẽ sợi tơ của model này.
+    pub(crate) fn web_paint(&self) -> WebPaint {
+        WebPaint::new(&self.web_color, self.web_thickness, self.web_opacity, self.web_shape)
     }
 }
 
@@ -622,6 +643,11 @@ impl ModelStore {
         self.current.and_then(|id| self.models.iter().find(|m| m.id == id))
     }
 
+    /// Kiểu sợi tơ của model đang dùng (mặc định nếu chưa có model nào).
+    pub(crate) fn web_paint(&self) -> WebPaint {
+        self.current_model().map(ModelConfig::web_paint).unwrap_or_default()
+    }
+
     // ----- chọn model hiện tại -----
     /// Random có trọng số trong các model hợp lệ (mở app, "Hiện POBIY" từ tray).
     pub(crate) fn choose_current(&mut self) {
@@ -835,6 +861,7 @@ impl ModelStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::skills::swing::style::THICKNESS_MAX;
 
     /// GIF tối thiểu 1x1 với các delay (đơn vị 1/100 s) cho từng frame.
     fn tiny_gif(delays: &[u16]) -> Vec<u8> {
@@ -948,8 +975,35 @@ mod tests {
         assert_eq!(c.idle_wait_min_s, WAIT_DEFAULT_MIN_S);
         assert_eq!(c.idle_wait_max_s, WAIT_DEFAULT_MAX_S);
         assert!(!c.shuffle);
+        assert_eq!(c.web_color, COLOR_DEFAULT);
+        assert_eq!(c.web_thickness, THICKNESS_DEFAULT);
+        assert_eq!(c.web_opacity, OPACITY_DEFAULT);
+        assert_eq!(c.web_shape, WebShape::Solid);
         let f: ModelsFile = serde_json::from_str("{}").unwrap();
         assert!(f.models.is_empty());
+    }
+
+    #[test]
+    fn web_style_is_sanitised_and_converted() {
+        let mut c = ModelConfig::new(1, "x");
+        c.web_color = "đỏ".into();
+        c.web_thickness = 50.0;
+        c.web_opacity = f64::NAN;
+        c.web_shape = WebShape::Wavy;
+        c.sanitize(0);
+        assert_eq!(c.web_color, COLOR_DEFAULT);
+        assert_eq!(c.web_thickness, THICKNESS_MAX);
+        assert_eq!(c.web_opacity, OPACITY_DEFAULT);
+        c.web_color = "#FF5078".into();
+        c.sanitize(0);
+        assert_eq!(c.web_color, "#ff5078");
+        let p = c.web_paint();
+        assert_eq!(p.rgb, [255, 80, 120]);
+        assert_eq!(p.shape, WebShape::Wavy);
+        let json: ModelConfig =
+            serde_json::from_str(r##"{"id":1,"webShape":"dotted","webColor":"#00ff00"}"##).unwrap();
+        assert_eq!(json.web_shape, WebShape::Dotted);
+        assert_eq!(json.web_color, "#00ff00");
     }
 
     #[test]

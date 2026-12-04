@@ -21,11 +21,11 @@ interface SkillInfo {
 }
 
 const SKILLS: SkillInfo[] = [
-    { id: "none", name: "Không dùng", desc: "Nhân vật chỉ đi bộ, không có kỹ năng đặc biệt. Hợp với bò, chó, gà.", color: "#9aa3b8", ready: true },
-    { id: "swing", name: "Đu tơ", desc: "Đu giữa hai tường, thả dây từ trần, bắn tơ lên trần. Hợp với nhện, khỉ.", color: "#9a7bff", ready: true },
-    { id: "jump", name: "Nhảy", desc: "Phóng theo đường cong rồi tiếp đất. Hợp với mèo, thỏ, slime.", color: "#ff9f43", ready: false },
-    { id: "teleport", name: "Dịch chuyển", desc: "Mờ dần ở điểm này, hiện ra ở điểm khác. Hợp với ma, phù thủy, robot.", color: "#ff6bb5", ready: false },
-    { id: "fly", name: "Bay", desc: "Di chuyển không chịu trọng lực. Hợp với chim, rồng, dơi.", color: "#38d6f5", ready: false },
+    { id: "none", name: "Không dùng", desc: "Nhân vật chỉ đi bộ, không có kỹ năng đặc biệt. Hợp với bò, chó, gà.", color: "#b9bfe6", ready: true },
+    { id: "swing", name: "Đu tơ", desc: "Đu giữa hai tường, thả dây từ trần, bắn tơ lên trần. Hợp với nhện, khỉ.", color: "#d7f25c", ready: true },
+    { id: "jump", name: "Nhảy", desc: "Phóng theo đường cong rồi tiếp đất. Hợp với mèo, thỏ, slime.", color: "#d7f25c", ready: false },
+    { id: "teleport", name: "Dịch chuyển", desc: "Mờ dần ở điểm này, hiện ra ở điểm khác. Hợp với ma, phù thủy, robot.", color: "#d7f25c", ready: false },
+    { id: "fly", name: "Bay", desc: "Di chuyển không chịu trọng lực. Hợp với chim, rồng, dơi.", color: "#d7f25c", ready: false },
 ];
 
 export default function SkillsPage({ data, h }: { data: View; h: SkillHandlers }) {
@@ -38,7 +38,7 @@ export default function SkillsPage({ data, h }: { data: View; h: SkillHandlers }
                 desc="Đi bộ luôn bật. Ngoài ra bạn chọn MỘT kỹ năng đặc biệt cho nhân vật: nhện đu tơ, mèo nhảy, ma dịch chuyển, bò thì không cần."
             />
 
-            <section className="walk-card" style={{ "--c": "#4ade80" } as React.CSSProperties}>
+            <section className="walk-card" style={{ "--c": "#d7f25c" } as React.CSSProperties}>
                 <span className="walk-art always">
                     <SkillArt id="walk" />
                 </span>
@@ -82,7 +82,7 @@ export default function SkillsPage({ data, h }: { data: View; h: SkillHandlers }
                             {on ? (
                                 <span className="chip chip-on">Đang dùng</span>
                             ) : s.ready ? (
-                                <span className="chip">Bấm để chọn</span>
+                                <span className="chip">Chọn</span>
                             ) : (
                                 <span className="chip chip-soon">Sắp có</span>
                             )}

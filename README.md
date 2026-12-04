@@ -60,6 +60,7 @@ src-tauri/src/
     swing/         # đu tơ, gom mọi thứ về sợi tơ
       wall.rs      # đu giữa hai tường + co dây từ sàn lên trần (có test)
       ceiling.rs   # thả dây từ trần xuống (tối đa 1/3 màn hình, có test)
+      style.rs     # màu, độ dày, độ đậm, hình dáng sợi tơ (có test)
       overlay.rs   # overlay vẽ sợi tơ
       native_overlay.rs # (Windows) overlay vẽ native
     jump.rs        # nhảy (chưa làm)
@@ -76,6 +77,8 @@ src/App.tsx        # hiển thị model đang chọn, xoay theo mặt bám, báo
 src/Settings.tsx   # cài đặt: thanh bên + các trang (Nhân vật, Di chuyển, Vùng hoạt động, Tơ nhện, Giấc ngủ, Hiệu năng, Hệ thống)
 src/SkillsPage.tsx # trang Kỹ năng: đi bộ luôn bật + chọn MỘT kỹ năng đặc biệt (không dùng / đu tơ / nhảy / dịch chuyển / bay)
 src/SkillArt.tsx   # hình minh họa động cho từng kỹ năng
+src/webStyle.ts    # hình học sợi tơ ở giao diện (khớp style.rs)
+src/WebPreview.tsx  # xem trước sợi tơ trong trang Nhân vật
 src/ui.tsx         # component dùng chung: Card, Row, Toggle, Slider, NumberField, TextField, ChoiceCards
 src/ModelSettings.tsx # trang "Mô hình nhân vật" (tab model, kéo-thả ảnh, scale, tỷ lệ)
 src/models.ts      # kiểu dữ liệu + tiện ích dùng chung cho model
@@ -149,3 +152,16 @@ Test: `cargo test --manifest-path src-tauri/Cargo.toml` (gồm `model_select` v�
 - Kỹ năng đặc biệt chỉ chọn **một** (`skill` trong `settings.json`: `none`, `swing`, `jump`, `teleport`, `fly`; mặc định `swing`). Chọn `none` cho nhân vật chỉ đi bộ như con bò.
 - Hiện chỉ `swing` có logic; `jump`, `teleport`, `fly` chọn được nhưng chưa có tác dụng.
 - Cửa sổ Cài đặt không còn luôn nằm trên cùng.
+
+## Kiểu sợi tơ (theo từng model)
+
+Trang **Nhân vật → Sợi tơ** chỉnh cho model đang chọn, lưu trong `models.json`:
+
+| Trường | Ý nghĩa | Khoảng |
+|---|---|---|
+| `webColor` | màu `#rrggbb` | mặc định `#fff5f5` |
+| `webThickness` | độ dày (px logic) | 1–6, mặc định 2 |
+| `webOpacity` | độ đậm | 0,2–1, mặc định 1 |
+| `webShape` | `solid`, `dashed`, `dotted`, `wavy` | mặc định `solid` |
+
+Thêm hình dáng mới: thêm biến thể vào `WebShape` và nhánh trong `for_each_segment` (`skills/swing/style.rs`), thêm cùng công thức vào `webPath` (`src/webStyle.ts`) và một dòng trong `WEB_SHAPES`.

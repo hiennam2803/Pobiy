@@ -9,6 +9,7 @@
 //! - luồng ngủ hẳn khi không có việc, và gộp các lệnh vẽ dồn ứ (chỉ vẽ khung mới nhất).
 
 use crate::perf;
+use crate::skills::swing::style::{for_each_segment, WebPaint, MAX_PAD};
 use crate::skills::swing::wall::SwingLine;
 use std::{
     ffi::c_void,
@@ -38,13 +39,10 @@ use windows::{
     },
 };
 
-/// Lề quanh khung bao để nét tơ không bị cắt.
-const PAD: i32 = 3;
-
 enum Command {
     /// Gốc và kích thước (px vật lý) của work area; tơ được vẽ theo toạ độ tương đối với gốc này.
     Area { x: i32, y: i32, w: i32, h: i32 },
-    Draw(SwingLine),
+    Draw(SwingLine, WebPaint),
     Hide,
     Exit,
 }
@@ -69,12 +67,13 @@ pub fn show(x: f64, y: f64, width: f64, height: f64) {
     });
 }
 
-pub fn draw(mut line: SwingLine, scale: f64) {
+pub(crate) fn draw(mut line: SwingLine, scale: f64, mut paint: WebPaint) {
     line.anchor_x *= scale;
     line.anchor_y *= scale;
     line.pet_x *= scale;
     line.pet_y *= scale;
-    let _ = commands().send(Command::Draw(line));
+    paint.thickness *= scale as f32; // độ dày tính theo px logic → đổi sang px vật lý
+    let _ = commands().send(Command::Draw(line, paint));
 }
 
 pub fn hide() {
@@ -162,7 +161,7 @@ impl Overlay {
         self.touched.shrink_to_fit();
     }
 
-    fn draw(&mut self, line: SwingLine) {
+    fn draw(&mut self, line: SwingLine, paint: WebPaint) {
         let _t = perf::time(&perf::DRAW_US);
         let (ax, ay) = (line.anchor_x as f32, line.anchor_y as f32);
         let (bx, by) = (line.pet_x as f32, line.pet_y as f32);
@@ -173,10 +172,11 @@ impl Overlay {
         }
         self.last_key = Some(key);
 
-        let min_x = ax.min(bx).floor() as i32 - PAD;
-        let min_y = ay.min(by).floor() as i32 - PAD;
-        let w = ax.max(bx).ceil() as i32 + PAD - min_x + 1;
-        let h = ay.max(by).ceil() as i32 + PAD - min_y + 1;
+        let pad = paint.pad();
+        let min_x = ax.min(bx).floor() as i32 - pad;
+        let min_y = ay.min(by).floor() as i32 - pad;
+        let w = ax.max(bx).ceil() as i32 + pad - min_x + 1;
+        let h = ay.max(by).ceil() as i32 + pad - min_y + 1;
         if w <= 0 || h <= 0 {
             return;
         }
@@ -196,8 +196,8 @@ impl Overlay {
                 // vài trăm px. Dây dài ra thì cấp lại lớn hơn; tối đa bằng work area.
                 let grow = |need: i32, limit: i32| (((need * 3 / 2) + 127) / 128 * 128).min(limit).max(need);
                 self.canvas = Canvas::new(
-                    grow(w, self.work.0 + 2 * PAD + 8),
-                    grow(h, self.work.1 + 2 * PAD + 8),
+                    grow(w, self.work.0 + 2 * MAX_PAD + 8),
+                    grow(h, self.work.1 + 2 * MAX_PAD + 8),
                 );
             }
             let Some(canvas) = self.canvas.as_ref() else { return };
@@ -208,16 +208,14 @@ impl Overlay {
             for idx in self.touched.drain(..) {
                 pixels[idx as usize] = 0;
             }
-            draw_line(
-                pixels,
-                stride,
-                w,
-                h,
-                ax - min_x as f32,
-                ay - min_y as f32,
-                bx - min_x as f32,
-                by - min_y as f32,
-                &mut self.touched,
+            let touched = &mut self.touched;
+            let half = paint.thickness / 2.0;
+            for_each_segment(
+                (ax - min_x as f32, ay - min_y as f32),
+                (bx - min_x as f32, by - min_y as f32),
+                paint.shape,
+                paint.thickness,
+                |x0, y0, x1, y1| draw_segment(pixels, stride, w, h, (x0, y0), (x1, y1), half, &paint, touched),
             );
 
             let dst = POINT { x: self.area.0 + min_x, y: self.area.1 + min_y };
@@ -251,45 +249,54 @@ impl Overlay {
     }
 }
 
-/// Vẽ đoạn thẳng dày ~2px, khử răng cưa, vào bộ đệm premultiplied BGRA.
+/// Vẽ một đoạn thẳng (hoặc một chấm nếu hai đầu trùng) dày `2 * half` px, khử răng cưa, vào bộ đệm
+/// premultiplied BGRA bằng màu và độ đậm của `paint`.
 /// Pixel nào mới được tô (trước đó trong suốt) thì ghi chỉ số vào `touched` để khung sau xoá lại.
-fn draw_line(
+fn draw_segment(
     px: &mut [u32],
     stride: usize,
     w: i32,
     h: i32,
-    x0: f32,
-    y0: f32,
-    x1: f32,
-    y1: f32,
+    (x0, y0): (f32, f32),
+    (x1, y1): (f32, f32),
+    half: f32,
+    paint: &WebPaint,
     touched: &mut Vec<u32>,
 ) {
     let (dx, dy) = (x1 - x0, y1 - y0);
     let len = dx.hypot(dy);
     let steps = ((len / 0.75).ceil() as i32).max(1);
+    let reach = half + 0.5; // xa hơn mức này thì không phủ
+    let reach2 = reach * reach;
+    let r = half.ceil() as i32 + 1;
+    let [cr, cg, cb] = paint.rgb.map(u32::from);
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
         let (cx, cy) = (x0 + dx * t, y0 + dy * t);
         let (fx, fy) = (cx.floor() as i32, cy.floor() as i32);
-        for yy in (fy - 1)..=(fy + 2) {
-            for xx in (fx - 1)..=(fx + 2) {
+        for yy in (fy - r)..=(fy + r) {
+            for xx in (fx - r)..=(fx + r) {
                 if xx < 0 || yy < 0 || xx >= w || yy >= h {
                     continue;
                 }
                 let (ddx, ddy) = (xx as f32 + 0.5 - cx, yy as f32 + 0.5 - cy);
                 let d2 = ddx * ddx + ddy * ddy;
-                if d2 >= 2.25 {
-                    continue; // xa hơn 1,5px: không phủ (khỏi tính căn bậc hai)
+                if d2 >= reach2 {
+                    continue; // khỏi tính căn bậc hai cho pixel ở xa
                 }
-                let a = ((1.5 - d2.sqrt()).min(1.0) * 255.0) as u32;
+                let cover = (reach - d2.sqrt()).min(1.0);
+                let a = (cover * paint.opacity * 255.0) as u32;
+                if a == 0 {
+                    continue;
+                }
                 let idx = yy as usize * stride + xx as usize;
                 let old = px[idx] >> 24;
                 if a > old {
                     if old == 0 {
                         touched.push(idx as u32);
                     }
-                    // màu tơ (255, 245, 245), nhân sẵn alpha
-                    px[idx] = (a << 24) | (a << 16) | ((a * 245 / 255) << 8) | (a * 245 / 255);
+                    // BGRA premultiplied: màu nhân sẵn alpha
+                    px[idx] = (a << 24) | ((a * cr / 255) << 16) | ((a * cg / 255) << 8) | (a * cb / 255);
                 }
             }
         }
@@ -350,11 +357,14 @@ fn run_overlay(rx: mpsc::Receiver<Command>) {
                 ov.work = (w.max(1), h.max(1));
                 ov.last_key = None; // gốc toạ độ đổi → bắt buộc vẽ lại
             }
-            Command::Draw(mut line) => {
+            Command::Draw(mut line, mut paint) => {
                 // Gộp lệnh vẽ dồn ứ: chỉ vẽ khung mới nhất.
                 loop {
                     match rx.try_recv() {
-                        Ok(Command::Draw(l)) => line = l,
+                        Ok(Command::Draw(l, p)) => {
+                            line = l;
+                            paint = p;
+                        }
                         Ok(other) => {
                             next = Some(other);
                             break;
@@ -362,7 +372,7 @@ fn run_overlay(rx: mpsc::Receiver<Command>) {
                         Err(_) => break,
                     }
                 }
-                ov.draw(line);
+                ov.draw(line, paint);
             }
             Command::Hide => ov.hide(),
             Command::Exit => break,

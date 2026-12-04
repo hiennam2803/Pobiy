@@ -17,14 +17,14 @@ import {
 
 type PageId = "character" | "movement" | "skills" | "area" | "sleep" | "perf" | "system";
 
-const PAGES: { id: PageId; label: string; icon: string; c1: string; c2: string }[] = [
-    { id: "character", label: "Nhân vật", icon: "character", c1: "#ff7ab8", c2: "#ffb36b" },
-    { id: "movement", label: "Di chuyển", icon: "move", c1: "#4ade80", c2: "#38d6f5" },
-    { id: "skills", label: "Kỹ năng", icon: "skill", c1: "#9a7bff", c2: "#ff6bb5" },
-    { id: "area", label: "Vùng hoạt động", icon: "screen", c1: "#38d6f5", c2: "#6d8dff" },
-    { id: "sleep", label: "Cửa sổ và giấc ngủ", icon: "sleep", c1: "#7c83ff", c2: "#c58bff" },
-    { id: "perf", label: "Hiệu năng", icon: "perf", c1: "#ffb347", c2: "#ff6b6b" },
-    { id: "system", label: "Hệ thống", icon: "system", c1: "#4ade80", c2: "#a3e635" },
+const PAGES: { id: PageId; label: string; icon: string }[] = [
+    { id: "character", label: "Nhân vật", icon: "character" },
+    { id: "movement", label: "Di chuyển", icon: "move" },
+    { id: "skills", label: "Kỹ năng", icon: "skill" },
+    { id: "area", label: "Vùng hoạt động", icon: "screen" },
+    { id: "sleep", label: "Cửa sổ và giấc ngủ", icon: "sleep" },
+    { id: "perf", label: "Hiệu năng", icon: "perf" },
+    { id: "system", label: "Hệ thống", icon: "system" },
 ];
 
 const FPS_MIN = 10;
@@ -159,16 +159,7 @@ export default function Settings() {
     const current = PAGES.find((p) => p.id === page)!;
 
     return (
-        <div
-            className="settings"
-            style={
-                {
-                    "--accent": current.c1,
-                    "--accent-2": current.c2,
-                    "--accent-soft": `color-mix(in srgb, ${current.c1} 16%, transparent)`,
-                } as React.CSSProperties
-            }
-        >
+        <div className="settings">
             <aside className="sidebar">
                 <div className="brand">
                     <span className="brand-mark">P</span>
@@ -184,22 +175,29 @@ export default function Settings() {
                             key={p.id}
                             className={`nav${p.id === page ? " on" : ""}`}
                             aria-current={p.id === page ? "page" : undefined}
-                            style={{ "--nc": p.c1 } as React.CSSProperties}
                             onClick={() => setPage(p.id)}
                         >
-                            <Icon name={p.icon} />
-                            <span>{p.label}</span>
+                            <span className="nav-ico">
+                                <Icon name={p.icon} size={17} />
+                            </span>
+                            <span className="nav-label">{p.label}</span>
                         </button>
                     ))}
                 </nav>
             </aside>
 
             <main className="content" key={page}>
-                {page === "character" && <ModelSettings />}
+                {page === "character" && (
+                    <ModelSettings
+                        petSize={data.petSize}
+                        petBox={`${Math.round(data.petW)}×${Math.round(data.petH)} px`}
+                        onPetSize={changeSize}
+                    />
+                )}
 
                 {page === "movement" && (
                     <>
-                        <PageHeader title="Di chuyển" desc="Cách pet rơi, bám bề mặt và kích thước. Mức hoạt động nằm trong mục Kỹ năng." />
+                        <PageHeader title="Di chuyển" desc="Cách pet rơi và bám vào các bề mặt." />
                         <Card title="Chế độ bám">
                             <ChoiceCards<Mode>
                                 label="Chế độ di chuyển"
@@ -210,19 +208,6 @@ export default function Settings() {
                                     { value: "stick", title: "Dính", desc: "Chạm sàn / tường / trần là bám luôn" },
                                 ]}
                             />
-                        </Card>
-                        <Card>
-                            <Row label="Kích thước pet" hint={`Cửa sổ hiện ${Math.round(data.petW)}×${Math.round(data.petH)} px`}>
-                                <Slider
-                                    label="Kích thước pet"
-                                    min={24}
-                                    max={200}
-                                    step={2}
-                                    unit="px"
-                                    value={data.petSize}
-                                    onChange={changeSize}
-                                />
-                            </Row>
                         </Card>
                     </>
                 )}

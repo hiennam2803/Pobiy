@@ -10,7 +10,9 @@ import {
     type ModelsView,
     type SlotKind,
 } from "./models";
-import { Card, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "./ui";
+import { Card, ChoiceCards, ColorField, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "./ui";
+import WebPreview from "./WebPreview";
+import { OPACITY_MAX, OPACITY_MIN, THICKNESS_MAX, THICKNESS_MIN, WEB_SHAPES, WEB_SWATCHES, type WebShape } from "./webStyle";
 
 const SCALE_MIN_PCT = 50;
 const SCALE_MAX_PCT = 300;
@@ -150,7 +152,13 @@ function AddIdle({ nextNumber, onFile }: { nextNumber: number; onFile: (file: Fi
     );
 }
 
-export default function ModelSettings() {
+interface ModelSettingsProps {
+    petSize: number;
+    petBox: string;
+    onPetSize: (size: number, commit: boolean) => void;
+}
+
+export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSettingsProps) {
     const [data, setData] = useState<ModelsView | null>(null);
     const [sel, setSel] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -390,10 +398,21 @@ export default function ModelSettings() {
                     </Card>
 
                     <Card
-                        title="Kích thước model"
+                        title="Kích thước"
                         desc={'Scale cuối = "Kích thước pet" × scale chung × scale riêng của từng ảnh (50%–300%).'}
                     >
-                        <Row label="Scale chung">
+                        <Row label="Kích thước pet" hint={`Cửa sổ hiện ${petBox}. Áp dụng cho mọi model.`}>
+                            <Slider
+                                label="Kích thước pet"
+                                min={24}
+                                max={200}
+                                step={2}
+                                unit="px"
+                                value={petSize}
+                                onChange={onPetSize}
+                            />
+                        </Row>
+                        <Row label="Scale chung" hint="Riêng cho model này">
                             <Slider
                                 label="Scale chung"
                                 min={SCALE_MIN_PCT}
@@ -404,6 +423,57 @@ export default function ModelSettings() {
                                 onChange={(v, commit) => patch(model, { scale: v / 100 }, commit)}
                             />
                         </Row>
+                    </Card>
+
+                    <Card
+                        title="Sợi tơ"
+                        desc="Kiểu dây của model này khi đu tơ, thả tơ hoặc bắn tơ. Chỉ thấy khi kỹ năng Đu tơ đang được chọn."
+                    >
+                        <WebPreview
+                            color={model.webColor}
+                            thickness={model.webThickness}
+                            opacity={model.webOpacity}
+                            shape={model.webShape}
+                        />
+                        <Row label="Màu tơ">
+                            <ColorField
+                                label="Màu tơ"
+                                value={model.webColor}
+                                swatches={WEB_SWATCHES}
+                                onChange={(webColor, commit) => patch(model, { webColor }, commit)}
+                            />
+                        </Row>
+                        <Row label="Độ dày">
+                            <Slider
+                                label="Độ dày tơ"
+                                min={THICKNESS_MIN}
+                                max={THICKNESS_MAX}
+                                step={0.5}
+                                unit="px"
+                                value={model.webThickness}
+                                onChange={(webThickness, commit) => patch(model, { webThickness }, commit)}
+                            />
+                        </Row>
+                        <Row label="Độ đậm" hint="Thấp hơn thì tơ mờ hơn">
+                            <Slider
+                                label="Độ đậm tơ"
+                                min={Math.round(OPACITY_MIN * 100)}
+                                max={Math.round(OPACITY_MAX * 100)}
+                                step={5}
+                                unit="%"
+                                value={Math.round(model.webOpacity * 100)}
+                                onChange={(v, commit) => patch(model, { webOpacity: v / 100 }, commit)}
+                            />
+                        </Row>
+                        <div className="web-shape-pick">
+                            <span className="row-label">Hình dáng</span>
+                            <ChoiceCards<WebShape>
+                                label="Hình dáng sợi tơ"
+                                value={model.webShape}
+                                onChange={(webShape) => patch(model, { webShape }, true)}
+                                options={WEB_SHAPES}
+                            />
+                        </div>
                     </Card>
 
                     <h2 className="group-title">Ảnh đứng yên</h2>
