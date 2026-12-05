@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { toParams, type ModelView, type ModelsView } from "./models";
+import { displayModelName, toParams, type ModelView, type ModelsView } from "./models";
 import { Card, ChoiceCards, ColorField, Row, Slider } from "./ui";
 import WebPreview from "./WebPreview";
 import { OPACITY_MAX, OPACITY_MIN, THICKNESS_MAX, THICKNESS_MIN, WEB_SHAPES, WEB_SWATCHES, type WebShape } from "./webStyle";
@@ -44,7 +44,7 @@ export default function WebStyleCard() {
 
     if (!models) {
         return (
-            <Card title="Sợi tơ">
+            <Card title="Dây tơ">
                 <p className={error ? "merror" : "note"}>{error || "Đang tải…"}</p>
             </Card>
         );
@@ -62,22 +62,22 @@ export default function WebStyleCard() {
 
     return (
         <Card
-            title="Sợi tơ"
-            desc="Kiểu dây khi đu tơ, thả tơ hoặc bắn tơ. Mỗi nhân vật có kiểu tơ riêng."
+            title="Dây tơ"
+            desc="Chọn màu, độ dày và kiểu nét của dây tơ cho từng nhân vật."
         >
             {models.length > 1 && (
-                <div className="mtabs" role="tablist" aria-label="Chọn nhân vật để chỉnh tơ">
+                <div className="mtabs" role="tablist" aria-label="Chọn nhân vật để chỉnh dây tơ">
                     {models.map((m) => (
                         <button
                             key={m.id}
                             role="tab"
                             aria-selected={m.id === model.id}
                             className={m.id === model.id ? "on" : ""}
-                            title={m.name}
+                            title={displayModelName(m)}
                             onClick={() => setSel(m.id)}
                         >
                             {m.isCurrent && <i className="dot" />}
-                            {m.name || `model_${m.id}`}
+                            {displayModelName(m)}
                         </button>
                     ))}
                 </div>
@@ -95,9 +95,9 @@ export default function WebStyleCard() {
                 opacity={model.webOpacity}
                 shape={model.webShape}
             />
-            <Row label="Màu tơ">
+            <Row label="Màu dây tơ">
                 <ColorField
-                    label="Màu tơ"
+                    label="Màu dây tơ"
                     value={model.webColor}
                     swatches={WEB_SWATCHES}
                     onChange={(webColor, commit) => patch({ webColor }, commit)}
@@ -105,7 +105,7 @@ export default function WebStyleCard() {
             </Row>
             <Row label="Độ dày">
                 <Slider
-                    label="Độ dày tơ"
+                    label="Độ dày dây tơ"
                     min={THICKNESS_MIN}
                     max={THICKNESS_MAX}
                     step={0.5}
@@ -114,9 +114,9 @@ export default function WebStyleCard() {
                     onChange={(webThickness, commit) => patch({ webThickness }, commit)}
                 />
             </Row>
-            <Row label="Độ đậm" hint="Thấp hơn thì tơ mờ hơn">
+            <Row label="Độ rõ" hint="Giá trị càng cao, dây tơ càng rõ.">
                 <Slider
-                    label="Độ đậm tơ"
+                    label="Độ rõ của dây tơ"
                     min={Math.round(OPACITY_MIN * 100)}
                     max={Math.round(OPACITY_MAX * 100)}
                     step={5}

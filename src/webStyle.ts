@@ -19,10 +19,10 @@ export const OPACITY_MIN = 0.2;
 export const OPACITY_MAX = 1;
 
 export const WEB_SHAPES: { value: WebShape; title: string; desc: string }[] = [
-  { value: "solid", title: "Thẳng", desc: "Sợi tơ liền" },
-  { value: "dashed", title: "Nét đứt", desc: "Từng đoạn ngắn" },
-  { value: "dotted", title: "Chấm", desc: "Hàng hạt nhỏ" },
-  { value: "wavy", title: "Lượn sóng", desc: "Mềm mại, uốn lượn" },
+  { value: "solid", title: "Nét liền", desc: "Một đường liên tục" },
+  { value: "dashed", title: "Nét gạch", desc: "Các đoạn gạch ngắn" },
+  { value: "dotted", title: "Nét chấm", desc: "Các chấm nhỏ" },
+  { value: "wavy", title: "Lượn sóng", desc: "Đường cong uốn lượn" },
 ];
 
 export const WEB_SWATCHES = ["#fff7ed", "#ff5078", "#ff9f43", "#63d5b8", "#53bfe8", "#9a7bff", "#12142b"];

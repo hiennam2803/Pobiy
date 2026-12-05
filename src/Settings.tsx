@@ -294,30 +294,30 @@ export default function Settings() {
                     <>
                         <PageHeader
                             title="Hành vi"
-                            desc="Pet di chuyển thế nào, được đi đâu và khi nào đi ngủ."
+                            desc="Chọn cách nhân vật di chuyển, khu vực hoạt động và thời gian nghỉ."
                         />
 
                         <h2 className="group-title">Di chuyển</h2>
-                        <Card title="Chế độ bám" desc="Cách pet rơi và bám vào sàn, tường, trần.">
+                        <Card title="Cách di chuyển" desc="Chọn cách nhân vật di chuyển trên màn hình.">
                             <ChoiceCards<Mode>
                                 label="Chế độ di chuyển"
                                 value={data.mode}
                                 onChange={setMode}
                                 options={[
-                                    { value: "bounce", title: "Nảy", desc: "Rơi, nảy như bóng, trượt rồi dừng" },
-                                    { value: "stick", title: "Dính", desc: "Chạm sàn / tường / trần là bám luôn" },
+                                    { value: "bounce", title: "Nảy", desc: "Rơi xuống, nảy nhẹ rồi dừng lại" },
+                                    { value: "stick", title: "Bám", desc: "Bám vào sàn, tường hoặc trần khi chạm vào" },
                                 ]}
                             />
                         </Card>
-                        <Card title="Mức hoạt động" desc="Thời gian pet nghỉ giữa các lần đi lại.">
+                        <Card title="Mức độ hoạt động" desc="Chọn thời gian nhân vật nghỉ giữa các lần di chuyển.">
                             <ChoiceCards<ActivityLevel>
                                 label="Mức hoạt động"
                                 value={data.activityLevel}
                                 onChange={setActivityLevel}
                                 options={[
-                                    { value: "high", title: "Nhiều", desc: "Nghỉ ngắn nhất" },
-                                    { value: "normal", title: "Bình thường", desc: "Nghỉ gấp 2" },
-                                    { value: "lazy", title: "Lười", desc: "Nghỉ gấp 4" },
+                                    { value: "high", title: "Năng động", desc: "Nghỉ ngắn" },
+                                    { value: "normal", title: "Bình thường", desc: "Nghỉ vừa phải" },
+                                    { value: "lazy", title: "Thư thả", desc: "Nghỉ lâu hơn" },
                                 ]}
                             />
                         </Card>
@@ -325,26 +325,26 @@ export default function Settings() {
                         <h2 className="group-title">Vùng hoạt động</h2>
                         <Card
                             title="Giới hạn trên màn hình"
-                            desc="Kéo 4 cạnh khung xanh để chọn nơi pet được phép đi. Pet cập nhật trực tiếp khi bạn kéo."
+                            desc="Kéo các cạnh khung xanh để chọn khu vực nhân vật có thể di chuyển. Thay đổi có hiệu lực ngay."
                         >
                             <AreaEditor data={data} setInsets={(insets) => update({ insets })} />
                         </Card>
                         <Card>
-                            <Row label="Đáp lên cửa sổ" hint="Đứng trên mép trên cửa sổ đang mở, khi rơi hoặc đu tơ xong">
-                                <Toggle label="Đáp lên cửa sổ" checked={data.windowPerch} onChange={setWindowPerch} />
+                            <Row label="Đậu trên cửa sổ" hint="Nhân vật có thể đậu trên mép cửa sổ sau khi rơi hoặc đu dây tơ.">
+                                <Toggle label="Đậu trên cửa sổ" checked={data.windowPerch} onChange={setWindowPerch} />
                             </Row>
                         </Card>
 
                         <h2 className="group-title">Giấc ngủ</h2>
-                        <Card desc="Bấm hoặc nhấc pet lên là nó tỉnh. Cần sleep.gif / drowsy.gif trong mục Nhân vật.">
-                            <Row label="Cho phép buồn ngủ / ngủ">
+                        <Card desc="Bấm hoặc kéo nhân vật để đánh thức. Để dùng chế độ ngủ, hãy thêm ảnh động Buồn ngủ và Ngủ trong mục Nhân vật.">
+                            <Row label="Cho phép ngủ">
                                 <Toggle
-                                    label="Cho phép buồn ngủ và ngủ"
+                                    label="Cho phép ngủ"
                                     checked={data.sleepEnabled}
                                     onChange={(v) => changeSleep({ sleepEnabled: v })}
                                 />
                             </Row>
-                            <Row label="Buồn ngủ sau" hint="0 = tắt" disabled={!data.sleepEnabled}>
+                            <Row label="Buồn ngủ sau" hint="Đặt 0 để tắt chế độ buồn ngủ." disabled={!data.sleepEnabled}>
                                 <NumberField
                                     label="Số phút không ai chạm"
                                     min={0}
@@ -365,7 +365,7 @@ export default function Settings() {
                             </Row>
                             <Row
                                 label="Khung giờ ngủ"
-                                hint="Có thể qua nửa đêm (ví dụ 23 → 6)"
+                                hint="Giờ kết thúc có thể ở ngày hôm sau, ví dụ 23 giờ đến 6 giờ sáng."
                                 disabled={!data.sleepEnabled || !data.nightSleep}
                             >
                                 <span className="inline">
@@ -403,47 +403,47 @@ export default function Settings() {
 
                 {page === "system" && (
                     <>
-                        <PageHeader title="Hệ thống" desc="Khởi động, tự ẩn và hiệu năng của ứng dụng." />
+                        <PageHeader title="Hệ thống" desc="Cài đặt cách ứng dụng khởi động, tự ẩn và sử dụng tài nguyên." />
 
                         <h2 className="group-title">Khởi động và hiển thị</h2>
                         <Card>
-                            <Row label="Tự khởi động cùng Windows" hint="Chỉ đúng với bản đã cài (build), không phải `tauri dev`">
+                            <Row label="Tự khởi động cùng Windows" hint="POBIY sẽ tự mở khi bạn đăng nhập vào Windows.">
                                 <Toggle label="Tự khởi động cùng Windows" checked={data.autostart} onChange={setAutostart} />
                             </Row>
-                            <Row label="Tự ẩn khi toàn màn hình hoặc khóa máy" hint="Khi ẩn, pet dừng hẳn nên gần như không tốn CPU">
+                            <Row label="Tự ẩn khi toàn màn hình hoặc khóa máy" hint="Nhân vật sẽ tạm ẩn khi bạn mở ứng dụng toàn màn hình hoặc khóa máy.">
                                 <Toggle label="Tự ẩn khi toàn màn hình" checked={data.autoPause} onChange={setAutoPause} />
                             </Row>
                         </Card>
-                        <Note>Hết toàn màn hình thì pet tự hiện lại. Ẩn thủ công từ khay hệ thống thì không bị can thiệp.</Note>
+                        <Note>Nhân vật tự hiện lại khi bạn thoát chế độ toàn màn hình hoặc mở khóa máy. Nếu bạn đã ẩn nhân vật từ biểu tượng POBIY cạnh đồng hồ, nhân vật vẫn giữ trạng thái ẩn.</Note>
 
                         <h2 className="group-title">Cập nhật</h2>
                         <Card>
-                            <Row label="Phiên bản hiện tại" hint={appVersion ? `POBIY v${appVersion}` : "Đang đọc…"}>
+                            <Row label="Phiên bản hiện tại" hint={appVersion ? `POBIY v${appVersion}` : "Đang tải phiên bản…"}>
                                 <button className="btn" disabled={checkingUpdate} onClick={checkUpdate}>
                                     {checkingUpdate ? "Đang kiểm tra…" : "Kiểm tra cập nhật"}
                                 </button>
                             </Row>
                         </Card>
-                        <Note>POBIY tự kiểm tra bản mới mỗi lần mở app và sẽ hỏi bạn trước khi cập nhật.</Note>
+                        <Note>Chọn “Kiểm tra cập nhật” để tìm phiên bản mới. Ứng dụng sẽ hỏi trước khi cài đặt.</Note>
 
                         <h2 className="group-title">Hiệu năng</h2>
-                        <Card desc="FPS thấp hơn thì tốn ít CPU hơn. Mặc định 60; thử 30 nếu muốn nhẹ hơn nữa.">
-                            <Row label="FPS của nhện" hint="Cử động, rơi, đi lại">
+                        <Card desc="Tăng giá trị để chuyển động mượt hơn; giảm giá trị để ứng dụng chạy nhẹ hơn. Mức mặc định là 60.">
+                            <Row label="Tốc độ chuyển động" hint="Điều chỉnh độ mượt khi nhân vật di chuyển.">
                                 <Slider
-                                    label="FPS của nhện"
+                                    label="Tốc độ chuyển động"
                                     min={FPS_MIN}
                                     max={FPS_MAX}
-                                    unit=" FPS"
+                                    unit=" khung hình/giây"
                                     value={data.petFps}
                                     onChange={(v, c) => changeFps(v, data.webFps, c)}
                                 />
                             </Row>
-                            <Row label="FPS của tơ nhện" hint="Vẽ sợi tơ">
+                            <Row label="Tốc độ hiệu ứng tơ" hint="Điều chỉnh độ mượt của sợi tơ.">
                                 <Slider
-                                    label="FPS của tơ nhện"
+                                    label="Tốc độ hiệu ứng tơ"
                                     min={FPS_MIN}
                                     max={FPS_MAX}
-                                    unit=" FPS"
+                                    unit=" khung hình/giây"
                                     value={data.webFps}
                                     onChange={(v, c) => changeFps(data.petFps, v, c)}
                                 />
@@ -526,11 +526,11 @@ function AreaEditor({ data, setInsets }: { data: View; setInsets: (i: Insets) =>
                 {handle("bottom", { left: L, top: T + H - 7, width: W, height: 14 }, "ns")}
             </div>
             <div className="legend">
-                <span><i className="dash" /> Màn hình thật ({Math.round(data.screenW)}×{Math.round(data.screenH)})</span>
-                <span><i className="solid" /> Vùng pet được đi</span>
+                <span><i className="dash" /> Màn hình ({Math.round(data.screenW)}×{Math.round(data.screenH)})</span>
+                <span><i className="solid" /> Khu vực nhân vật có thể đi</span>
             </div>
             <p className="note">
-                Kéo cạnh ra ngoài khung nét đứt nếu pet bị hụt khỏi mép màn hình.
+                Kéo cạnh vùng hoạt động vượt ra ngoài khung màn hình để mở rộng khu vực di chuyển.
             </p>
             <div className="values">
                 <span>Trái <b>{ins.left}</b></span>

@@ -21,11 +21,11 @@ interface SkillInfo {
 }
 
 const SKILLS: SkillInfo[] = [
-    { id: "none", name: "Không dùng", desc: "Nhân vật chỉ đi bộ, không có kỹ năng đặc biệt. Hợp với bò, chó, gà.", color: "#b9bfe6", ready: true },
-    { id: "swing", name: "Đu tơ", desc: "Đu giữa hai tường, thả dây từ trần, bắn tơ lên trần. Hợp với nhện, khỉ.", color: "#ff9f43", ready: true },
-    { id: "jump", name: "Nhảy", desc: "Phóng theo đường cong rồi tiếp đất. Hợp với mèo, thỏ, slime.", color: "#63d5b8", ready: false },
-    { id: "teleport", name: "Dịch chuyển", desc: "Mờ dần ở điểm này, hiện ra ở điểm khác. Hợp với ma, phù thủy, robot.", color: "#63d5b8", ready: false },
-    { id: "fly", name: "Bay", desc: "Di chuyển không chịu trọng lực. Hợp với chim, rồng, dơi.", color: "#63d5b8", ready: false },
+    { id: "none", name: "Không dùng", desc: "Nhân vật chỉ đi bộ, không có kỹ năng bổ sung.", color: "#b9bfe6", ready: true },
+    { id: "swing", name: "Đu tơ", desc: "Cho phép nhân vật đu dây tơ, thả dây từ trần hoặc bắn dây lên trần.", color: "#ff9f43", ready: true },
+    { id: "jump", name: "Nhảy", desc: "Nhân vật bật lên theo đường cong rồi hạ xuống.", color: "#63d5b8", ready: false },
+    { id: "teleport", name: "Dịch chuyển", desc: "Nhân vật biến mất ở vị trí hiện tại và xuất hiện ở vị trí khác.", color: "#63d5b8", ready: false },
+    { id: "fly", name: "Bay", desc: "Nhân vật có thể di chuyển tự do trên màn hình.", color: "#63d5b8", ready: false },
 ];
 
 export default function SkillsPage({
@@ -41,7 +41,7 @@ export default function SkillsPage({
         <>
             <PageHeader
                 title="Kỹ năng"
-                desc="Đi bộ luôn bật. Ngoài ra bạn chọn MỘT kỹ năng đặc biệt cho nhân vật: nhện đu tơ, mèo nhảy, ma dịch chuyển, bò thì không cần."
+                desc="Nhân vật luôn có thể đi bộ. Bạn có thể chọn thêm một kỹ năng đặc biệt."
             />
 
             <section className="walk-card" style={{ "--c": "#ff9f43" } as React.CSSProperties}>
@@ -50,12 +50,12 @@ export default function SkillsPage({
                 </span>
                 <div className="walk-text">
                     <b>Đi bộ</b>
-                    <span>Đi dọc sàn, tường và trần, vòng qua góc. Kỹ năng nền, luôn bật.</span>
+                    <span>Nhân vật có thể đi trên sàn, tường, trần và vòng qua các góc.</span>
                 </div>
                 <span className="chip chip-on pulse">Luôn bật</span>
             </section>
 
-            <h2 className="group-title">Kỹ năng đặc biệt · chọn một</h2>
+            <h2 className="group-title">Kỹ năng đặc biệt (chọn một)</h2>
             <div className="skill-grid" role="radiogroup" aria-label="Kỹ năng đặc biệt">
                 {SKILLS.map((s, i) => {
                     const on = s.id === data.skill;
@@ -77,7 +77,7 @@ export default function SkillsPage({
                             ) : s.ready ? (
                                 <span className="chip">Chọn</span>
                             ) : (
-                                <span className="chip chip-soon">Sắp có</span>
+                                <span className="chip chip-soon">Chưa khả dụng</span>
                             )}
                         </button>
                     );
@@ -91,24 +91,24 @@ export default function SkillsPage({
                     <Card>
                         <div className="soon-box">
                             <span className="soon-badge calm">Chỉ đi bộ</span>
-                            <p>Nhân vật sẽ không đu tơ, nhảy, dịch chuyển hay bay.</p>
+                            <p>Nhân vật chỉ đi bộ, không có kỹ năng bổ sung.</p>
                         </div>
                     </Card>
                 )}
 
                 {skill.id === "swing" && (
                     <>
-                        <Card title="Đu tơ từ tường" desc="Nhện bám tường có thể đu về phía bên kia.">
-                            <Row label="Cho phép đu tơ">
+                        <Card title="Đu dây tơ từ tường" desc="Khi bám vào tường, nhân vật có thể đu sang phía đối diện.">
+                            <Row label="Cho phép đu dây tơ">
                                 <Toggle
-                                    label="Cho phép đu tơ từ tường"
+                                    label="Cho phép đu dây tơ từ tường"
                                     checked={data.webSwingEnabled}
                                     onChange={(v) => h.setWebSwing(v, data.webSwingChance, true)}
                                 />
                             </Row>
-                            <Row label="Xác suất" disabled={!data.webSwingEnabled}>
+                            <Row label="Khả năng" disabled={!data.webSwingEnabled}>
                                 <Slider
-                                    label="Xác suất đu tơ"
+                                    label="Khả năng đu dây tơ"
                                     min={0}
                                     max={100}
                                     unit="%"
@@ -119,19 +119,19 @@ export default function SkillsPage({
                             </Row>
                         </Card>
                         <WebStyleCard />
-                        <Card title="Thả tơ từ trần" desc="Không chờ trước khi thả; dây dài tối đa 1/3 chiều cao màn hình.">
-                            <Row label="Cho phép thả tơ">
+                        <Card title="Thả dây tơ từ trần" desc="Nhân vật có thể thả dây ngay; dây dài tối đa bằng 1/3 chiều cao màn hình.">
+                            <Row label="Cho phép thả dây tơ">
                                 <Toggle
-                                    label="Cho phép thả tơ từ trần"
+                                    label="Cho phép thả dây tơ từ trần"
                                     checked={data.ceilingWebEnabled}
                                     onChange={(v) =>
                                         h.setCeilingWeb(v, data.ceilingWebChance, data.ceilingWebBreakChance, true)
                                     }
                                 />
                             </Row>
-                            <Row label="Xác suất" disabled={!data.ceilingWebEnabled}>
+                            <Row label="Khả năng" disabled={!data.ceilingWebEnabled}>
                                 <Slider
-                                    label="Xác suất thả tơ từ trần"
+                                    label="Khả năng thả dây tơ từ trần"
                                     min={0}
                                     max={100}
                                     unit="%"
@@ -142,9 +142,9 @@ export default function SkillsPage({
                                     }
                                 />
                             </Row>
-                            <Row label="Tỷ lệ đứt dây" disabled={!data.ceilingWebEnabled}>
+                            <Row label="Khả năng đứt dây" disabled={!data.ceilingWebEnabled}>
                                 <Slider
-                                    label="Tỷ lệ đứt dây"
+                                    label="Khả năng đứt dây tơ"
                                     min={0}
                                     max={100}
                                     unit="%"
@@ -157,19 +157,19 @@ export default function SkillsPage({
                             </Row>
                         </Card>
                         <Card
-                            title="Bắn tơ từ sàn lên trần"
-                            desc="Điểm neo ngẫu nhiên trên trần, lệch ngang tối đa 0,6 lần khoảng cách dọc từ pet lên trần để dây không kéo pet xuống sàn."
+                            title="Bắn dây tơ từ sàn lên trần"
+                            desc="Nhân vật có thể bắn dây tơ lên trần khi đang ở sàn."
                         >
-                            <Row label="Cho phép bắn tơ">
+                            <Row label="Cho phép bắn dây tơ">
                                 <Toggle
-                                    label="Cho phép bắn tơ từ sàn lên trần"
+                                    label="Cho phép bắn dây tơ từ sàn lên trần"
                                     checked={data.ceilingEdgeSwingEnabled}
                                     onChange={(v) => h.setCeilingEdge(v, data.ceilingEdgeSwingChance, true)}
                                 />
                             </Row>
-                            <Row label="Xác suất" disabled={!data.ceilingEdgeSwingEnabled}>
+                            <Row label="Khả năng" disabled={!data.ceilingEdgeSwingEnabled}>
                                 <Slider
-                                    label="Xác suất bắn tơ lên trần"
+                                    label="Khả năng bắn dây tơ lên trần"
                                     min={0}
                                     max={100}
                                     unit="%"
@@ -185,8 +185,8 @@ export default function SkillsPage({
                 {!skill.ready && (
                     <Card>
                         <div className="soon-box">
-                            <span className="soon-badge">Sắp có</span>
-                            <p>Kỹ năng này chưa hoạt động nên nhân vật tạm thời chỉ đi bộ. Chưa có tùy chọn nào để chỉnh.</p>
+                            <span className="soon-badge">Chưa khả dụng</span>
+                            <p>Hiện tại, nhân vật chỉ đi bộ. Các cài đặt cho kỹ năng này chưa khả dụng.</p>
                         </div>
                     </Card>
                 )}

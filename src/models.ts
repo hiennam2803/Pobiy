@@ -97,3 +97,8 @@ export function chanceOf(models: ModelView[], id: number): number | null {
 }
 
 export const formatPercent = (v: number) => `${Number.isInteger(v) ? v : v.toFixed(1)}%`;
+
+export const displayModelName = (model: Pick<ModelView, "id" | "name">) => {
+  const name = model.name.trim();
+  return !name || name === `Model ${model.id}` ? `Nhân vật ${model.id}` : name;
+};

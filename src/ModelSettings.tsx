@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
     assetUrl,
     chanceOf,
+    displayModelName,
     formatPercent,
     toParams,
     type ModelView,
@@ -47,7 +48,7 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
                 className={`mdrop${over ? " over" : ""}`}
                 role="button"
                 tabIndex={0}
-                title={`Kéo thả hoặc bấm để chọn file ${kind.toUpperCase()}`}
+                title={`Kéo ảnh vào đây hoặc bấm để chọn ảnh ${kind.toUpperCase()}`}
                 onClick={() => input.current?.click()}
                 onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -86,7 +87,7 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
                 </div>
                 {hint && <span className="row-hint">{hint}</span>}
                 <Slider
-                    label={`Scale ${label}`}
+                    label={`Cỡ ảnh ${label}`}
                     min={SCALE_MIN_PCT}
                     max={SCALE_MAX_PCT}
                     step={5}
@@ -111,7 +112,7 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
 }
 
 /** Vùng thả/bấm để thêm một động tác đứng yên mới (idle_N+1.gif). */
-function AddIdle({ nextNumber, onFile }: { nextNumber: number; onFile: (file: File) => void }) {
+function AddIdle({ onFile }: { onFile: (file: File) => void }) {
     const [over, setOver] = useState(false);
     const input = useRef<HTMLInputElement>(null);
     const take = (files: FileList | null) => {
@@ -134,7 +135,7 @@ function AddIdle({ nextNumber, onFile }: { nextNumber: number; onFile: (file: Fi
                     take(e.dataTransfer.files);
                 }}
             >
-                <Icon name="plus" size={16} /> Thêm động tác (idle_{nextNumber}.gif)
+                <Icon name="plus" size={16} /> Thêm ảnh động khi đứng yên
             </button>
             <input
                 ref={input}
@@ -228,7 +229,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
     const upload = async (m: ModelView, slot: SlotKind, file: File, index?: number) => {
         if (file.size > data.maxFileMb * 1024 * 1024) {
             setError(
-                `File quá lớn (${(file.size / 1048576).toFixed(1)} MB), tối đa ${data.maxFileMb} MB.`,
+                `Ảnh quá lớn (${(file.size / 1048576).toFixed(1)} MB). Mỗi ảnh tối đa ${data.maxFileMb} MB.`,
             );
             return;
         }
@@ -291,7 +292,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
         <>
             <PageHeader
                 title="Nhân vật"
-                desc={`Thay nhân vật bằng cách kéo-thả ảnh. Chỉ nhận PNG (đứng yên) và GIF (các động tác), mỗi file tối đa ${data.maxFileMb} MB. Model mới chỉ cần 1 PNG là chạy được.`}
+                desc={`Kéo ảnh vào ô tương ứng để thêm hoặc thay ảnh. Ảnh PNG dùng khi nhân vật đứng yên; ảnh GIF là ảnh động. Mỗi ảnh tối đa ${data.maxFileMb} MB.`}
             />
 
             <div className="mtabs" role="tablist">
@@ -301,15 +302,15 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                         role="tab"
                         aria-selected={m.id === sel}
                         className={`${m.id === sel ? "on" : ""}${m.valid ? "" : " bad"}`}
-                        title={m.valid ? m.name : "Thiếu PNG đứng yên – chưa dùng được"}
+                        title={m.valid ? displayModelName(m) : "Cần thêm ảnh PNG đứng yên để dùng nhân vật này"}
                         onClick={() => setSel(m.id)}
                     >
                         {m.isCurrent && <i className="dot" />}
-                        model_{m.id}
+                        {displayModelName(m)}
                         {m.valid ? "" : " ⚠"}
                     </button>
                 ))}
-                <button className="add" title="Thêm model mới" aria-label="Thêm model mới" onClick={() => void addModel()}>
+                <button className="add" title="Thêm nhân vật" aria-label="Thêm nhân vật" onClick={() => void addModel()}>
                     <Icon name="plus" size={16} />
                 </button>
             </div>
@@ -324,8 +325,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                 <>
                     {!model.valid && (
                         <p className="merror">
-                            model_{model.id} chưa có PNG đứng yên nên chưa thể được chọn. Thả một file PNG vào
-                            ô "Đứng yên".
+                            Nhân vật này chưa thể sử dụng vì thiếu ảnh PNG đứng yên. Hãy thêm ảnh vào ô “Đứng yên (PNG)”.
                         </p>
                     )}
 
@@ -333,12 +333,12 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                         <Row label="Tên hiển thị">
                             <TextField
                                 label="Tên hiển thị"
-                                value={model.name}
+                                value={displayModelName(model)}
                                 maxLength={40}
                                 onCommit={(name) => patch(model, { name }, true)}
                             />
                         </Row>
-                        <Row label="Trạng thái" hint={model.isCurrent ? "Pet đang dùng model này" : undefined}>
+                        <Row label="Trạng thái" hint={model.isCurrent ? "Nhân vật đang được sử dụng." : undefined}>
                             <span className="mactions">
                                 {model.isCurrent ? (
                                     <span className="mbadge">Đang dùng</span>
@@ -349,7 +349,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                                 )}
                                 {confirmDelete ? (
                                     <span className="mconfirm">
-                                        Xóa model_{model.id} và toàn bộ ảnh?
+                                        Xóa nhân vật “{displayModelName(model)}” và toàn bộ ảnh?
                                         <button className="btn danger" onClick={() => deleteModel(model)}>
                                             Xóa
                                         </button>
@@ -363,14 +363,14 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                                         disabled={!model.deletable}
                                         title={
                                             model.deletable
-                                                ? "Xóa model này"
+                                                ? "Xóa nhân vật này"
                                                 : model.id === 1
-                                                  ? "model_1 là mặc định, không xóa được"
-                                                  : "Không xóa model cuối cùng"
+                                                  ? "Không thể xóa nhân vật mặc định"
+                                                  : "Không thể xóa nhân vật cuối cùng"
                                         }
                                         onClick={() => setConfirmDelete(true)}
                                     >
-                                        Xóa model
+                                        Xóa nhân vật
                                     </button>
                                 )}
                             </span>
@@ -378,13 +378,13 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                     </Card>
 
                     <Card
-                        title="Tỷ lệ xuất hiện"
-                        desc={'% = trọng số / tổng trọng số các model hợp lệ. Trọng số 0 thì không bao giờ được chọn (trừ khi tất cả đều 0). Chọn ngẫu nhiên khi mở app và mỗi lần bấm "Hiện POBIY" ở khay hệ thống.'}
+                        title="Cơ hội xuất hiện"
+                        desc={'Ứng dụng chọn nhân vật ngẫu nhiên khi khởi động hoặc khi bạn chọn “Hiện POBIY” từ biểu tượng cạnh đồng hồ. Mức ưu tiên càng cao, nhân vật càng dễ xuất hiện. Đặt về 0 để không chọn nhân vật này; nếu tất cả đều bằng 0, các nhân vật có ảnh PNG đứng yên sẽ có cơ hội như nhau.'}
                     >
-                        <Row label="Trọng số" hint={chance === null ? "Model chưa hợp lệ" : undefined}>
+                        <Row label="Mức ưu tiên" hint={chance === null ? "Thêm ảnh PNG đứng yên trước để sử dụng nhân vật này." : undefined}>
                             <span className="inline">
                                 <NumberField
-                                    label="Trọng số"
+                                    label="Mức ưu tiên"
                                     min={0}
                                     max={10000}
                                     value={model.weight}
@@ -397,11 +397,11 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
 
                     <Card
                         title="Kích thước"
-                        desc={'Scale cuối = "Kích thước pet" × scale chung × scale riêng của từng ảnh (50%–300%).'}
+                        desc="Dùng các thanh bên dưới để thay đổi kích thước nhân vật và từng ảnh."
                     >
-                        <Row label="Kích thước pet" hint={`Cửa sổ hiện ${petBox}. Áp dụng cho mọi model.`}>
+                        <Row label="Kích thước nhân vật" hint={`Kích thước hiện tại: ${petBox}. Áp dụng cho mọi nhân vật.`}>
                             <Slider
-                                label="Kích thước pet"
+                                label="Kích thước nhân vật"
                                 min={24}
                                 max={200}
                                 step={2}
@@ -410,9 +410,9 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                                 onChange={onPetSize}
                             />
                         </Row>
-                        <Row label="Scale chung" hint="Riêng cho model này">
+                        <Row label="Kích thước ảnh chung" hint="Áp dụng cho tất cả ảnh của nhân vật này.">
                             <Slider
-                                label="Scale chung"
+                                label="Kích thước ảnh chung"
                                 min={SCALE_MIN_PCT}
                                 max={SCALE_MAX_PCT}
                                 step={5}
@@ -426,16 +426,16 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                     <h2 className="group-title">Ảnh đứng yên</h2>
                     <SlotCard
                         label="Đứng yên (PNG)"
-                        hint="Bắt buộc. Cũng là hình dự phòng khi thiếu GIF."
+                        hint="Cần có ảnh này để sử dụng nhân vật. Ảnh PNG cũng được dùng khi thiếu ảnh động."
                         kind="png"
                         {...slotProps(model, "idle_png", model.idlePng, "scaleIdle")}
                     />
 
-                    <h2 className="group-title">Động tác đứng yên</h2>
+                    <h2 className="group-title">Ảnh động khi đứng yên</h2>
                     {model.idleGifs.map((path, i) => (
                         <SlotCard
                             key={`${model.id}-${i}`}
-                            label={`idle_${i + 1}.gif`}
+                            label={`Ảnh động ${i + 1}`}
                             kind="gif"
                             src={url(model, path)}
                             scale={model.idleGifScales[i] ?? 1}
@@ -450,9 +450,9 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                             }
                         />
                     ))}
-                    <AddIdle nextNumber={nextIdle} onFile={(f) => void upload(model, "idle_gif", f, nextIdle)} />
-                    <Card desc="Xóa một động tác thì các động tác sau tự đánh số lại liên tục. Mỗi lần chạy đúng 1 vòng GIF rồi quay về PNG.">
-                        <Row label="Chờ giữa 2 lần" hint="Khoảng ngẫu nhiên giữa hai lần làm động tác">
+                    <AddIdle onFile={(f) => void upload(model, "idle_gif", f, nextIdle)} />
+                    <Card desc="Mỗi ảnh động phát một lượt rồi quay lại ảnh đứng yên. Khi xóa một ảnh, các ảnh còn lại sẽ tự được đánh số lại.">
+                        <Row label="Thời gian nghỉ giữa các ảnh động" hint="Thời gian chờ sẽ được chọn ngẫu nhiên trong khoảng đã đặt.">
                             <span className="inline">
                                 <NumberField
                                     label="Chờ tối thiểu (giây)"
@@ -480,9 +480,9 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                                 />
                             </span>
                         </Row>
-                        <Row label="Túi xáo" hint="Mỗi động tác ra đủ một lượt rồi mới xáo lại">
+                        <Row label="Phát theo thứ tự ngẫu nhiên" hint="Bật để lần lượt phát ngẫu nhiên các ảnh động mà không lặp lại cho đến khi phát hết.">
                             <Toggle
-                                label="Túi xáo"
+                                label="Phát theo thứ tự ngẫu nhiên"
                                 checked={model.shuffle}
                                 onChange={(shuffle) => patch(model, { shuffle }, true)}
                             />
@@ -491,48 +491,48 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
 
                     <h2 className="group-title">Di chuyển</h2>
                     <SlotCard
-                        label="Đi (walk.gif)"
-                        hint="Cũng dùng khi đu tơ. Thiếu thì đứng yên bằng PNG."
+                        label="Đi bộ"
+                        hint="Dùng khi nhân vật di chuyển hoặc đu dây tơ. Nếu thiếu, dùng ảnh đứng yên."
                         kind="gif"
                         {...slotProps(model, "walk", model.walk, "scaleWalk")}
                     />
                     <SlotCard
-                        label="Lăn (roll.gif)"
-                        hint="Khi bị ném. Thiếu thì dùng PNG."
+                        label="Lăn"
+                        hint="Phát khi nhân vật bị ném. Nếu thiếu, dùng ảnh đứng yên."
                         kind="gif"
                         {...slotProps(model, "roll", model.roll, "scaleRoll")}
                     />
 
                     <h2 className="group-title">Phản ứng</h2>
                     <SlotCard
-                        label="Ngạc nhiên (puzzled.gif)"
-                        hint="Khi bị bấm và khi dây trần bị đứt. Thiếu thì dùng PNG."
+                        label="Ngạc nhiên"
+                        hint="Phát khi bạn bấm vào nhân vật hoặc khi dây tơ từ trần bị đứt. Nếu thiếu, dùng ảnh đứng yên."
                         kind="gif"
                         {...slotProps(model, "puzzled", model.puzzled, "scalePuzzled")}
                     />
                     <SlotCard
-                        label="Tức giận (angry.gif)"
-                        hint="Khi bị bấm dồn dập và khi dây trần bị đứt. Thiếu thì dùng PNG."
+                        label="Tức giận"
+                        hint="Phát khi bạn bấm liên tiếp vào nhân vật hoặc khi dây tơ từ trần bị đứt. Nếu thiếu, dùng ảnh đứng yên."
                         kind="gif"
                         {...slotProps(model, "angry", model.angry, "scaleAngry")}
                     />
                     <SlotCard
-                        label="Sợ hãi (scare.gif)"
-                        hint="Chạy khi bạn cầm/nhấc pet lên. Thiếu thì pet đứng yên như cũ."
+                        label="Sợ hãi"
+                        hint="Phát khi bạn kéo hoặc nhấc nhân vật. Nếu thiếu, dùng ảnh đứng yên."
                         kind="gif"
                         {...slotProps(model, "scare", model.scare, "scaleScare")}
                     />
 
                     <h2 className="group-title">Giấc ngủ</h2>
                     <SlotCard
-                        label="Buồn ngủ (drowsy.gif)"
-                        hint="Chạy khi lâu không ai chạm vào pet. Thiếu thì dùng ảnh Ngủ, không có nữa thì đứng yên."
+                        label="Buồn ngủ"
+                        hint="Phát khi lâu không có ai bấm hoặc kéo nhân vật. Nếu thiếu, dùng ảnh động Ngủ; nếu không có, dùng ảnh đứng yên."
                         kind="gif"
                         {...slotProps(model, "drowsy", model.drowsy, "scaleDrowsy")}
                     />
                     <SlotCard
-                        label="Ngủ (sleep.gif)"
-                        hint="Chạy khi ngủ ban đêm. Thiếu thì pet vẫn nằm yên bằng ảnh đứng yên."
+                        label="Ngủ"
+                        hint="Phát khi nhân vật ngủ vào ban đêm. Nếu thiếu, dùng ảnh đứng yên."
                         kind="gif"
                         {...slotProps(model, "sleep", model.sleep, "scaleSleep")}
                     />

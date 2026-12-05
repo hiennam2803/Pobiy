@@ -122,7 +122,8 @@ body,
 /* ----- Thanh điều hướng (nằm ngang phía trên) ----- */
 .settings .topbar {
   --nav-w: 128px; --nav-gap: 6px;
-  flex: none; display: flex; align-items: center; gap: 28px; padding: 12px 24px;
+  flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 28px; padding: 12px 24px;
   background: var(--card); border-bottom: var(--bw) solid var(--ink);
 }
 .settings .brand { display: flex; align-items: center; gap: 12px; padding: 0 4px; flex: none; }
@@ -136,6 +137,7 @@ body,
 }
 @keyframes wobble { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-2px); } }
 
+.settings .topbar nav { grid-column: 2; justify-self: center; }
 .settings nav { position: relative; display: flex; flex-direction: row; gap: var(--nav-gap); min-width: 0; }
 .settings .nav-pill {
   position: absolute; top: 0; left: 0; width: var(--nav-w); height: 48px; border-radius: 15px;
@@ -173,7 +175,7 @@ body,
   display: inline-block; margin: 0 0 6px; padding: 0 6px; font-size: 28px; font-weight: 900; letter-spacing: .2px;
   background: linear-gradient(transparent 60%, var(--lime) 60% 92%, transparent 92%);
 }
-.settings .page-head p { margin: 0; color: var(--muted); font-weight: 500; max-width: 62ch; }
+.settings .page-head p { width: 100%; margin: 0; color: var(--muted); font-weight: 500; }
 .settings .group-title {
   display: flex; align-items: center; gap: 12px; margin: 28px 0 12px; font-size: 13px; font-weight: 900;
   text-transform: uppercase; letter-spacing: 1px; color: var(--ink);
@@ -205,7 +207,12 @@ body,
 .settings .row-control .slider { width: 250px; }
 .settings .inline { display: inline-flex; align-items: center; gap: 8px; }
 .settings .arrow { color: var(--muted); font-weight: 800; }
-.settings .note { margin: 4px 2px 14px; font-size: 12.5px; font-weight: 500; color: var(--muted); line-height: 1.55; }
+.settings .note {
+  margin: 4px 2px 14px; padding: 10px 12px; color: var(--muted);
+  background: rgba(14, 155, 211, .08); border: 1px solid rgba(14, 155, 211, .22);
+  border-left: 3px solid var(--blue);
+  border-radius: 12px; font-size: 12.5px; font-weight: 500; line-height: 1.55;
+}
 
 /* ----- Công tắc ----- */
 .settings .toggle {
@@ -321,7 +328,7 @@ body,
 .settings .legend i { display: inline-block; width: 18px; height: 0; margin-right: 6px; vertical-align: middle; }
 .settings .legend i.dash { border-top: 2px dashed #8d93c9; }
 .settings .legend i.solid { border-top: 3px solid var(--ink); }
-.settings .card .note { text-align: center; margin: 8px 0 0; }
+.settings .card .note { margin: 8px 0 0; }
 .settings .values { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 .settings .values b { color: var(--ink); }
 .settings .values .btn { margin-left: 6px; }
