@@ -1,8 +1,8 @@
 //! Hình học màn hình + thao tác kích thước/vị trí cửa sổ pet.
 
-use crate::config::FOOT_OFFSET;
-use crate::physics::Bounds;
-use crate::settings::Insets;
+use crate::common::config::FOOT_OFFSET;
+use crate::sim::physics::Bounds;
+use crate::common::settings::Insets;
 use tauri::{LogicalSize, PhysicalPosition, WebviewWindow};
 
 /// Số đo màn hình, đo MỘT LẦN rồi cache (logical px).

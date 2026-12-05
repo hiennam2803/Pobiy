@@ -4,7 +4,7 @@
 //! Chạm vào pet (bấm / cầm lên) hoặc hết đêm thì tỉnh lại.
 //! Khi ngủ/buồn ngủ pet đứng yên hẳn nên vòng mô phỏng nghỉ và CPU gần như về 0.
 
-use crate::config::*;
+use crate::common::config::*;
 use crate::sim::Sim;
 use chrono::{Local, Timelike};
 use std::time::{Duration, Instant};

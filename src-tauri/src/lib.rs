@@ -1,52 +1,28 @@
-//! POBIY – desktop pet. `lib.rs` chỉ khai báo module và khởi chạy app;
-//! mỗi file đảm nhiệm một mảng logic riêng:
+//! POBIY – desktop pet. `lib.rs` chỉ khai báo module và khởi chạy app. Cây module:
 //!
-//! - `config`       hằng số cấu hình hành vi
-//! - `physics`      vật lý thuần (rơi, nảy, trượt)
-//! - `settings`     cài đặt lưu xuống đĩa
-//! - `geometry`     đo màn hình, đặt vị trí/kích thước cửa sổ
-//! - `sim`          trạng thái mô phỏng `Sim`
-//! - `behavior`     lập lịch hành vi (nghỉ / đi / đu tơ / thả dây)
-//! - `skills`       các kỹ năng di chuyển, mỗi kỹ năng một file/thư mục:
-//!   `walk` (đi bộ), `swing` (đu tơ: wall / ceiling / overlay), `jump` (nhảy),
-//!   `teleport` (dịch chuyển), `fly` (bay)
-//! - `sim_loop`     vòng lặp mô phỏng thread nền
-//! - `events`       sự kiện gửi sang frontend
-//! - `focus_guard`  tự ẩn pet khi toàn màn hình / khóa máy
-//! - `perch`        đáp lên mép trên cửa sổ đang mở (`window_scan` quét cửa sổ)
-//! - `sleep`        buồn ngủ / ngủ theo giờ và theo thời gian không ai chạm
-//! - `models`       mô hình nhân vật: models.json, thư mục models/model_N, kiểm tra file
-//! - `model_select` chọn model có trọng số, chọn động tác đứng yên (có test)
-//! - `commands`     lệnh Tauri (pet / settings / models)
-//! - `tray`         system tray
-//! - `updater`      tự cập nhật từ GitHub Releases (hỏi người dùng trước khi cài)
-//! - `window_frame` (Windows) tắt viền DWM
+//! - `common/`   dùng chung: `config` (hằng số hành vi), `settings` (lưu xuống đĩa),
+//!               `events` (sự kiện gửi frontend + `TickEvents`), `perf` (đo hiệu năng)
+//! - `sim/`      mô phỏng: `mod.rs` (trạng thái `Sim`), `physics` (rơi, nảy, trượt),
+//!               `geometry` (đo màn hình, đặt cửa sổ), `behavior` (lập lịch nghỉ / đi / đu tơ / thả dây),
+//!               `sleep` (buồn ngủ / ngủ), `perch` + `window_scan` (đáp lên mép cửa sổ đang mở),
+//!               `runner` (vòng lặp mô phỏng thread nền)
+//! - `skills/`   kỹ năng di chuyển: `walk` (đi bộ), `swing/` (đu tơ: wall / ceiling / style / overlay),
+//!               `planned` (nhảy, dịch chuyển, bay – chưa làm)
+//! - `models/`   mô hình nhân vật: `mod.rs` (models.json, thư mục models/model_N, kiểm tra file),
+//!               `select` (chọn model có trọng số, chọn động tác đứng yên; có test)
+//! - `commands/` lệnh Tauri: `pet`, `settings`, `models`
+//! - `system/`   `tray`, `updater` (tự cập nhật + lệnh kiểm tra), `focus_guard`
+//!               (tự ẩn khi toàn màn hình / khóa máy), `window_frame` (Windows: tắt viền DWM)
 
-mod behavior;
 mod commands;
-mod config;
-mod events;
-mod focus_guard;
-mod perch;
-mod perf;
-mod sleep;
-mod window_scan;
-mod geometry;
-mod model_select;
+mod common;
 mod models;
-mod physics;
-mod settings;
 mod sim;
-mod sim_loop;
 mod skills;
-mod tray;
-mod updater;
+mod system;
 
-#[cfg(windows)]
-mod window_frame;
-
-use config::{SIZE_MAX, SIZE_MIN};
-use physics::SurfaceMode;
+use common::config::{self, SIZE_MAX, SIZE_MIN};
+use sim::physics::SurfaceMode;
 use sim::{PetState, Sim};
 use std::{
     sync::Mutex,
@@ -94,7 +70,7 @@ pub fn run() {
             commands::settings::set_window_perch,
             commands::settings::set_sleep_settings,
             commands::pet::pet_poke,
-            commands::updater::check_for_updates,
+            system::updater::check_for_updates,
             commands::models::list_models,
             commands::models::get_current_model,
             commands::models::add_model,
@@ -107,7 +83,7 @@ pub fn run() {
         ])
         .setup(|app| {
             models::init(app.handle()); // phải có trước khi frontend gọi pet_ready
-            let saved = settings::load_saved(app.handle());
+            let saved = common::settings::load_saved(app.handle());
             {
                 let st = app.state::<PetState>();
                 let mut s = st.0.lock().unwrap();
@@ -135,14 +111,14 @@ pub fn run() {
             }
             #[cfg(windows)]
             match app.get_webview_window("main") {
-                Some(w) => window_frame::remove_dwm_frame(&w, "setup"),
+                Some(w) => system::window_frame::remove_dwm_frame(&w, "setup"),
                 None => eprintln!("[POBIY] không tìm thấy cửa sổ 'main'"),
             }
-            tray::setup_tray(app)?;
-            sim_loop::spawn(app.handle().clone());
-            focus_guard::spawn(app.handle().clone());
-            perf::spawn_report(); // chỉ chạy khi đặt POBIY_PERF=1
-            updater::spawn_startup_check(app.handle().clone()); // hỏi cập nhật nếu có bản mới
+            system::tray::setup_tray(app)?;
+            sim::runner::spawn(app.handle().clone());
+            system::focus_guard::spawn(app.handle().clone());
+            common::perf::spawn_report(); // chỉ chạy khi đặt POBIY_PERF=1
+            system::updater::spawn_startup_check(app.handle().clone()); // hỏi cập nhật nếu có bản mới
             Ok(())
         })
         .build(tauri::generate_context!())

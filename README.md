@@ -34,8 +34,8 @@ Mở **Cài đặt → Nhân vật** (chuột trái vào icon tray) rồi kéo-t
 
 | Thông số | File |
 |---|---|
-| `gravity`, `bounce`, `surface_mode` (`Bounce`/`Stick`)... | `src-tauri/src/physics.rs` (`Config::default`) |
-| `FOOT_OFFSET`, `START_Y_MARGIN`, lực ném, tần số mô phỏng, `CEILING_DROP_*` | `src-tauri/src/config.rs` |
+| `gravity`, `bounce`, `surface_mode` (`Bounce`/`Stick`)... | `src-tauri/src/sim/physics.rs` (`Config::default`) |
+| `FOOT_OFFSET`, `START_Y_MARGIN`, lực ném, tần số mô phỏng, `CEILING_DROP_*` | `src-tauri/src/common/config.rs` |
 | Cấu hình cửa sổ (transparent, always on top, skip taskbar) | `src-tauri/tauri.conf.json` |
 
 ## 5. Test physics
@@ -48,43 +48,60 @@ npm run test:physics
 
 ```
 src-tauri/src/
-  lib.rs           # chỉ khai báo module + khởi chạy app
-  config.rs        # hằng số cấu hình hành vi (kể cả giới hạn thả dây từ trần)
-  physics.rs       # vật lý thuần, có unit test (cargo test)
-  settings.rs      # cài đặt lưu settings.json (Saved, Insets, ActivityLevel)
-  geometry.rs      # đo màn hình, đặt vị trí/kích thước cửa sổ
-  sim.rs           # trạng thái mô phỏng Sim, random, lập lịch nghỉ, wake
-  behavior.rs      # lập lịch hành vi: nghỉ / đi / đu tơ / thả dây
-  skills/          # mỗi kỹ năng di chuyển một file/thư mục
-    walk.rs        # đi bộ dọc sàn–tường–trần, vòng qua góc (có test)
-    swing/         # đu tơ, gom mọi thứ về sợi tơ
-      wall.rs      # đu giữa hai tường + co dây từ sàn lên trần (có test)
-      ceiling.rs   # thả dây từ trần xuống (tối đa 1/3 màn hình, có test)
-      style.rs     # màu, độ dày, độ đậm, hình dáng sợi tơ (có test)
-      overlay.rs   # overlay vẽ sợi tơ
-      native_overlay.rs # (Windows) overlay vẽ native
-    jump.rs        # nhảy (chưa làm)
-    teleport.rs    # dịch chuyển (chưa làm)
-    fly.rs         # bay (chưa làm)
-  sim_loop.rs      # vòng lặp mô phỏng thread nền, phát sự kiện sau mỗi tick
-  events.rs        # sự kiện gửi sang frontend + TickEvents
-  models.rs        # mô hình nhân vật: models.json, thư mục models/model_N, kiểm tra PNG/GIF (có test)
-  model_select.rs  # chọn model có trọng số + chọn động tác đứng yên (có test)
-  commands/        # lệnh Tauri: pet.rs (khởi tạo, kéo/thả), settings.rs (cài đặt), models.rs (model)
-  tray.rs          # system tray
-  window_frame.rs  # (Windows) tắt viền DWM
-src/App.tsx        # hiển thị model đang chọn, xoay theo mặt bám, báo kéo/thả
-src/Settings.tsx   # cài đặt: thanh điều hướng ngang phía trên + các trang (Nhân vật, Di chuyển, Vùng hoạt động, Tơ nhện, Giấc ngủ, Hiệu năng, Hệ thống)
-src/SkillsPage.tsx # trang Kỹ năng: đi bộ luôn bật + chọn MỘT kỹ năng đặc biệt (không dùng / đu tơ / nhảy / dịch chuyển / bay)
-src/SkillArt.tsx   # hình minh họa động cho từng kỹ năng
-src/webStyle.ts    # hình học sợi tơ ở giao diện (khớp style.rs)
-src/WebPreview.tsx  # xem trước sợi tơ (trong thẻ Sợi tơ ở trang Kỹ năng)
-src/WebStyleCard.tsx # thẻ chỉnh màu/độ dày/độ đậm/hình dáng sợi tơ theo model
-src/ui.tsx         # component dùng chung: Card, Row, Toggle, Slider, NumberField, TextField, ChoiceCards
-src/ModelSettings.tsx # trang "Mô hình nhân vật" (tab model, kéo-thả ảnh, scale, tỷ lệ)
-src/models.ts      # kiểu dữ liệu + tiện ích dùng chung cho model
-src/styles.css     # nền transparent + style cài đặt
-public/            # idle.png, idle.gif, walk.gif, roll.gif, puzzled.gif, angry.gif = dữ liệu mặc định của model_1
+  lib.rs             # chỉ khai báo module + khởi chạy app
+  main.rs
+  common/            # dùng chung
+    config.rs        #   hằng số cấu hình hành vi (kể cả giới hạn thả dây từ trần)
+    settings.rs      #   cài đặt lưu settings.json (Saved, Insets, ActivityLevel)
+    events.rs        #   sự kiện gửi sang frontend + TickEvents
+    perf.rs          #   đo hiệu năng (chỉ khi đặt POBIY_PERF=1)
+  sim/               # mô phỏng
+    mod.rs           #   trạng thái mô phỏng Sim, random, lập lịch nghỉ, wake
+    physics.rs       #   vật lý thuần, có unit test (cargo test)
+    geometry.rs      #   đo màn hình, đặt vị trí/kích thước cửa sổ
+    behavior.rs      #   lập lịch hành vi: nghỉ / đi / đu tơ / thả dây
+    sleep.rs         #   buồn ngủ / ngủ
+    perch.rs, window_scan.rs  # đáp lên mép trên cửa sổ đang mở (quét cửa sổ chỉ chạy trên Windows)
+    runner.rs        #   vòng lặp mô phỏng thread nền, phát sự kiện sau mỗi tick
+  skills/            # mỗi kỹ năng di chuyển một file/thư mục
+    mod.rs           #   enum SpecialSkill
+    walk.rs          #   đi bộ dọc sàn–tường–trần, vòng qua góc (có test)
+    swing/           #   đu tơ, gom mọi thứ về sợi tơ
+      wall.rs        #     đu giữa hai tường + co dây từ sàn lên trần (có test)
+      ceiling.rs     #     thả dây từ trần xuống (tối đa 1/3 màn hình, có test)
+      style.rs       #     màu, độ dày, độ đậm, hình dáng sợi tơ (có test)
+      overlay.rs     #     overlay vẽ sợi tơ
+      native_overlay.rs #   (Windows) overlay vẽ native
+    planned.rs       #   nhảy / dịch chuyển / bay (chưa làm)
+  models/            # mô hình nhân vật
+    mod.rs           #   models.json, thư mục models/model_N, kho model (ModelStore)
+    files.rs         #   loại file PNG/GIF, ô ảnh (Slot), kiểm tra file thả vào, thời lượng GIF
+    select.rs        #   chọn model có trọng số + chọn động tác đứng yên (có test)
+    tests.rs         #   unit test của module models
+  commands/          # lệnh Tauri: pet.rs (khởi tạo, kéo/thả), settings.rs (cài đặt), models.rs (model)
+  system/            # tích hợp hệ thống
+    tray.rs          #   system tray
+    updater.rs       #   tự cập nhật + lệnh check_for_updates
+    focus_guard.rs   #   tự ẩn khi toàn màn hình / khóa máy
+    window_frame.rs  #   (Windows) tắt viền DWM
+src/
+  main.tsx           # chọn cửa sổ theo URL hash: pet / #settings / #swing-overlay
+  windows/           # mỗi cửa sổ một thư mục
+    pet/PetWindow.tsx             # hiển thị model đang chọn, xoay theo mặt bám, báo kéo/thả
+    swing-overlay/SwingOverlay.tsx # vẽ sợi tơ
+    settings/
+      Settings.tsx       # thanh điều hướng ngang phía trên + các trang
+      ModelSettings.tsx  # trang "Mô hình nhân vật" (tab model, kéo-thả ảnh, scale, tỷ lệ)
+      SkillsPage.tsx     # trang Kỹ năng (kèm SkillArt: hình minh họa động từng kỹ năng)
+      WebStyleCard.tsx   # thẻ chỉnh kiểu sợi tơ theo model (kèm WebPreview: xem trước)
+  components/ui.tsx  # component dùng chung: Card, Row, Toggle, Slider, NumberField, TextField, ChoiceCards
+  lib/
+    models.ts        # kiểu dữ liệu + tiện ích dùng chung cho model
+    webStyle.ts      # hình học sợi tơ ở giao diện (khớp style.rs)
+    settingsTypes.ts # kiểu dữ liệu của trang Cài đặt
+  styles/            # pet.css (nền transparent, pet) + settings.css (cửa sổ cài đặt)
+  assets/            # pobiycolor.png, pobiygray.png
+public/              # idle.png, idle.gif, walk.gif, roll.gif, puzzled.gif, angry.gif = dữ liệu mặc định của model_1
 src-tauri/tauri.conf.json, capabilities/default.json
 ```
 
@@ -102,7 +119,7 @@ src-tauri/tauri.conf.json, capabilities/default.json
 - **Tự ẩn khi toàn màn hình / khóa máy** (`focus_guard.rs`, Windows, dùng `SHQueryUserNotificationState`, kiểm tra mỗi 1,5 giây). Có công tắc trong Cài đặt → Hệ thống. Ẩn thủ công từ tray thì không bị can thiệp.
 - **Tự khởi động cùng Windows**: công tắc trong Cài đặt → Hệ thống (plugin `tauri-plugin-autostart`). Chỉ đúng với bản đã build/cài, không phải `tauri dev`.
 - **Đáp lên cửa sổ** (`perch.rs`, `window_scan.rs`, Windows): rơi xuống (sau khi đu tơ hoặc bị ném) cắt qua mép trên cửa sổ đang mở thì đứng lên đó và đi lại trong phạm vi mép; cửa sổ đóng/thu nhỏ/kéo đi/bị che thì rơi xuống. Mép là một chiều (chỉ đáp từ trên xuống). Có công tắc trong Cài đặt → Hành vi.
-- **Buồn ngủ / ngủ** (`sleep.rs`): ban đêm (mặc định 23h → 6h) pet ngủ (`sleep.gif`); lâu không ai chạm (mặc định 15 phút) pet buồn ngủ (`drowsy.gif`) và đứng yên. Bấm hoặc nhấc pet lên là tỉnh. Cài trong Cài đặt → Hành vi → Giấc ngủ.
+- **Buồn ngủ / ngủ** (`sim/sleep.rs`): ban đêm (mặc định 23h → 6h) pet ngủ (`sleep.gif`); lâu không ai chạm (mặc định 15 phút) pet buồn ngủ (`drowsy.gif`) và đứng yên. Bấm hoặc nhấc pet lên là tỉnh. Cài trong Cài đặt → Hành vi → Giấc ngủ.
 - **Đo CPU** (`perf.rs`): đặt `POBIY_PERF=1` rồi chạy (PowerShell: `$env:POBIY_PERF=1; npm run tauri dev`) thì mỗi giây in thời gian vòng mô phỏng / dời cửa sổ / vẽ tơ. `ms/s` ≈ 10 × %CPU. Không đặt biến này thì không đo gì.
 - Tơ trên Windows (`skills/swing/native_overlay.rs`) vẽ bằng `UpdateLayeredWindow` vào bitmap alpha nhỏ đúng bằng khung bao sợi tơ, nên không chớp và nhẹ hơn cửa sổ phủ cả màn hình.
 
@@ -132,7 +149,7 @@ Xóa một `idle_N.gif` thì các file sau tự đánh số lại liên tục.
 
 **Chọn model:** random có trọng số khi mở app và mỗi lần bấm "Hiện POBIY" ở tray. Chỉ có 1 model hợp lệ thì không random; trọng số 0 không bao giờ được chọn (trừ khi tất cả đều 0 thì chọn đều). Có thể bấm "Dùng ngay" trong Cài đặt.
 
-**Chọn động tác đứng yên** (`model_select::IdlePicker`): random đều trong `idle_1…idle_N`, không lặp liền kề (bỏ qua khi N = 1), túi xáo nếu bật. Mỗi lần hết thời gian chờ pet chạy đúng 1 vòng GIF (Rust đọc tổng delay các frame) rồi quay về PNG.
+**Chọn động tác đứng yên** (`models::select::IdlePicker`): random đều trong `idle_1…idle_N`, không lặp liền kề (bỏ qua khi N = 1), túi xáo nếu bật. Mỗi lần hết thời gian chờ pet chạy đúng 1 vòng GIF (Rust đọc tổng delay các frame) rồi quay về PNG.
 
 **Lưu trữ** (thư mục cấu hình app, trên Windows là `%APPDATA%\com.pobiy.app\`):
 
@@ -145,7 +162,7 @@ File thả vào được chép sang đó; webview đọc qua asset protocol (`co
 
 Lệnh Tauri mới: `list_models`, `get_current_model`, `add_model`, `delete_model`, `import_model_file` (nhận file dạng nhị phân, thông tin ô ở header), `remove_model_file`, `update_model`, `set_current_model`, `next_idle_action`.
 
-Test: `cargo test --manifest-path src-tauri/Cargo.toml` (gồm `model_select` và `models`).
+Test: `cargo test --manifest-path src-tauri/Cargo.toml` (gồm `models::select` và `models`).
 
 ## Kỹ năng
 
@@ -165,12 +182,12 @@ Trang **Kỹ năng → Đu tơ → Sợi tơ** chỉnh kiểu tơ (có thanh ch�
 | `webOpacity` | độ đậm | 0,2–1, mặc định 1 |
 | `webShape` | `solid`, `dashed`, `dotted`, `wavy` | mặc định `solid` |
 
-Thêm hình dáng mới: thêm biến thể vào `WebShape` và nhánh trong `for_each_segment` (`skills/swing/style.rs`), thêm cùng công thức vào `webPath` (`src/webStyle.ts`) và một dòng trong `WEB_SHAPES`.
+Thêm hình dáng mới: thêm biến thể vào `WebShape` và nhánh trong `for_each_segment` (`skills/swing/style.rs`), thêm cùng công thức vào `webPath` (`src/lib/webStyle.ts`) và một dòng trong `WEB_SHAPES`.
 
 
 ## 10. Tự cập nhật & phát hành bản mới (GitHub Releases)
 
-App tự kiểm tra bản mới 8 giây sau khi mở (bỏ qua ở `tauri dev`), có bản mới thì hiện hộp thoại **Cập nhật / Để sau**; chọn Cập nhật thì tải, kiểm tra chữ ký, cài rồi tự khởi động lại. Cũng bấm tay được ở tray (**Kiểm tra cập nhật**) hoặc Cài đặt → Hệ thống → Cập nhật. Code: `src-tauri/src/updater.rs`.
+App tự kiểm tra bản mới 8 giây sau khi mở (bỏ qua ở `tauri dev`), có bản mới thì hiện hộp thoại **Cập nhật / Để sau**; chọn Cập nhật thì tải, kiểm tra chữ ký, cài rồi tự khởi động lại. Cũng bấm tay được ở tray (**Kiểm tra cập nhật**) hoặc Cài đặt → Hệ thống → Cập nhật. Code: `src-tauri/src/system/updater.rs`.
 
 ### Thiết lập một lần
 

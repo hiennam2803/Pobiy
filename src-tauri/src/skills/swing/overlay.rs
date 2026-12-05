@@ -1,6 +1,6 @@
 //! Overlay trong suốt để vẽ sợi tơ (native trên Windows, webview ở nền tảng khác).
 
-use crate::geometry::geometry;
+use crate::sim::geometry::geometry;
 #[cfg(windows)]
 use crate::skills::swing::native_overlay;
 use tauri::{AppHandle, Manager};

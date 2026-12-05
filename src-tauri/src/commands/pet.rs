@@ -1,14 +1,14 @@
 //! Lệnh liên quan trực tiếp tới pet: khởi tạo, kéo, thả.
 
-use crate::config::*;
-use crate::events::{emit_anim, emit_surface};
-use crate::geometry::{apply_size, geometry, put};
+use crate::common::config::*;
+use crate::common::events::{emit_anim, emit_surface};
+use crate::sim::geometry::{apply_size, geometry, put};
 use crate::models::ModelState;
 use crate::skills::swing::overlay::hide_swing_overlay;
-use crate::physics::{limit_speed, Body};
+use crate::sim::physics::{limit_speed, Body};
 use crate::sim::PetState;
 #[cfg(windows)]
-use crate::window_frame::remove_dwm_frame;
+use crate::system::window_frame::remove_dwm_frame;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, State, WebviewWindow};
 

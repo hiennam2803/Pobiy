@@ -2,11 +2,11 @@
 
 use crate::commands::models::reroll_current;
 use crate::commands::settings::open_settings_window;
-use crate::events::emit_anim;
+use crate::common::events::emit_anim;
 use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::sim::PetState;
 #[cfg(windows)]
-use crate::window_frame::remove_dwm_frame;
+use crate::system::window_frame::remove_dwm_frame;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -65,7 +65,7 @@ pub(crate) fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
             }
             "toggle" => toggle_pet(app, &toggle_item),
-            "update" => crate::updater::spawn_manual_check(app.clone()),
+            "update" => crate::system::updater::spawn_manual_check(app.clone()),
             "quit" => app.exit(0),
             _ => {}
         })

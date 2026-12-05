@@ -5,7 +5,7 @@
 //! (`SHQueryUserNotificationState`); nền tảng khác không làm gì.
 //! Pet đang bị ẩn thủ công từ tray (`paused`) thì không can thiệp.
 
-use crate::events::{emit_anim, emit_upright};
+use crate::common::events::{emit_anim, emit_upright};
 use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::sim::PetState;
 use std::{thread, time::{Duration, Instant}};
@@ -69,7 +69,7 @@ fn resume(app: &AppHandle) {
     let _ = w.show();
     let _ = w.set_shadow(false);
     #[cfg(windows)]
-    crate::window_frame::remove_dwm_frame(&w, "sau tự hiện lại");
+    crate::system::window_frame::remove_dwm_frame(&w, "sau tự hiện lại");
     if settled {
         emit_anim(&w, rest);
     } else {

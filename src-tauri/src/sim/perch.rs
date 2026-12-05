@@ -7,9 +7,9 @@
 //! Quy ước: mọi toạ độ là logical px, cùng hệ với `Body` (y hướng xuống). Kệ là MỘT CHIỀU: chỉ
 //! đáp khi pet đang rơi từ phía trên xuống; ở dưới mép thì đi xuyên qua như cũ.
 
-use crate::physics::{Body, Bounds, Surface, SurfaceMode};
+use crate::sim::physics::{Body, Bounds, Surface, SurfaceMode};
 use crate::sim::Sim;
-use crate::window_scan;
+use crate::sim::window_scan;
 use std::time::{Duration, Instant};
 
 /// Khung cửa sổ (logical px), `hwnd` để nhận ra cùng một cửa sổ ở lần quét sau.

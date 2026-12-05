@@ -1,9 +1,9 @@
 //! Thả dây từ trần: pet tụt xuống theo sợi tơ, treo lơ lửng rồi leo lại (hoặc đứt dây).
 
-use crate::config::*;
-use crate::events::TickEvents;
-use crate::geometry::Geo;
-use crate::physics::Surface;
+use crate::common::config::*;
+use crate::common::events::TickEvents;
+use crate::sim::geometry::Geo;
+use crate::sim::physics::Surface;
 use crate::sim::Sim;
 use crate::skills::swing::wall::SwingLine;
 use std::time::{Duration, Instant};

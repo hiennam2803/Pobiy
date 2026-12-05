@@ -10,8 +10,8 @@ import {
     type ModelView,
     type ModelsView,
     type SlotKind,
-} from "./models";
-import { Card, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "./ui";
+} from "../../lib/models";
+import { Card, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "../../components/ui";
 
 const SCALE_MIN_PCT = 50;
 const SCALE_MAX_PCT = 300;

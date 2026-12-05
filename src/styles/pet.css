@@ -1,0 +1,69 @@
+/* Thiếu một trong các dòng background: transparent là ra nền trắng. */
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pet {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.pet.dragging { cursor: grabbing; }
+
+/* Lớp xoay theo mặt bám; cửa sổ vuông nên xoay quanh tâm là khớp */
+.sprite {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: transform 0.15s ease-out;
+}
+.sprite.breaking {
+  transition: transform 0.45s ease-in-out;
+}
+
+.sprite canvas {
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}
+
+.sprite img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom; /* căn đáy, giữa: chân luôn chạm sàn/mặt bám */
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+/* Frame idle lấy từ sprite sheet: cao bằng cửa sổ, giữ tỷ lệ, bám đáy */
+.idle-frame {
+  height: 100%;
+  max-width: 100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.swing-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.swing-web {
+  /* màu, độ dày, độ đậm do model quyết định (thuộc tính SVG trong SwingOverlay.tsx) */
+  vector-effect: non-scaling-stroke;
+}
+

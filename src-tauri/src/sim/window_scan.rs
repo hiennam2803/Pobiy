@@ -1,11 +1,11 @@
 //! Quét danh sách cửa sổ đang mở để tìm các "kệ" (mép trên cửa sổ) cho pet đứng.
 //! Chỉ có tác dụng trên Windows; nền tảng khác trả danh sách rỗng (pet vẫn chạy bình thường).
 
-use crate::perch::Platform;
+use crate::sim::perch::Platform;
 
 #[cfg(windows)]
 mod imp {
-    use crate::perch::{platforms_from_rects, Platform, Rect};
+    use crate::sim::perch::{platforms_from_rects, Platform, Rect};
     use std::ffi::c_void;
     use windows::{
         core::BOOL,

@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import pobiyIcon from "./pobiycolor.png";
+import pobiyIcon from "../../assets/pobiycolor.png";
 import ModelSettings from "./ModelSettings";
 import SkillsPage from "./SkillsPage";
-import type { ActivityLevel, Insets, Mode, SkillChoice, View } from "./settingsTypes";
+import type { ActivityLevel, Insets, Mode, SkillChoice, View } from "../../lib/settingsTypes";
 import {
     Card,
     ChoiceCards,
@@ -16,7 +16,7 @@ import {
     Row,
     Slider,
     Toggle,
-} from "./ui";
+} from "../../components/ui";
 
 type PageId = "character" | "behavior" | "skills" | "system";
 

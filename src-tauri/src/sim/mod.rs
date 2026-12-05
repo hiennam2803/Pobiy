@@ -1,12 +1,20 @@
 //! Trạng thái mô phỏng của pet (`Sim`) và các tiện ích dùng chung (random, lập lịch nghỉ, wake).
 
+pub(crate) mod behavior;
+pub(crate) mod geometry;
+pub(crate) mod perch;
+pub(crate) mod physics;
+pub(crate) mod runner;
+pub(crate) mod sleep;
+pub(crate) mod window_scan;
+
 use crate::skills::swing::ceiling::CeilingWeb;
-use crate::config::*;
-use crate::geometry::Geo;
-use crate::physics::{Body, Bounds, Config};
-use crate::perch::Platform;
-use crate::settings::{ActivityLevel, Insets};
-use crate::sleep::SleepStage;
+use crate::common::config::*;
+use crate::sim::geometry::Geo;
+use crate::sim::physics::{Body, Bounds, Config};
+use crate::sim::perch::Platform;
+use crate::common::settings::{ActivityLevel, Insets};
+use crate::sim::sleep::SleepStage;
 use crate::skills::swing::wall::WebSwing;
 use crate::skills::SpecialSkill;
 use std::{

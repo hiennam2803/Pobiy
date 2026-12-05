@@ -1,12 +1,12 @@
 //! Lệnh cài đặt: đọc/ghi cấu hình, cửa sổ Cài đặt.
 
-use crate::config::*;
-use crate::events::{emit_anim, emit_upright};
-use crate::geometry::{apply_size, measure_size, put};
+use crate::common::config::*;
+use crate::common::events::{emit_anim, emit_upright};
+use crate::sim::geometry::{apply_size, measure_size, put};
 use crate::models::ModelState;
 use crate::skills::swing::overlay::hide_swing_overlay;
-use crate::physics::{clamp, SurfaceMode};
-use crate::settings::{save, ActivityLevel, Insets};
+use crate::sim::physics::{clamp, SurfaceMode};
+use crate::common::settings::{save, ActivityLevel, Insets};
 use crate::sim::PetState;
 use crate::skills::SpecialSkill;
 use serde::Serialize;

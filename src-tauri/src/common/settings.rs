@@ -1,6 +1,6 @@
 //! Cài đặt lưu xuống đĩa (settings.json) và các kiểu dữ liệu liên quan.
 
-use crate::config::*;
+use crate::common::config::*;
 use crate::sim::Sim;
 use crate::skills::SpecialSkill;
 use serde::{Deserialize, Serialize};

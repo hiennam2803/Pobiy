@@ -3,9 +3,7 @@
 //! - `walk`      đi bộ dọc sàn–tường–trần
 //! - `swing`     đu tơ: `wall` (đu giữa hai tường, co dây lên trần), `ceiling` (thả dây từ trần),
 //!               `overlay` / `native_overlay` (vẽ sợi tơ)
-//! - `jump`      nhảy (chưa làm)
-//! - `teleport`  dịch chuyển (chưa làm)
-//! - `fly`       bay (chưa làm)
+//! - `planned`   nhảy / dịch chuyển / bay (chưa làm)
 
 use serde::{Deserialize, Serialize};
 
@@ -22,10 +20,8 @@ pub(crate) enum SpecialSkill {
     Fly,
 }
 
-pub(crate) mod fly;
-pub(crate) mod jump;
+pub(crate) mod planned;
 pub(crate) mod swing;
-pub(crate) mod teleport;
 pub(crate) mod walk;
 
 #[cfg(test)]

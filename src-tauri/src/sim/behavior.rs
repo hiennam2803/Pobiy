@@ -1,10 +1,10 @@
 //! Bộ lập lịch hành vi: khi nào nghỉ, đi, đu tơ, thả dây...
 
-use crate::config::*;
-use crate::physics::Surface;
+use crate::common::config::*;
+use crate::sim::physics::Surface;
 use crate::sim::Sim;
 use crate::skills::SpecialSkill;
-use crate::sleep::SleepStage;
+use crate::sim::sleep::SleepStage;
 use std::time::Instant;
 
 impl Sim {

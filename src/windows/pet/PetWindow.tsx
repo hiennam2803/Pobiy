@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { assetUrl, type IdleAction, type ModelView } from "./models";
+import { assetUrl, type IdleAction, type ModelView } from "../../lib/models";
 
 // Physics + hành vi + di chuyển cửa sổ chạy hoàn toàn trong Rust (src-tauri/src/lib.rs).
 // Frontend chỉ: hiển thị animation của model đang chọn (PNG/GIF do người chơi thả vào, xem

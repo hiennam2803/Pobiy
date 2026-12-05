@@ -130,3 +130,11 @@ pub(crate) fn spawn_manual_check(app: AppHandle) {
         check_and_prompt(&app, true).await;
     });
 }
+
+/// Kiểm tra bản mới (bấm tay ở Cài đặt → Hệ thống). Hộp thoại do Rust hiển thị; trả về
+/// `up_to_date` | `declined` | `failed` | `busy` (nếu cài xong thì app tự khởi động lại).
+/// Phải là `async` để không chặn luồng chính trong lúc chờ người dùng bấm hộp thoại.
+#[tauri::command]
+pub async fn check_for_updates(app: AppHandle) -> String {
+    check_and_prompt(&app, true).await.as_str().to_string()
+}

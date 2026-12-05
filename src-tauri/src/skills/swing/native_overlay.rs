@@ -8,7 +8,7 @@
 //! - cửa sổ chỉ hiện sau khi khung đầu tiên đã vẽ xong (không chớp lúc sinh tơ);
 //! - luồng ngủ hẳn khi không có việc, và gộp các lệnh vẽ dồn ứ (chỉ vẽ khung mới nhất).
 
-use crate::perf;
+use crate::common::perf;
 use crate::skills::swing::style::{for_each_segment, WebPaint, MAX_PAD};
 use crate::skills::swing::wall::SwingLine;
 use std::{

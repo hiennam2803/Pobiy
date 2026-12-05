@@ -1,9 +1,9 @@
 //! Đu tơ: đu giữa hai tường, và đu/co dây từ sàn lên trần (edge swing).
 
-use crate::config::*;
-use crate::events::TickEvents;
-use crate::geometry::Geo;
-use crate::physics::{clamp, Bounds, Surface};
+use crate::common::config::*;
+use crate::common::events::TickEvents;
+use crate::sim::geometry::Geo;
+use crate::sim::physics::{clamp, Bounds, Surface};
 use crate::sim::Sim;
 use serde::Serialize;
 use std::time::Instant;

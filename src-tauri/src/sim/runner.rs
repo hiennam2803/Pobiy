@@ -2,13 +2,13 @@
 //! đi bộ / vật lý), rồi phát sự kiện + vẽ overlay sau khi đã nhả khoá.
 
 use crate::skills::swing::ceiling::step_ceiling_web;
-use crate::config::*;
-use crate::perf;
-use crate::events::{emit_anim, emit_surface, TickEvents};
-use crate::geometry::{put, Geo};
+use crate::common::config::*;
+use crate::common::perf;
+use crate::common::events::{emit_anim, emit_surface, TickEvents};
+use crate::sim::geometry::{put, Geo};
 use crate::skills::swing::overlay::{hide_swing_overlay, setup_swing_overlay};
 use crate::models::ModelState;
-use crate::physics::{clamp, step, Bounds};
+use crate::sim::physics::{clamp, step, Bounds};
 use crate::sim::{PetState, Sim};
 use crate::skills::walk::step_walk;
 use crate::skills::swing::wall::step_swing;

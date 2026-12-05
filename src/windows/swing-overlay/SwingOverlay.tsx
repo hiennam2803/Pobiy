@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { webPath, type WebShape } from "./webStyle";
+import { webPath, type WebShape } from "../../lib/webStyle";
 
 /** Khớp `SwingFrame` trong sim_loop.rs: đoạn dây + kiểu vẽ của model đang dùng. */
 interface SwingLine {

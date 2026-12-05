@@ -1,10 +1,10 @@
 //! Đi dọc các mặt (sàn / tường / trần) và vòng qua góc.
 
-use crate::config::WALK_SPEED_PER_SIZE;
-use crate::geometry::Geo;
-use crate::physics::{Body, Bounds, Surface};
+use crate::common::config::WALK_SPEED_PER_SIZE;
+use crate::sim::geometry::Geo;
+use crate::sim::physics::{Body, Bounds, Surface};
 use crate::sim::Sim;
-use crate::events::TickEvents;
+use crate::common::events::TickEvents;
 
 pub(crate) fn advance_walk(
     body: &mut Body,
