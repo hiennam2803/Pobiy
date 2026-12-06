@@ -17,7 +17,7 @@ import {
     type SlotKind,
     type WalkStyle,
 } from "../../lib/models";
-import { Card, ChoiceCards, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "../../components/ui";
+import { Card, CardGrid, ChoiceCards, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "../../components/ui";
 
 const SCALE_MIN_PCT = 50;
 const SCALE_MAX_PCT = 300;
@@ -45,6 +45,7 @@ interface SlotCardProps {
 /** Một ô ảnh: kéo-thả hoặc bấm chọn file, xem trước chạy ngay, scale riêng, nút xóa ảnh. */
 function SlotCard({ label, hint, badge, kind, src, scale, look, onFile, onRemove, onScale, onLook }: SlotCardProps) {
     const [over, setOver] = useState(false);
+    const [more, setMore] = useState(false);
     const input = useRef<HTMLInputElement>(null);
     const pct = Math.round(scale * 100);
 
@@ -54,7 +55,7 @@ function SlotCard({ label, hint, badge, kind, src, scale, look, onFile, onRemove
     };
 
     return (
-        <div className={`mslot${src ? "" : " empty"}`}>
+        <div className={`mslot${src ? "" : " empty"}${more ? " more" : ""}`}>
             <div
                 className={`mdrop${over ? " over" : ""}`}
                 role="button"
@@ -92,53 +93,66 @@ function SlotCard({ label, hint, badge, kind, src, scale, look, onFile, onRemove
                     <b>
                         {label}
                         {badge && <span className="mtag">{badge}</span>}
+                        {hint && (
+                            <span className="row-q" title={hint} aria-label={hint} role="img" tabIndex={0}>
+                                ?
+                            </span>
+                        )}
                     </b>
+                </div>
+                <div className="mbtns">
+                    <button type="button" className="link" aria-expanded={more} onClick={() => setMore((o) => !o)}>
+                        {more ? "Thu gọn" : "Cỡ · xoay · lật"}
+                    </button>
                     {src && onRemove && (
                         <button className="link danger" onClick={onRemove}>
                             Xóa ảnh
                         </button>
                     )}
                 </div>
-                {hint && <span className="row-hint">{hint}</span>}
-                <div className="mrow">
-                    <span className="mrow-label">Cỡ</span>
-                    <Slider
-                        label={`Cỡ ảnh ${label}`}
-                        min={SCALE_MIN_PCT}
-                        max={SCALE_MAX_PCT}
-                        step={1}
-                        unit="%"
-                        value={pct}
-                        disabled={!src}
-                        onChange={(v, commit) => onScale(v / 100, commit)}
-                    />
-                </div>
-                <div className="mrow">
-                    <span className="mrow-label">Xoay</span>
-                    <Slider
-                        label={`Xoay ảnh ${label}`}
-                        min={-180}
-                        max={180}
-                        step={5}
-                        unit="°"
-                        value={look.rotation}
-                        disabled={!src}
-                        onChange={(v, commit) => onLook({ ...look, rotation: v }, commit)}
-                    />
-                </div>
-                <div className="mrow">
-                    <span className="mrow-label">Lật</span>
-                    <button
-                        type="button"
-                        className={`btn mflip${look.flip ? " on" : ""}`}
-                        aria-pressed={look.flip}
-                        disabled={!src}
-                        title="Lật ngang ảnh (soi gương trái – phải)"
-                        onClick={() => onLook({ ...look, flip: !look.flip }, true)}
-                    >
-                        {look.flip ? "Đã lật ngang" : "Lật ngang"}
-                    </button>
-                </div>
+                {more && (
+                    <>
+                        <div className="mrow">
+                            <span className="mrow-label">Cỡ</span>
+                            <Slider
+                                label={`Cỡ ảnh ${label}`}
+                                min={SCALE_MIN_PCT}
+                                max={SCALE_MAX_PCT}
+                                step={1}
+                                unit="%"
+                                value={pct}
+                                disabled={!src}
+                                onChange={(v, commit) => onScale(v / 100, commit)}
+                            />
+                        </div>
+                        <div className="mrow">
+                            <span className="mrow-label">Xoay</span>
+                            <Slider
+                                label={`Xoay ảnh ${label}`}
+                                min={-180}
+                                max={180}
+                                step={5}
+                                unit="°"
+                                value={look.rotation}
+                                disabled={!src}
+                                onChange={(v, commit) => onLook({ ...look, rotation: v }, commit)}
+                            />
+                        </div>
+                        <div className="mrow">
+                            <span className="mrow-label">Lật</span>
+                            <button
+                                type="button"
+                                className={`btn mflip${look.flip ? " on" : ""}`}
+                                aria-pressed={look.flip}
+                                disabled={!src}
+                                title="Lật ngang ảnh (soi gương trái – phải)"
+                                onClick={() => onLook({ ...look, flip: !look.flip }, true)}
+                            >
+                                {look.flip ? "Đã lật ngang" : "Lật ngang"}
+                            </button>
+                        </div>
+                    </>
+                )}
             </div>
             <input
                 ref={input}
@@ -263,7 +277,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
     if (!data) {
         return (
             <>
-                <PageHeader title="Nhân vật" />
+                <PageHeader icon="character" title="Nhân vật" />
                 <p className={error ? "merror" : "note"}>{error || "Đang tải…"}</p>
             </>
         );
@@ -367,8 +381,9 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
     return (
         <>
             <PageHeader
+                icon="character"
                 title="Nhân vật"
-                desc={`Kéo ảnh vào ô tương ứng để thêm hoặc thay ảnh. Ảnh PNG dùng khi nhân vật đứng yên; ảnh GIF là ảnh động. Mỗi ảnh tối đa ${data.maxFileMb} MB.`}
+                desc={`Kéo ảnh vào ô để thêm hoặc thay. PNG dùng khi đứng yên, GIF là ảnh động. Tối đa ${data.maxFileMb} MB mỗi ảnh.`}
             />
 
             <div className="mtabs" role="tablist">
@@ -405,7 +420,8 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                         </p>
                     )}
 
-                    <Card>
+                    <CardGrid>
+                    <Card title="Hồ sơ">
                         <Row label="Tên hiển thị">
                             <TextField
                                 label="Tên hiển thị"
@@ -453,13 +469,9 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                         </Row>
                     </Card>
 
-                    <Section
-                        title="Kiểu đi bộ"
-                        desc="Chọn góc nhìn của ảnh đi bộ cho nhân vật này."
-                    >
                     <Card
                         title="Kiểu đi bộ"
-                        desc="Chọn góc nhìn của ảnh đi bộ. Với ảnh nhìn nghiêng, chọn “Mặt bên” để nhân vật tự quay đầu theo hướng đi, không bị đi lùi."
+                        desc="Với ảnh nhìn nghiêng, chọn “Mặt bên” để nhân vật tự quay đầu theo hướng đi, không đi lùi."
                     >
                         <ChoiceCards<WalkStyle>
                             label="Kiểu đi bộ"
@@ -483,17 +495,19 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                             </Row>
                         )}
                     </Card>
-                    </Section>
 
-                    <Section
-                        title="Xuất hiện và kích thước"
-                        desc="Tần suất nhân vật này được chọn và cỡ hiển thị trên màn hình."
-                    >
                     <Card
                         title="Cơ hội xuất hiện"
-                        desc={'Ứng dụng chọn nhân vật ngẫu nhiên khi khởi động hoặc khi bạn chọn “Hiện POBIY” từ biểu tượng cạnh đồng hồ. Mức ưu tiên càng cao, nhân vật càng dễ xuất hiện. Đặt về 0 để không chọn nhân vật này; nếu tất cả đều bằng 0, các nhân vật có ảnh PNG đứng yên sẽ có cơ hội như nhau.'}
+                        desc="Chọn ngẫu nhiên khi khởi động hoặc khi bấm “Hiện POBIY” ở biểu tượng cạnh đồng hồ. Ưu tiên càng cao càng dễ xuất hiện."
                     >
-                        <Row label="Mức ưu tiên" hint={chance === null ? "Thêm ảnh PNG đứng yên trước để sử dụng nhân vật này." : undefined}>
+                        <Row
+                            label="Mức ưu tiên"
+                            hint={
+                                chance === null
+                                    ? "Thêm ảnh PNG đứng yên trước để sử dụng nhân vật này."
+                                    : "Đặt về 0 để không chọn nhân vật này. Nếu tất cả đều bằng 0, các nhân vật có ảnh PNG đứng yên có cơ hội như nhau."
+                            }
+                        >
                             <span className="inline">
                                 <NumberField
                                     label="Mức ưu tiên"
@@ -507,10 +521,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                         </Row>
                     </Card>
 
-                    <Card
-                        title="Kích thước"
-                        desc="Dùng các thanh bên dưới để thay đổi kích thước nhân vật và từng ảnh."
-                    >
+                    <Card title="Kích thước" desc="Đổi kích thước nhân vật và ảnh của nhân vật này.">
                         <Row label="Kích thước nhân vật" hint={`Kích thước hiện tại: ${petBox}. Áp dụng cho mọi nhân vật.`}>
                             <Slider
                                 label="Kích thước nhân vật"
@@ -534,12 +545,11 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                             />
                         </Row>
                     </Card>
-
-                    </Section>
+                    </CardGrid>
 
                     <Section
                         title="Hình cơ bản"
-                        desc="Ảnh nhân vật dùng hằng ngày. Chỉ ảnh PNG đứng yên là bắt buộc; ảnh nào thiếu thì nhân vật dùng ảnh PNG."
+                        desc="Chỉ ảnh PNG đứng yên là bắt buộc; ảnh nào thiếu thì dùng ảnh PNG."
                     >
                         <div className="mgrid">
                             <SlotCard
@@ -566,7 +576,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
 
                     <Section
                         title="Động tác khi đứng yên"
-                        desc="Đứng yên đủ lâu thì nhân vật chọn ngẫu nhiên một ảnh động bên dưới, phát đúng một lượt rồi quay lại ảnh PNG. Xóa một ảnh thì các ảnh còn lại tự đánh số lại."
+                        desc="Đứng yên đủ lâu thì chọn ngẫu nhiên một ảnh động, phát một lượt rồi về ảnh PNG. Xóa một ảnh thì các ảnh còn lại tự đánh số lại."
                     >
                         <Card>
                             <Row
@@ -645,7 +655,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
 
                     <Section
                         title="Phản ứng"
-                        desc="Khi bạn tương tác với nhân vật: bấm vào, nhấc lên, hoặc cầm rồi quay vòng tròn."
+                        desc="Khi bạn bấm vào, nhấc lên, hoặc cầm rồi quay vòng tròn."
                     >
                         <div className="mgrid">
                             <SlotCard
@@ -672,7 +682,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
 
                     <Section
                         title="Chào hỏi"
-                        desc="Phát khi mở ứng dụng hoặc khi bạn quay lại sau một lúc không chạm. Bật/tắt trong Cài đặt → Hành vi."
+                        desc="Phát khi mở ứng dụng hoặc khi bạn quay lại. Bật/tắt ở Hành vi."
                     >
                         <div className="mgrid">
                             <SlotCard {...extraProps(model, "wave")} />
@@ -682,7 +692,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
 
                     <Section
                         title="Giấc ngủ"
-                        desc="Phát khi lâu không ai chạm vào nhân vật hoặc khi vào ban đêm. Bật/tắt trong Cài đặt → Hành vi."
+                        desc="Phát khi lâu không ai chạm hoặc vào ban đêm. Bật/tắt ở Hành vi."
                     >
                         <div className="mgrid">
                             <SlotCard

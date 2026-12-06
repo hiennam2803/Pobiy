@@ -36,11 +36,18 @@ export function Icon({ name, size = 18 }: { name: keyof typeof ICONS | string; s
 
 /* ---------- Bố cục ---------- */
 
-export function PageHeader({ title, desc }: { title: string; desc?: string }) {
+export function PageHeader({ title, desc, icon }: { title: string; desc?: string; icon?: string }) {
   return (
     <header className="page-head">
-      <h1>{title}</h1>
-      {desc && <p>{desc}</p>}
+      {icon && (
+        <span className="page-head-ico">
+          <Icon name={icon} size={20} />
+        </span>
+      )}
+      <div>
+        <h1>{title}</h1>
+        {desc && <p>{desc}</p>}
+      </div>
     </header>
   );
 }
@@ -51,6 +58,7 @@ export function Card({
   children,
   collapsible,
   defaultOpen = false,
+  wide,
 }: {
   title?: string;
   desc?: string;
@@ -58,11 +66,13 @@ export function Card({
   /** true = thẻ thu gọn dạng dropdown: bấm tiêu đề để xổ ra / gập lại (cần có `title`). */
   collapsible?: boolean;
   defaultOpen?: boolean;
+  /** true = thẻ chiếm cả hàng của lưới (chỉ ảnh hưởng bố cục). */
+  wide?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   if (collapsible && title) {
     return (
-      <section className={`card card-collapsible${open ? " open" : ""}`}>
+      <section className={`card card-collapsible${open ? " open" : ""}${wide ? " wide" : ""}`}>
         <button
           type="button"
           className="card-toggle"
@@ -90,7 +100,7 @@ export function Card({
     );
   }
   return (
-    <section className="card">
+    <section className={`card${wide ? " wide" : ""}`}>
       {(title || desc) && (
         <div className="card-head">
           {title && <h3>{title}</h3>}
@@ -117,10 +127,36 @@ export function Row({
     <div className={`row${disabled ? " is-disabled" : ""}`}>
       <div className="row-text">
         <span className="row-label">{label}</span>
-        {hint && <span className="row-hint">{hint}</span>}
+        {hint && (
+          <span className="row-q" title={hint} aria-label={hint} role="img" tabIndex={0}>
+            ?
+          </span>
+        )}
       </div>
       <div className="row-control">{children}</div>
     </div>
+  );
+}
+
+/** Lưới thẻ nhỏ gọn (2 cột khi đủ rộng, tự về 1 cột khi hẹp). */
+export function CardGrid({ children }: { children: ReactNode }) {
+  return <div className="cgrid">{children}</div>;
+}
+
+/** Khối "Nâng cao" có thể mở rộng; chứa các tùy chọn ít dùng nhưng vẫn truy cập được. */
+export function Advanced({ children, label = "Nâng cao" }: { children: ReactNode; label?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className={`adv${open ? " open" : ""}`}>
+      <button type="button" className="adv-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+        <b>{label}</b>
+        <span>{open ? "Thu gọn" : "Thông số chi tiết"}</span>
+      </button>
+      {open && <div className="cgrid adv-body">{children}</div>}
+    </section>
   );
 }
 

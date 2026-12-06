@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { CursorPatch, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
 import WebStyleCard from "./WebStyleCard";
-import { Card, NumberField, PageHeader, Row, Slider, Toggle } from "../../components/ui";
+import { Advanced, Card, CardGrid, NumberField, PageHeader, Row, Slider, Toggle } from "../../components/ui";
 
 // ===== Hình minh họa kỹ năng =====
 /**
@@ -174,28 +174,11 @@ export default function SkillsPage({
 }) {
     const skill = SKILLS.find((s) => s.id === data.skill) ?? SKILLS[0];
 
-    return (
-        <>
-            <PageHeader
-                title="Kỹ năng"
-                desc="Nhân vật luôn có thể đi bộ. Bạn có thể chọn thêm một kỹ năng đặc biệt."
-            />
-
-            <section className="walk-card" style={{ "--c": "#ff9f43" } as React.CSSProperties}>
-                <span className="walk-art always">
-                    <SkillArt id="walk" />
-                </span>
-                <div className="walk-text">
-                    <b>Đi bộ</b>
-                    <span>Nhân vật có thể đi trên sàn, tường, trần và vòng qua các góc.</span>
-                </div>
-                <span className="chip chip-on pulse">Luôn bật</span>
-            </section>
-
+    // Thẻ dùng chung: nằm trong lưới của kỹ năng Đu tơ, hoặc đứng riêng ở các kỹ năng khác.
+    const chaseCard = (
             <Card
-                collapsible
                 title="Chạy theo con trỏ chuột"
-                desc="Khi con trỏ đứng yên đủ lâu (chỉnh ở mục Chờ chuột đứng yên), nhân vật có thể tự chạy lại gần rồi dừng. Nhân vật bò theo mặt màn hình (sàn, tường, trần) gần con trỏ nhất, ở tốc độ đi bộ bình thường. Con trỏ đang di chuyển thì nhân vật không chạy lại gần."
+                desc="Khi con trỏ đứng yên đủ lâu (chỉnh trong Nâng cao), nhân vật bò theo sàn, tường, trần tới gần con trỏ rồi dừng. Con trỏ đang di chuyển thì nhân vật không chạy lại."
             >
                 <Row
                     label="Cho phép chạy theo con trỏ"
@@ -223,6 +206,208 @@ export default function SkillsPage({
                         onChange={(v, c) => h.setCursor({ chaseChance: v }, c)}
                     />
                 </Row>
+                <Row
+                    label="Giật mình"
+                    hint="Chuột lao nhanh về phía nhân vật thì nó dừng lại và phát ảnh Ngạc nhiên (cần ảnh Ngạc nhiên trong mục Nhân vật)."
+                >
+                    <Toggle
+                        label="Giật mình khi chuột lao tới"
+                        checked={data.startleEnabled}
+                        onChange={(v) => h.setCursor({ startleEnabled: v })}
+                    />
+                </Row>
+            </Card>
+    );
+
+    return (
+        <>
+            <PageHeader
+                icon="skill"
+                title="Kỹ năng"
+                desc="Nhân vật luôn đi bộ được. Chọn thêm một kỹ năng đặc biệt."
+            />
+
+            <section className="walk-card" style={{ "--c": "#ff9f43" } as React.CSSProperties}>
+                <span className="walk-art always">
+                    <SkillArt id="walk" />
+                </span>
+                <div className="walk-text">
+                    <b>Đi bộ</b>
+                    <span>Đi trên sàn, tường, trần và vòng qua các góc.</span>
+                </div>
+                <span className="chip chip-on pulse">Luôn bật</span>
+            </section>
+
+            <h2 className="group-title">Kỹ năng đặc biệt (chọn một)</h2>
+            <div className="skill-grid" role="radiogroup" aria-label="Kỹ năng đặc biệt">
+                {SKILLS.map((s, i) => {
+                    const on = s.id === data.skill;
+                    return (
+                        <button
+                            key={s.id}
+                            role="radio"
+                            aria-checked={on}
+                            className={`skill-tile${on ? " on" : ""}${s.ready ? "" : " soon"}`}
+                            style={{ "--i": i, "--c": s.color } as React.CSSProperties}
+                            onClick={() => h.setSkill(s.id)}
+                        >
+                            <span className="skill-art-wrap">
+                                <SkillArt id={s.id as SkillId} />
+                            </span>
+                            <b>{s.name}</b>
+                            {on ? (
+                                <span className="chip chip-on">Đang dùng</span>
+                            ) : s.ready ? (
+                                <span className="chip">Chọn</span>
+                            ) : (
+                                <span className="chip chip-soon">Chưa khả dụng</span>
+                            )}
+                        </button>
+                    );
+                })}
+            </div>
+
+            <div className="skill-panel" key={skill.id} style={{ "--c": skill.color } as React.CSSProperties}>
+                <p className="skill-desc">{skill.desc}</p>
+
+                {skill.id === "none" && (
+                    <Card>
+                        <div className="soon-box">
+                            <span className="soon-badge calm">Chỉ đi bộ</span>
+                            <p>Nhân vật chỉ đi bộ, không có kỹ năng bổ sung.</p>
+                        </div>
+                    </Card>
+                )}
+
+                {skill.id === "swing" && (
+                    <CardGrid>
+                        <WebStyleCard />
+                        <Card title="Đu dây tơ từ tường" desc="Khi bám vào tường, nhân vật có thể đu sang phía đối diện.">
+                            <Row label="Cho phép đu dây tơ">
+                                <Toggle
+                                    label="Cho phép đu dây tơ từ tường"
+                                    checked={data.webSwingEnabled}
+                                    onChange={(v) => h.setWebSwing(v, data.webSwingChance, true)}
+                                />
+                            </Row>
+                            <Row label="Khả năng" disabled={!data.webSwingEnabled}>
+                                <Slider
+                                    label="Khả năng đu dây tơ"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.webSwingChance}
+                                    disabled={!data.webSwingEnabled}
+                                    onChange={(v, c) => h.setWebSwing(data.webSwingEnabled, v, c)}
+                                />
+                            </Row>
+                        </Card>
+                        <Card title="Thả dây tơ từ trần" desc="Nhân vật có thể thả dây ngay; dây dài tối đa bằng 1/3 chiều cao màn hình.">
+                            <Row label="Cho phép thả dây tơ">
+                                <Toggle
+                                    label="Cho phép thả dây tơ từ trần"
+                                    checked={data.ceilingWebEnabled}
+                                    onChange={(v) =>
+                                        h.setCeilingWeb(v, data.ceilingWebChance, data.ceilingWebBreakChance, true)
+                                    }
+                                />
+                            </Row>
+                            <Row label="Khả năng" disabled={!data.ceilingWebEnabled}>
+                                <Slider
+                                    label="Khả năng thả dây tơ từ trần"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.ceilingWebChance}
+                                    disabled={!data.ceilingWebEnabled}
+                                    onChange={(v, c) =>
+                                        h.setCeilingWeb(data.ceilingWebEnabled, v, data.ceilingWebBreakChance, c)
+                                    }
+                                />
+                            </Row>
+                            <Row label="Khả năng đứt dây" disabled={!data.ceilingWebEnabled}>
+                                <Slider
+                                    label="Khả năng đứt dây tơ"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.ceilingWebBreakChance}
+                                    disabled={!data.ceilingWebEnabled}
+                                    onChange={(v, c) =>
+                                        h.setCeilingWeb(data.ceilingWebEnabled, data.ceilingWebChance, v, c)
+                                    }
+                                />
+                            </Row>
+                        </Card>
+                        <Card
+                            title="Bắn dây tơ từ sàn lên trần"
+                            desc="Nhân vật có thể bắn dây tơ lên trần khi đang ở sàn."
+                        >
+                            <Row label="Cho phép bắn dây tơ">
+                                <Toggle
+                                    label="Cho phép bắn dây tơ từ sàn lên trần"
+                                    checked={data.ceilingEdgeSwingEnabled}
+                                    onChange={(v) => h.setCeilingEdge(v, data.ceilingEdgeSwingChance, true)}
+                                />
+                            </Row>
+                            <Row label="Khả năng" disabled={!data.ceilingEdgeSwingEnabled}>
+                                <Slider
+                                    label="Khả năng bắn dây tơ lên trần"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.ceilingEdgeSwingChance}
+                                    disabled={!data.ceilingEdgeSwingEnabled}
+                                    onChange={(v, c) => h.setCeilingEdge(data.ceilingEdgeSwingEnabled, v, c)}
+                                />
+                            </Row>
+                        </Card>
+                        <Card
+                            title="Tơ kéo con trỏ chuột"
+                            desc="Nhân vật bắn tơ dính vào con trỏ rồi kéo từ từ về phía mình. Chuột đi lúc tơ mới bắn thì tơ trượt; giật mạnh khi đang bị kéo thì tơ đứt và nhân vật bị quăng. Tạm chiếm quyền con trỏ, có thể không chạy trên một số hệ thống Linux dùng Wayland."
+                        >
+                            <Row label="Cho phép tơ kéo con trỏ" hint="Chỉ có tác dụng khi bật Chạy theo con trỏ chuột.">
+                                <Toggle
+                                    label="Cho phép tơ kéo con trỏ"
+                                    checked={data.webPullEnabled}
+                                    onChange={(v) => h.setCursor({ webPullEnabled: v })}
+                                />
+                            </Row>
+                            <Row
+                                label="Khả năng"
+                                hint="Xác suất mỗi lần nhân vật chạy tới nơi."
+                                disabled={!data.webPullEnabled}
+                            >
+                                <Slider
+                                    label="Khả năng tơ kéo con trỏ"
+                                    min={0}
+                                    max={100}
+                                    step={5}
+                                    unit="%"
+                                    value={data.webPullChance}
+                                    disabled={!data.webPullEnabled}
+                                    onChange={(v, c) => h.setCursor({ webPullChance: v }, c)}
+                                />
+                            </Row>
+                        </Card>
+                        {chaseCard}
+                    </CardGrid>
+                )}
+
+                {!skill.ready && (
+                    <Card>
+                        <div className="soon-box">
+                            <span className="soon-badge">Chưa khả dụng</span>
+                            <p>Hiện tại, nhân vật chỉ đi bộ. Các cài đặt cho kỹ năng này chưa khả dụng.</p>
+                        </div>
+                    </Card>
+                )}
+            </div>
+
+            {skill.id !== "swing" && <CardGrid>{chaseCard}</CardGrid>}
+
+            <Advanced>
+                <Card title="Chạy theo con trỏ: thời gian và vùng chuột">
                 <Row
                     label="Chờ chuột đứng yên"
                     hint="Con trỏ phải đứng yên ít nhất chừng này thì nhân vật mới có thể chạy lại gần."
@@ -284,238 +469,64 @@ export default function SkillsPage({
                         onChange={(v, c) => h.setCursor({ cursorZonePct: v }, c)}
                     />
                 </Row>
-                <Row
-                    label="Giật mình"
-                    hint="Chuột lao nhanh về phía nhân vật thì nó dừng lại và phát ảnh Ngạc nhiên (cần ảnh Ngạc nhiên trong mục Nhân vật)."
-                >
-                    <Toggle
-                        label="Giật mình khi chuột lao tới"
-                        checked={data.startleEnabled}
-                        onChange={(v) => h.setCursor({ startleEnabled: v })}
-                    />
-                </Row>
-            </Card>
-
-            <h2 className="group-title">Kỹ năng đặc biệt (chọn một)</h2>
-            <div className="skill-grid" role="radiogroup" aria-label="Kỹ năng đặc biệt">
-                {SKILLS.map((s, i) => {
-                    const on = s.id === data.skill;
-                    return (
-                        <button
-                            key={s.id}
-                            role="radio"
-                            aria-checked={on}
-                            className={`skill-tile${on ? " on" : ""}${s.ready ? "" : " soon"}`}
-                            style={{ "--i": i, "--c": s.color } as React.CSSProperties}
-                            onClick={() => h.setSkill(s.id)}
-                        >
-                            <span className="skill-art-wrap">
-                                <SkillArt id={s.id as SkillId} />
-                            </span>
-                            <b>{s.name}</b>
-                            {on ? (
-                                <span className="chip chip-on">Đang dùng</span>
-                            ) : s.ready ? (
-                                <span className="chip">Chọn</span>
-                            ) : (
-                                <span className="chip chip-soon">Chưa khả dụng</span>
-                            )}
-                        </button>
-                    );
-                })}
-            </div>
-
-            <div className="skill-panel" key={skill.id} style={{ "--c": skill.color } as React.CSSProperties}>
-                <p className="skill-desc">{skill.desc}</p>
-
-                {skill.id === "none" && (
-                    <Card>
-                        <div className="soon-box">
-                            <span className="soon-badge calm">Chỉ đi bộ</span>
-                            <p>Nhân vật chỉ đi bộ, không có kỹ năng bổ sung.</p>
-                        </div>
-                    </Card>
-                )}
-
+                </Card>
                 {skill.id === "swing" && (
-                    <>
-                        <WebStyleCard />
-                        <Card collapsible title="Đu dây tơ từ tường" desc="Khi bám vào tường, nhân vật có thể đu sang phía đối diện.">
-                            <Row label="Cho phép đu dây tơ">
-                                <Toggle
-                                    label="Cho phép đu dây tơ từ tường"
-                                    checked={data.webSwingEnabled}
-                                    onChange={(v) => h.setWebSwing(v, data.webSwingChance, true)}
-                                />
-                            </Row>
-                            <Row label="Khả năng" disabled={!data.webSwingEnabled}>
-                                <Slider
-                                    label="Khả năng đu dây tơ"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.webSwingChance}
-                                    disabled={!data.webSwingEnabled}
-                                    onChange={(v, c) => h.setWebSwing(data.webSwingEnabled, v, c)}
-                                />
-                            </Row>
-                        </Card>
-                        <Card collapsible title="Thả dây tơ từ trần" desc="Nhân vật có thể thả dây ngay; dây dài tối đa bằng 1/3 chiều cao màn hình.">
-                            <Row label="Cho phép thả dây tơ">
-                                <Toggle
-                                    label="Cho phép thả dây tơ từ trần"
-                                    checked={data.ceilingWebEnabled}
-                                    onChange={(v) =>
-                                        h.setCeilingWeb(v, data.ceilingWebChance, data.ceilingWebBreakChance, true)
-                                    }
-                                />
-                            </Row>
-                            <Row label="Khả năng" disabled={!data.ceilingWebEnabled}>
-                                <Slider
-                                    label="Khả năng thả dây tơ từ trần"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.ceilingWebChance}
-                                    disabled={!data.ceilingWebEnabled}
-                                    onChange={(v, c) =>
-                                        h.setCeilingWeb(data.ceilingWebEnabled, v, data.ceilingWebBreakChance, c)
-                                    }
-                                />
-                            </Row>
-                            <Row label="Khả năng đứt dây" disabled={!data.ceilingWebEnabled}>
-                                <Slider
-                                    label="Khả năng đứt dây tơ"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.ceilingWebBreakChance}
-                                    disabled={!data.ceilingWebEnabled}
-                                    onChange={(v, c) =>
-                                        h.setCeilingWeb(data.ceilingWebEnabled, data.ceilingWebChance, v, c)
-                                    }
-                                />
-                            </Row>
-                        </Card>
-                        <Card
-                            collapsible
-                            title="Bắn dây tơ từ sàn lên trần"
-                            desc="Nhân vật có thể bắn dây tơ lên trần khi đang ở sàn."
-                        >
-                            <Row label="Cho phép bắn dây tơ">
-                                <Toggle
-                                    label="Cho phép bắn dây tơ từ sàn lên trần"
-                                    checked={data.ceilingEdgeSwingEnabled}
-                                    onChange={(v) => h.setCeilingEdge(v, data.ceilingEdgeSwingChance, true)}
-                                />
-                            </Row>
-                            <Row label="Khả năng" disabled={!data.ceilingEdgeSwingEnabled}>
-                                <Slider
-                                    label="Khả năng bắn dây tơ lên trần"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.ceilingEdgeSwingChance}
-                                    disabled={!data.ceilingEdgeSwingEnabled}
-                                    onChange={(v, c) => h.setCeilingEdge(data.ceilingEdgeSwingEnabled, v, c)}
-                                />
-                            </Row>
-                        </Card>
-                        <Card
-                            collapsible
-                            title="Đu dây tơ với con trỏ chuột"
-                            desc="Khi chạy tới gần con trỏ, nhân vật có thể bắn tơ lên dính vào con trỏ, rồi kéo con trỏ từ từ về phía nó trong vài giây. Nếu bạn di chuyển chuột đi lúc tơ mới bắn thì tơ trượt; giật chuột mạnh khi đang bị kéo thì tơ đứt và nhân vật bị quăng đi. Tính năng này tạm chiếm quyền con trỏ, có thể không chạy trên một số hệ thống Linux dùng Wayland."
-                        >
-                            <Row label="Cho phép tơ kéo con trỏ" hint="Chỉ có tác dụng khi bật Chạy theo con trỏ chuột.">
-                                <Toggle
-                                    label="Cho phép tơ kéo con trỏ"
-                                    checked={data.webPullEnabled}
-                                    onChange={(v) => h.setCursor({ webPullEnabled: v })}
-                                />
-                            </Row>
-                            <Row
-                                label="Khả năng"
-                                hint="Xác suất mỗi lần nhân vật chạy tới nơi."
-                                disabled={!data.webPullEnabled}
-                            >
-                                <Slider
-                                    label="Khả năng tơ kéo con trỏ"
-                                    min={0}
-                                    max={100}
-                                    step={5}
-                                    unit="%"
-                                    value={data.webPullChance}
-                                    disabled={!data.webPullEnabled}
-                                    onChange={(v, c) => h.setCursor({ webPullChance: v }, c)}
-                                />
-                            </Row>
-                        </Card>
-                        <Card collapsible title="Tinh chỉnh tơ kéo con trỏ">
-                            <Row label="Tốc độ kéo" hint="Càng thấp con trỏ trôi càng chậm." disabled={!data.webPullEnabled}>
-                                <Slider
-                                    label="Tốc độ kéo"
-                                    min={10}
-                                    max={300}
-                                    step={10}
-                                    unit=" px/s"
-                                    value={data.pullTune.speedPxS}
-                                    disabled={!data.webPullEnabled}
-                                    onChange={(v, c) => h.setPullTune({ speedPxS: v }, c)}
-                                />
-                            </Row>
-                            <Row label="Độ khó đứt tơ" hint="Càng cao càng khó đứt khi bạn giật chuột." disabled={!data.webPullEnabled}>
-                                <Slider
-                                    label="Độ khó đứt tơ"
-                                    min={300}
-                                    max={5000}
-                                    step={100}
-                                    unit=" px/s"
-                                    value={data.pullTune.breakSpeed}
-                                    disabled={!data.webPullEnabled}
-                                    onChange={(v, c) => h.setPullTune({ breakSpeed: v }, c)}
-                                />
-                            </Row>
-                            <Row label="Độ mạnh khi quăng" hint="Nhân vật bị văng mạnh cỡ nào khi tơ đứt. 0 = không bị quăng." disabled={!data.webPullEnabled}>
-                                <Slider
-                                    label="Độ mạnh khi quăng"
-                                    min={0}
-                                    max={2}
-                                    step={0.1}
-                                    unit="×"
-                                    value={data.pullTune.flingScale}
-                                    disabled={!data.webPullEnabled}
-                                    onChange={(v, c) => h.setPullTune({ flingScale: v }, c)}
-                                />
-                            </Row>
-                            <Row
-                                label="Độ cứng của dây"
-                                hint="Cao: dây giữ chặt con trỏ, kéo chuột ra rất khó (phải giật thật mạnh mới đứt). Thấp: dây mềm, chuột đi theo tay bạn dễ dàng."
-                                disabled={!data.webPullEnabled}
-                            >
-                                <Slider
-                                    label="Độ cứng của dây"
-                                    min={0}
-                                    max={100}
-                                    step={5}
-                                    unit="%"
-                                    value={Math.round(data.pullTune.stiffness * 100)}
-                                    disabled={!data.webPullEnabled}
-                                    onChange={(v, c) => h.setPullTune({ stiffness: v / 100 }, c)}
-                                />
-                            </Row>
-                        </Card>
-                    </>
+                <Card title="Tinh chỉnh tơ kéo con trỏ">
+                    <Row label="Tốc độ kéo" hint="Càng thấp con trỏ trôi càng chậm." disabled={!data.webPullEnabled}>
+                        <Slider
+                            label="Tốc độ kéo"
+                            min={10}
+                            max={300}
+                            step={10}
+                            unit=" px/s"
+                            value={data.pullTune.speedPxS}
+                            disabled={!data.webPullEnabled}
+                            onChange={(v, c) => h.setPullTune({ speedPxS: v }, c)}
+                        />
+                    </Row>
+                    <Row label="Độ khó đứt tơ" hint="Càng cao càng khó đứt khi bạn giật chuột." disabled={!data.webPullEnabled}>
+                        <Slider
+                            label="Độ khó đứt tơ"
+                            min={300}
+                            max={5000}
+                            step={100}
+                            unit=" px/s"
+                            value={data.pullTune.breakSpeed}
+                            disabled={!data.webPullEnabled}
+                            onChange={(v, c) => h.setPullTune({ breakSpeed: v }, c)}
+                        />
+                    </Row>
+                    <Row label="Độ mạnh khi quăng" hint="Nhân vật bị văng mạnh cỡ nào khi tơ đứt. 0 = không bị quăng." disabled={!data.webPullEnabled}>
+                        <Slider
+                            label="Độ mạnh khi quăng"
+                            min={0}
+                            max={2}
+                            step={0.1}
+                            unit="×"
+                            value={data.pullTune.flingScale}
+                            disabled={!data.webPullEnabled}
+                            onChange={(v, c) => h.setPullTune({ flingScale: v }, c)}
+                        />
+                    </Row>
+                    <Row
+                        label="Độ cứng của dây"
+                        hint="Cao: dây giữ chặt con trỏ, kéo chuột ra rất khó (phải giật thật mạnh mới đứt). Thấp: dây mềm, chuột đi theo tay bạn dễ dàng."
+                        disabled={!data.webPullEnabled}
+                    >
+                        <Slider
+                            label="Độ cứng của dây"
+                            min={0}
+                            max={100}
+                            step={5}
+                            unit="%"
+                            value={Math.round(data.pullTune.stiffness * 100)}
+                            disabled={!data.webPullEnabled}
+                            onChange={(v, c) => h.setPullTune({ stiffness: v / 100 }, c)}
+                        />
+                    </Row>
+                </Card>
                 )}
-
-                {!skill.ready && (
-                    <Card>
-                        <div className="soon-box">
-                            <span className="soon-badge">Chưa khả dụng</span>
-                            <p>Hiện tại, nhân vật chỉ đi bộ. Các cài đặt cho kỹ năng này chưa khả dụng.</p>
-                        </div>
-                    </Card>
-                )}
-            </div>
+            </Advanced>
 
             <ResetSkillsCard onReset={h.resetSkillSettings} />
         </>

@@ -14,10 +14,10 @@ interface Props {
 }
 
 const W = 320;
-const H = 110;
+const H = 84;
 const ANCHOR_X = W / 2;
 const ANCHOR_Y = 10;
-const LENGTH = 74;
+const LENGTH = 50;
 const MAX_ANGLE = (38 * Math.PI) / 180;
 const PERIOD_MS = 2600;
 
@@ -123,7 +123,7 @@ export default function WebStyleCard() {
 
     return (
         <Card
-            collapsible
+            wide
             title="Dây tơ"
             desc="Chọn màu, độ dày và kiểu nét của dây tơ cho từng nhân vật."
         >
@@ -151,12 +151,25 @@ export default function WebStyleCard() {
                 </p>
             )}
 
+            <div className="web-grid">
+            <div className="web-left">
             <WebPreview
                 color={model.webColor}
                 thickness={model.webThickness}
                 opacity={model.webOpacity}
                 shape={model.webShape}
             />
+            <div className="web-shape-pick">
+                <span className="sub">Hình dáng</span>
+                <ChoiceCards<WebShape>
+                    label="Hình dáng sợi tơ"
+                    value={model.webShape}
+                    onChange={(webShape) => patch({ webShape }, true)}
+                    options={WEB_SHAPES}
+                />
+            </div>
+            </div>
+            <div className="web-right">
             <Row label="Màu dây tơ">
                 <ColorField
                     label="Màu dây tơ"
@@ -187,14 +200,7 @@ export default function WebStyleCard() {
                     onChange={(v, commit) => patch({ webOpacity: v / 100 }, commit)}
                 />
             </Row>
-            <div className="web-shape-pick">
-                <span className="row-label">Hình dáng</span>
-                <ChoiceCards<WebShape>
-                    label="Hình dáng sợi tơ"
-                    value={model.webShape}
-                    onChange={(webShape) => patch({ webShape }, true)}
-                    options={WEB_SHAPES}
-                />
+            </div>
             </div>
         </Card>
     );

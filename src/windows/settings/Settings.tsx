@@ -7,7 +7,9 @@ import ModelSettings from "./ModelSettings";
 import SkillsPage from "./SkillsPage";
 import type { ActivityLevel, CursorPatch, Insets, Mode, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
 import {
+    Advanced,
     Card,
+    CardGrid,
     ChoiceCards,
     Icon,
     Note,
@@ -30,8 +32,8 @@ const PAGES: { id: PageId; label: string; icon: string }[] = [
 const FPS_MIN = 10;
 const FPS_MAX = 144;
 
-const MINI_W = 420; // chiều rộng khung thu nhỏ (= kích thước thật của màn hình)
-const PAD = 34;     // lề quanh khung thật, để kéo cạnh ra NGOÀI được
+const MINI_W = 232; // chiều rộng khung thu nhỏ (= kích thước thật của màn hình)
+const PAD = 22;     // lề quanh khung thật, để kéo cạnh ra NGOÀI được
 const INSET_MIN = -400;
 
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
@@ -304,261 +306,265 @@ export default function Settings() {
     return (
         <div className="settings">
             <WindowTitleBar />
-            <header className="topbar">
-                <div className="brand">
-                    <img className="brand-mark" src={pobiyIcon} alt="POBIY" draggable={false} />
-                    <div>
-                        <b>POBIY</b>
-                        <span>Cài đặt</span>
-                    </div>
-                </div>
-                <nav aria-label="Mục cài đặt" style={{ "--i": PAGES.findIndex((p) => p.id === page) } as React.CSSProperties}>
-                    <span className="nav-pill" aria-hidden="true" />
-                    {PAGES.map((p) => (
-                        <button
-                            key={p.id}
-                            className={`nav${p.id === page ? " on" : ""}`}
-                            aria-current={p.id === page ? "page" : undefined}
-                            onClick={() => setPage(p.id)}
-                        >
-                            <span className="nav-ico">
-                                <Icon name={p.icon} size={17} />
-                            </span>
-                            <span className="nav-label">{p.label}</span>
-                        </button>
-                    ))}
-                </nav>
-            </header>
-
-            <main className="content" key={page}>
-                {page === "character" && (
-                    <ModelSettings
-                        petSize={data.petSize}
-                        petBox={`${Math.round(data.petW)}×${Math.round(data.petH)} px`}
-                        onPetSize={changeSize}
-                    />
-                )}
-
-                {page === "behavior" && (
-                    <>
-                        <PageHeader
-                            title="Hành vi"
-                            desc="Chọn cách nhân vật di chuyển, khu vực hoạt động và thời gian nghỉ."
+            <div className="body">
+                <aside className="side">
+                    <div className="mascot">
+                        <img
+                            src={pobiyIcon}
+                            alt="POBIY"
+                            draggable={false}
+                            style={{ "--s": 0.7 + data.petSize / 400 } as React.CSSProperties}
                         />
-
-                        <h2 className="group-title">Di chuyển</h2>
-                        <Card title="Cách di chuyển" desc="Chọn cách nhân vật di chuyển trên màn hình.">
-                            <ChoiceCards<Mode>
-                                label="Chế độ di chuyển"
-                                value={data.mode}
-                                onChange={setMode}
-                                options={[
-                                    { value: "bounce", title: "Nảy", desc: "Rơi xuống, nảy nhẹ rồi dừng lại" },
-                                    { value: "stick", title: "Bám", desc: "Bám vào sàn, tường hoặc trần khi chạm vào" },
-                                ]}
-                            />
-                        </Card>
-                        <Card title="Mức độ hoạt động" desc="Chọn thời gian nhân vật nghỉ giữa các lần di chuyển.">
-                            <ChoiceCards<ActivityLevel>
-                                label="Mức hoạt động"
-                                value={data.activityLevel}
-                                onChange={setActivityLevel}
-                                options={[
-                                    { value: "high", title: "Năng động", desc: "Nghỉ ngắn" },
-                                    { value: "normal", title: "Bình thường", desc: "Nghỉ vừa phải" },
-                                    { value: "lazy", title: "Thư thả", desc: "Nghỉ lâu hơn" },
-                                ]}
-                            />
-                        </Card>
-
-                        <h2 className="group-title">Vùng hoạt động</h2>
-                        <Card
-                            title="Giới hạn trên màn hình"
-                            desc="Kéo các cạnh khung xanh để chọn khu vực nhân vật có thể di chuyển. Thay đổi có hiệu lực ngay."
-                        >
-                            <AreaEditor data={data} setInsets={(insets) => update({ insets })} />
-                        </Card>
-                        <Card>
-                            <Row label="Đậu trên cửa sổ" hint="Nhân vật có thể đậu trên mép cửa sổ sau khi rơi hoặc đu dây tơ.">
-                                <Toggle label="Đậu trên cửa sổ" checked={data.windowPerch} onChange={setWindowPerch} />
-                            </Row>
-                        </Card>
-
-                        <Card collapsible title="Chào hỏi" desc="Nhân vật vẫy tay hoặc nhảy cẫng khi mở ứng dụng, và khi bạn bấm hoặc kéo nhân vật sau một lúc không chạm. Cần thêm ảnh Chào / vẫy tay hoặc Nhảy cẫng trong mục Nhân vật; nếu thiếu thì bỏ qua.">
-                            <Row label="Chào hỏi">
-                                <Toggle
-                                    label="Chào hỏi"
-                                    checked={data.greetEnabled}
-                                    onChange={(v) => changeGreet({ greetEnabled: v })}
-                                />
-                            </Row>
-                            <Row
-                                label="Chào khi quay lại sau"
-                                hint="Đặt 0 để chỉ chào khi mở ứng dụng."
-                                disabled={!data.greetEnabled}
+                    </div>
+                    <p className="mname">POBIY</p>
+                    <nav aria-label="Mục cài đặt" style={{ "--i": PAGES.findIndex((p) => p.id === page) } as React.CSSProperties}>
+                        <span className="nav-pill" aria-hidden="true" />
+                        {PAGES.map((p) => (
+                            <button
+                                key={p.id}
+                                className={`nav${p.id === page ? " on" : ""}`}
+                                aria-current={p.id === page ? "page" : undefined}
+                                title={p.label}
+                                onClick={() => setPage(p.id)}
                             >
-                                <NumberField
-                                    label="Số phút không chạm"
-                                    min={0}
-                                    max={600}
-                                    suffix="phút"
-                                    value={data.greetAwayMin}
-                                    disabled={!data.greetEnabled}
-                                    onCommit={(v) => changeGreet({ greetAwayMin: v })}
-                                />
-                            </Row>
-                        </Card>
-
-                        <Card
-                            collapsible
-                            title="Phản ứng"
-                            desc="Nhân vật ngạc nhiên khi bạn bấm vào, hoặc giật mình khi chuột lao tới. Mỗi phản ứng chỉ chạy đúng một vòng ảnh; sau đó phải nghỉ một lúc mới phản ứng tiếp. Bấm dồn dập ≥ 3 lần vẫn làm nhân vật tức giận ngay, không bị chặn."
-                        >
-                            <Row
-                                label="Nghỉ tối thiểu"
-                                hint="Thời gian nghỉ giữa hai phản ứng được chọn ngẫu nhiên giữa mức tối thiểu và tối đa. Đặt 0 để không nghỉ."
-                            >
-                                <NumberField
-                                    label="Nghỉ tối thiểu giữa các phản ứng"
-                                    min={0}
-                                    max={300}
-                                    suffix="giây"
-                                    value={data.reactionCdMinS}
-                                    onCommit={(v) =>
-                                        changeReaction({ reactionCdMinS: v, reactionCdMaxS: Math.max(data.reactionCdMaxS, v) })
-                                    }
-                                />
-                            </Row>
-                            <Row label="Nghỉ tối đa" hint="Mặc định 5–10 giây.">
-                                <NumberField
-                                    label="Nghỉ tối đa giữa các phản ứng"
-                                    min={0}
-                                    max={300}
-                                    suffix="giây"
-                                    value={data.reactionCdMaxS}
-                                    onCommit={(v) =>
-                                        changeReaction({ reactionCdMaxS: v, reactionCdMinS: Math.min(data.reactionCdMinS, v) })
-                                    }
-                                />
-                            </Row>
-                        </Card>
-
-                        <Card collapsible title="Giấc ngủ" desc="Bấm hoặc kéo nhân vật để đánh thức. Để dùng chế độ ngủ, hãy thêm ảnh động Buồn ngủ và Ngủ trong mục Nhân vật.">
-                            <Row label="Cho phép ngủ">
-                                <Toggle
-                                    label="Cho phép ngủ"
-                                    checked={data.sleepEnabled}
-                                    onChange={(v) => changeSleep({ sleepEnabled: v })}
-                                />
-                            </Row>
-                            <Row label="Buồn ngủ sau" hint="Đặt 0 để tắt chế độ buồn ngủ." disabled={!data.sleepEnabled}>
-                                <NumberField
-                                    label="Số phút không ai chạm"
-                                    min={0}
-                                    max={600}
-                                    suffix="phút"
-                                    value={data.sleepIdleMin}
-                                    disabled={!data.sleepEnabled}
-                                    onCommit={(v) => changeSleep({ sleepIdleMin: v })}
-                                />
-                            </Row>
-                            <Row label="Ngủ ban đêm" disabled={!data.sleepEnabled}>
-                                <Toggle
-                                    label="Ngủ ban đêm"
-                                    checked={data.nightSleep}
-                                    disabled={!data.sleepEnabled}
-                                    onChange={(v) => changeSleep({ nightSleep: v })}
-                                />
-                            </Row>
-                            <Row
-                                label="Khung giờ ngủ"
-                                hint="Giờ kết thúc có thể ở ngày hôm sau, ví dụ 23 giờ đến 6 giờ sáng."
-                                disabled={!data.sleepEnabled || !data.nightSleep}
-                            >
-                                <span className="inline">
-                                    <NumberField
-                                        label="Giờ bắt đầu"
-                                        min={0}
-                                        max={23}
-                                        suffix="giờ"
-                                        value={data.nightStart}
-                                        disabled={!data.sleepEnabled || !data.nightSleep}
-                                        onCommit={(v) => changeSleep({ nightStart: v })}
-                                    />
-                                    <span className="arrow">→</span>
-                                    <NumberField
-                                        label="Giờ kết thúc"
-                                        min={0}
-                                        max={23}
-                                        suffix="giờ"
-                                        value={data.nightEnd}
-                                        disabled={!data.sleepEnabled || !data.nightSleep}
-                                        onCommit={(v) => changeSleep({ nightEnd: v })}
-                                    />
+                                <span className="nav-ico">
+                                    <Icon name={p.icon} size={16} />
                                 </span>
-                            </Row>
-                        </Card>
-                    </>
-                )}
+                                <span className="nav-label">{p.label}</span>
+                            </button>
+                        ))}
+                    </nav>
+                    {appVersion && <p className="side-ver">v{appVersion}</p>}
+                </aside>
 
-                {page === "skills" && (
-                    <SkillsPage
-                        data={data}
-                        h={{ setSkill, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
-                    />
-                )}
+                <main className="content" key={page}>
+                    {page === "character" && (
+                        <ModelSettings
+                            petSize={data.petSize}
+                            petBox={`${Math.round(data.petW)}×${Math.round(data.petH)} px`}
+                            onPetSize={changeSize}
+                        />
+                    )}
 
-                {page === "system" && (
-                    <>
-                        <PageHeader title="Hệ thống" desc="Cài đặt cách ứng dụng khởi động, tự ẩn và sử dụng tài nguyên." />
+                    {page === "behavior" && (
+                        <>
+                            <PageHeader icon="move" title="Hành vi" desc="Cách nhân vật di chuyển, nghỉ ngơi và phản ứng." />
 
-                        <h2 className="group-title">Khởi động và hiển thị</h2>
-                        <Card>
-                            <Row label="Tự khởi động cùng Windows" hint="POBIY sẽ tự mở khi bạn đăng nhập vào Windows.">
-                                <Toggle label="Tự khởi động cùng Windows" checked={data.autostart} onChange={setAutostart} />
-                            </Row>
-                            <Row label="Tự ẩn khi toàn màn hình hoặc khóa máy" hint="Nhân vật sẽ tạm ẩn khi bạn mở ứng dụng toàn màn hình hoặc khóa máy.">
-                                <Toggle label="Tự ẩn khi toàn màn hình" checked={data.autoPause} onChange={setAutoPause} />
-                            </Row>
-                        </Card>
-                        <Note>Nhân vật tự hiện lại khi bạn thoát chế độ toàn màn hình hoặc mở khóa máy. Nếu bạn đã ẩn nhân vật từ biểu tượng POBIY cạnh đồng hồ, nhân vật vẫn giữ trạng thái ẩn.</Note>
+                            <CardGrid>
+                                <Card title="Di chuyển">
+                                    <span className="sub">Cách di chuyển</span>
+                                    <ChoiceCards<Mode>
+                                        label="Chế độ di chuyển"
+                                        value={data.mode}
+                                        onChange={setMode}
+                                        options={[
+                                            { value: "bounce", title: "Nảy", desc: "Rơi xuống, nảy nhẹ rồi dừng lại" },
+                                            { value: "stick", title: "Bám", desc: "Bám vào sàn, tường hoặc trần khi chạm vào" },
+                                        ]}
+                                    />
+                                    <span className="sub">Mức độ hoạt động</span>
+                                    <ChoiceCards<ActivityLevel>
+                                        label="Mức hoạt động"
+                                        value={data.activityLevel}
+                                        onChange={setActivityLevel}
+                                        options={[
+                                            { value: "high", title: "Năng động", desc: "Nghỉ ngắn" },
+                                            { value: "normal", title: "Bình thường", desc: "Nghỉ vừa phải" },
+                                            { value: "lazy", title: "Thư thả", desc: "Nghỉ lâu hơn" },
+                                        ]}
+                                    />
+                                    <Row label="Đậu trên cửa sổ" hint="Nhân vật có thể đậu trên mép cửa sổ sau khi rơi hoặc đu dây tơ.">
+                                        <Toggle label="Đậu trên cửa sổ" checked={data.windowPerch} onChange={setWindowPerch} />
+                                    </Row>
+                                </Card>
 
-                        <h2 className="group-title">Cập nhật</h2>
-                        <Card>
-                            <Row label="Phiên bản hiện tại" hint={appVersion ? `POBIY v${appVersion}` : "Đang tải phiên bản…"}>
-                                <button className="btn" disabled={checkingUpdate} onClick={checkUpdate}>
-                                    {checkingUpdate ? "Đang kiểm tra…" : "Kiểm tra cập nhật"}
-                                </button>
-                            </Row>
-                        </Card>
-                        <Note>Chọn “Kiểm tra cập nhật” để tìm phiên bản mới. Ứng dụng sẽ hỏi trước khi cài đặt.</Note>
+                                <Card
+                                    title="Vùng hoạt động"
+                                    desc="Kéo các cạnh khung xanh để chọn khu vực nhân vật được đi. Có hiệu lực ngay."
+                                >
+                                    <AreaEditor data={data} setInsets={(insets) => update({ insets })} />
+                                </Card>
 
-                        <h2 className="group-title">Hiệu năng</h2>
-                        <Card desc="Tăng giá trị để chuyển động mượt hơn; giảm giá trị để ứng dụng chạy nhẹ hơn. Mức mặc định là 60.">
-                            <Row label="Tốc độ chuyển động" hint="Điều chỉnh độ mượt khi nhân vật di chuyển.">
-                                <Slider
-                                    label="Tốc độ chuyển động"
-                                    min={FPS_MIN}
-                                    max={FPS_MAX}
-                                    unit=" khung hình/giây"
-                                    value={data.petFps}
-                                    onChange={(v, c) => changeFps(v, data.webFps, c)}
-                                />
-                            </Row>
-                            <Row label="Tốc độ hiệu ứng tơ" hint="Điều chỉnh độ mượt của sợi tơ.">
-                                <Slider
-                                    label="Tốc độ hiệu ứng tơ"
-                                    min={FPS_MIN}
-                                    max={FPS_MAX}
-                                    unit=" khung hình/giây"
-                                    value={data.webFps}
-                                    onChange={(v, c) => changeFps(data.petFps, v, c)}
-                                />
-                            </Row>
-                        </Card>
-                    </>
-                )}
-            </main>
+                                <Card
+                                    title="Chào hỏi"
+                                    desc="Vẫy tay hoặc nhảy cẫng khi mở ứng dụng, và khi bạn quay lại sau một lúc. Cần ảnh Chào / vẫy tay hoặc Nhảy cẫng ở mục Nhân vật; thiếu thì bỏ qua."
+                                >
+                                    <Row label="Chào hỏi">
+                                        <Toggle
+                                            label="Chào hỏi"
+                                            checked={data.greetEnabled}
+                                            onChange={(v) => changeGreet({ greetEnabled: v })}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Chào khi quay lại sau"
+                                        hint="Đặt 0 để chỉ chào khi mở ứng dụng."
+                                        disabled={!data.greetEnabled}
+                                    >
+                                        <NumberField
+                                            label="Số phút không chạm"
+                                            min={0}
+                                            max={600}
+                                            suffix="phút"
+                                            value={data.greetAwayMin}
+                                            disabled={!data.greetEnabled}
+                                            onCommit={(v) => changeGreet({ greetAwayMin: v })}
+                                        />
+                                    </Row>
+                                </Card>
+
+                                <Card title="Giấc ngủ" desc="Bấm hoặc kéo nhân vật để đánh thức. Cần ảnh Buồn ngủ và Ngủ ở mục Nhân vật.">
+                                    <Row label="Cho phép ngủ">
+                                        <Toggle
+                                            label="Cho phép ngủ"
+                                            checked={data.sleepEnabled}
+                                            onChange={(v) => changeSleep({ sleepEnabled: v })}
+                                        />
+                                    </Row>
+                                    <Row label="Buồn ngủ sau" hint="Đặt 0 để tắt chế độ buồn ngủ." disabled={!data.sleepEnabled}>
+                                        <NumberField
+                                            label="Số phút không ai chạm"
+                                            min={0}
+                                            max={600}
+                                            suffix="phút"
+                                            value={data.sleepIdleMin}
+                                            disabled={!data.sleepEnabled}
+                                            onCommit={(v) => changeSleep({ sleepIdleMin: v })}
+                                        />
+                                    </Row>
+                                    <Row label="Ngủ ban đêm" disabled={!data.sleepEnabled}>
+                                        <Toggle
+                                            label="Ngủ ban đêm"
+                                            checked={data.nightSleep}
+                                            disabled={!data.sleepEnabled}
+                                            onChange={(v) => changeSleep({ nightSleep: v })}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Khung giờ ngủ"
+                                        hint="Giờ kết thúc có thể ở ngày hôm sau, ví dụ 23 giờ đến 6 giờ sáng."
+                                        disabled={!data.sleepEnabled || !data.nightSleep}
+                                    >
+                                        <span className="inline">
+                                            <NumberField
+                                                label="Giờ bắt đầu"
+                                                min={0}
+                                                max={23}
+                                                suffix="giờ"
+                                                value={data.nightStart}
+                                                disabled={!data.sleepEnabled || !data.nightSleep}
+                                                onCommit={(v) => changeSleep({ nightStart: v })}
+                                            />
+                                            <span className="arrow">→</span>
+                                            <NumberField
+                                                label="Giờ kết thúc"
+                                                min={0}
+                                                max={23}
+                                                suffix="giờ"
+                                                value={data.nightEnd}
+                                                disabled={!data.sleepEnabled || !data.nightSleep}
+                                                onCommit={(v) => changeSleep({ nightEnd: v })}
+                                            />
+                                        </span>
+                                    </Row>
+                                </Card>
+                            </CardGrid>
+
+                            <Advanced>
+                                <Card
+                                    wide
+                                    title="Phản ứng"
+                                    desc="Ngạc nhiên khi bạn bấm vào, giật mình khi chuột lao tới. Mỗi phản ứng chạy một vòng ảnh rồi nghỉ một lúc. Bấm dồn dập ≥ 3 lần vẫn làm nhân vật tức giận ngay, không bị chặn."
+                                >
+                                    <Row
+                                        label="Nghỉ tối thiểu"
+                                        hint="Thời gian nghỉ giữa hai phản ứng được chọn ngẫu nhiên giữa mức tối thiểu và tối đa. Đặt 0 để không nghỉ."
+                                    >
+                                        <NumberField
+                                            label="Nghỉ tối thiểu giữa các phản ứng"
+                                            min={0}
+                                            max={300}
+                                            suffix="giây"
+                                            value={data.reactionCdMinS}
+                                            onCommit={(v) =>
+                                                changeReaction({ reactionCdMinS: v, reactionCdMaxS: Math.max(data.reactionCdMaxS, v) })
+                                            }
+                                        />
+                                    </Row>
+                                    <Row label="Nghỉ tối đa" hint="Mặc định 5–10 giây.">
+                                        <NumberField
+                                            label="Nghỉ tối đa giữa các phản ứng"
+                                            min={0}
+                                            max={300}
+                                            suffix="giây"
+                                            value={data.reactionCdMaxS}
+                                            onCommit={(v) =>
+                                                changeReaction({ reactionCdMaxS: v, reactionCdMinS: Math.min(data.reactionCdMinS, v) })
+                                            }
+                                        />
+                                    </Row>
+                                </Card>
+                            </Advanced>
+                        </>
+                    )}
+
+                    {page === "skills" && (
+                        <SkillsPage
+                            data={data}
+                            h={{ setSkill, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
+                        />
+                    )}
+
+                    {page === "system" && (
+                        <>
+                            <PageHeader icon="system" title="Hệ thống" desc="Khởi động, hiển thị, cập nhật và hiệu năng." />
+
+                            <CardGrid>
+                                <Card title="Khởi động và hiển thị">
+                                    <Row label="Tự khởi động cùng Windows" hint="POBIY sẽ tự mở khi bạn đăng nhập vào Windows.">
+                                        <Toggle label="Tự khởi động cùng Windows" checked={data.autostart} onChange={setAutostart} />
+                                    </Row>
+                                    <Row label="Tự ẩn khi toàn màn hình hoặc khóa máy" hint="Nhân vật tạm ẩn khi bạn mở ứng dụng toàn màn hình hoặc khóa máy.">
+                                        <Toggle label="Tự ẩn khi toàn màn hình" checked={data.autoPause} onChange={setAutoPause} />
+                                    </Row>
+                                    <Note>Nhân vật tự hiện lại khi thoát toàn màn hình hoặc mở khóa máy. Nếu bạn đã ẩn nhân vật từ biểu tượng POBIY cạnh đồng hồ, nhân vật vẫn giữ trạng thái ẩn.</Note>
+                                </Card>
+
+                                <Card title="Cập nhật" desc={`${appVersion ? `POBIY v${appVersion}` : "Đang tải phiên bản…"} · Ứng dụng sẽ hỏi trước khi cài đặt.`}>
+                                    <Row label="Phiên bản hiện tại" hint="Chọn “Kiểm tra cập nhật” để tìm phiên bản mới.">
+                                        <button className="btn" disabled={checkingUpdate} onClick={checkUpdate}>
+                                            {checkingUpdate ? "Đang kiểm tra…" : "Kiểm tra cập nhật"}
+                                        </button>
+                                    </Row>
+                                </Card>
+
+                                <Card title="Hiệu năng" desc="Tăng giá trị để mượt hơn; giảm để chạy nhẹ hơn. Mặc định là 60.">
+                                    <Row label="Tốc độ chuyển động" hint="Điều chỉnh độ mượt khi nhân vật di chuyển.">
+                                        <Slider
+                                            label="Tốc độ chuyển động"
+                                            min={FPS_MIN}
+                                            max={FPS_MAX}
+                                            unit=" fps"
+                                            value={data.petFps}
+                                            onChange={(v, c) => changeFps(v, data.webFps, c)}
+                                        />
+                                    </Row>
+                                    <Row label="Tốc độ hiệu ứng tơ" hint="Điều chỉnh độ mượt của sợi tơ.">
+                                        <Slider
+                                            label="Tốc độ hiệu ứng tơ"
+                                            min={FPS_MIN}
+                                            max={FPS_MAX}
+                                            unit=" fps"
+                                            value={data.webFps}
+                                            onChange={(v, c) => changeFps(data.petFps, v, c)}
+                                        />
+                                    </Row>
+                                </Card>
+                            </CardGrid>
+                        </>
+                    )}
+                </main>
+            </div>
         </div>
     );
 }
@@ -637,7 +643,7 @@ function AreaEditor({ data, setInsets }: { data: View; setInsets: (i: Insets) =>
                 <span><i className="solid" /> Khu vực nhân vật có thể đi</span>
             </div>
             <p className="note">
-                Kéo cạnh vùng hoạt động vượt ra ngoài khung màn hình để mở rộng khu vực di chuyển.
+                Kéo cạnh ra ngoài khung màn hình để mở rộng vùng đi.
             </p>
             <div className="values">
                 <span>Trái <b>{ins.left}</b></span>
