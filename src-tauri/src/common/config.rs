@@ -131,8 +131,15 @@ pub(crate) const CURSOR_ZONE_PCT_MIN: u8 = 20;
 pub(crate) const STARTLE_SPEED: f64 = 1800.0; // px/s
 pub(crate) const STARTLE_RADIUS: f64 = 250.0; // px, tính từ tâm pet
 pub(crate) const STARTLE_MIN_COS: f64 = 0.7; // hướng di chuyển lệch khỏi hướng về pet không quá ~45°
-pub(crate) const STARTLE_COOLDOWN_S: u64 = 6;
-pub(crate) const STARTLE_HOLD_MS: u64 = 1_500; // đứng yên, phát ảnh ngạc nhiên
+pub(crate) const STARTLE_HOLD_MS: u64 = 1_500; // đứng yên tối thiểu khi giật mình; frontend phát đúng 1 vòng GIF Ngạc nhiên rồi quay về
+
+/// Nghỉ giữa các phản ứng (ngạc nhiên khi bấm / giật mình khi chuột lao tới): sau khi một phản ứng phát xong,
+/// phản ứng kế tiếp phải chờ ngẫu nhiên trong [min, max] giây. Người dùng chỉnh được; 0 = không nghỉ.
+/// Tức giận (bấm dồn dập ≥ 3 lần) không bị chặn bởi thời gian nghỉ này, nếu không sẽ không bao giờ xảy ra
+/// (lần bấm đầu đã bắt đầu thời gian nghỉ).
+pub(crate) const REACTION_CD_MIN_S_DEFAULT: u16 = 5;
+pub(crate) const REACTION_CD_MAX_S_DEFAULT: u16 = 10;
+pub(crate) const REACTION_CD_S_MAX: u16 = 300;
 
 /// Tơ kéo con trỏ (chỉ khi kỹ năng là Đu tơ, mặc định tắt).
 pub(crate) const WEB_PULL_CHANCE_DEFAULT: u8 = 30;

@@ -106,7 +106,7 @@ function SlotCard({ label, hint, badge, kind, src, scale, look, onFile, onRemove
                         label={`Cỡ ảnh ${label}`}
                         min={SCALE_MIN_PCT}
                         max={SCALE_MAX_PCT}
-                        step={5}
+                        step={1}
                         unit="%"
                         value={pct}
                         disabled={!src}
@@ -527,7 +527,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                                 label="Kích thước ảnh chung"
                                 min={SCALE_MIN_PCT}
                                 max={SCALE_MAX_PCT}
-                                step={5}
+                                step={1}
                                 unit="%"
                                 value={Math.round(model.scale * 100)}
                                 onChange={(v, commit) => patch(model, { scale: v / 100 }, commit)}

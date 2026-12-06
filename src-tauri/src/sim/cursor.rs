@@ -14,7 +14,7 @@ use crate::sim::sleep::SleepStage;
 use crate::sim::Sim;
 use crate::skills::swing::wall::SwingLine;
 use crate::skills::SpecialSkill;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 // ---------------- Theo dõi con trỏ ----------------
 /// Vị trí (logical px) và tốc độ làm mượt của con trỏ, từ các mẫu đọc mỗi `CURSOR_POLL`.
@@ -332,11 +332,8 @@ impl Sim {
         {
             return false;
         }
-        if self
-            .startle_at
-            .is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(STARTLE_COOLDOWN_S))
-        {
-            return false;
+        if !self.reaction_ready(now) {
+            return false; // đang nghỉ giữa các phản ứng
         }
         let (Some(geo), Some((cx, cy))) = (self.geo, self.cursor.pos()) else {
             return false;
@@ -352,7 +349,8 @@ impl Sim {
         self.active = false;
         self.schedule_rest(now);
         self.hold_for(now, STARTLE_HOLD_MS);
-        self.startle_at = Some(now);
+        // Tạm tính theo STARTLE_HOLD_MS; runner đặt lại theo thời lượng GIF thật (`play_startle`).
+        self.start_reaction_cooldown(now, STARTLE_HOLD_MS);
     }
 
     // ----- tơ kéo con trỏ -----
@@ -514,6 +512,7 @@ impl Sim {
 mod tests {
     use super::*;
     use crate::skills::walk::{advance_walk, step_walk};
+    use std::time::Duration;
 
     fn bounds() -> Bounds {
         Bounds { min_x: 0.0, max_x: 960.0, min_y: 0.0, floor_y: 560.0 }
@@ -667,6 +666,14 @@ mod tests {
         assert_eq!(s.walk_dir, 0.0);
         assert!(!s.active);
         assert!(!s.startle_due(now + Duration::from_secs(1)), "đang trong thời gian chờ");
+        // Hết thời gian nghỉ tối đa (+ thời lượng giữ) thì giật mình lại được.
+        let later = now + Duration::from_secs(u64::from(s.reaction_cd_max_s) + 3);
+        let mut c = CursorTrack::default();
+        c.note(later, 200.0, 580.0);
+        c.note(later + Duration::from_millis(50), 400.0, 580.0);
+        c.note(later + Duration::from_millis(100), 600.0 - 100.0, 580.0);
+        s.cursor = c;
+        assert!(s.startle_due(later + Duration::from_millis(110)), "hết thời gian nghỉ");
     }
 
     // ----- đuổi theo -----

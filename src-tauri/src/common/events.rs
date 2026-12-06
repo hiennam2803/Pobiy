@@ -45,9 +45,9 @@ pub(crate) fn emit_greet(w: &WebviewWindow, action: &IdleAction) {
     let _ = w.emit("pet-greet", action);
 }
 
-/// Pet giật mình vì chuột lao tới: frontend phát ảnh ngạc nhiên một lúc.
-pub(crate) fn emit_startle(w: &WebviewWindow) {
-    let _ = w.emit("pet-startle", ());
+/// Pet giật mình vì chuột lao tới: frontend phát ảnh ngạc nhiên đúng một vòng GIF (`duration_ms`).
+pub(crate) fn emit_startle(w: &WebviewWindow, duration_ms: u64) {
+    let _ = w.emit("pet-startle", duration_ms);
 }
 
 pub(crate) fn emit_upright(app: &AppHandle) {

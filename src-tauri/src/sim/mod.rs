@@ -88,7 +88,10 @@ pub(crate) struct Sim {
     pub(crate) chase: Option<Chase>,
     pub(crate) pull: Option<Pull>,
     pub(crate) pull_tune: crate::common::settings::PullTuning, // thông số chỉnh được của tơ kéo con trỏ
-    pub(crate) startle_at: Option<Instant>,
+    // --- phản ứng (ngạc nhiên khi bấm, giật mình): nghỉ giữa các lần ---
+    pub(crate) reaction_cd_min_s: u16,
+    pub(crate) reaction_cd_max_s: u16,
+    pub(crate) reaction_ready_at: Instant, // trước thời điểm này không phát phản ứng mới (trừ tức giận)
     pub(crate) auto_pause: bool,   // cho phép tự ẩn khi toàn màn hình / khóa máy
     pub(crate) auto_paused: bool,  // đang tự ẩn vì lý do trên (khác `paused` của tray)
     pub(crate) paused: bool,  // pet đang ẩn trong tray
@@ -158,7 +161,9 @@ impl Sim {
             chase: None,
             pull: None,
             pull_tune: crate::common::settings::PullTuning::default(),
-            startle_at: None,
+            reaction_cd_min_s: REACTION_CD_MIN_S_DEFAULT,
+            reaction_cd_max_s: REACTION_CD_MAX_S_DEFAULT,
+            reaction_ready_at: Instant::now(),
             auto_pause: true,
             auto_paused: false,
             paused: false,

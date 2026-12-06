@@ -9,7 +9,7 @@ use crate::sim::physics::{limit_speed, Body};
 use crate::sim::PetState;
 #[cfg(windows)]
 use crate::system::window_frame::remove_dwm_frame;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use tauri::{AppHandle, State, WebviewWindow};
 
 #[tauri::command]
@@ -53,25 +53,38 @@ pub fn pet_ready(
     Ok(())
 }
 
-/// Người dùng bấm (không kéo) vào pet: dừng đi lại để phản ứng, và nghỉ ít nhất `hold_ms`
-/// trước khi hành vi tự động chạy tiếp. Trả `false` nếu lúc này không nên phản ứng
-/// (đang cầm, đang đu tơ/thả dây, hoặc đang rơi).
+/// Người dùng bấm (không kéo) vào pet: dừng đi lại để phản ứng. Trả thời lượng MỘT vòng GIF phản ứng (ms)
+/// để frontend phát đúng một vòng rồi dừng; pet nghỉ đúng chừng đó trước khi hành vi tự động chạy tiếp.
+/// Trả `None` nếu không nên phản ứng: model không có GIF đó, đang cầm, đang đu tơ/thả dây, đang rơi, hoặc
+/// (chỉ với ngạc nhiên) đang trong thời gian nghỉ giữa các phản ứng. Tức giận (`angry`, bấm dồn dập)
+/// không bị thời gian nghỉ chặn; phản ứng nào phát ra cũng bắt đầu lại thời gian nghỉ.
+/// Hai khoá (models, pet) lấy lần lượt, không bao giờ giữ cùng lúc.
 #[tauri::command]
-pub fn pet_poke(window: WebviewWindow, state: State<PetState>, hold_ms: u64) -> bool {
+pub fn pet_poke(
+    window: WebviewWindow,
+    state: State<PetState>,
+    models: State<ModelState>,
+    angry: bool,
+) -> Option<u64> {
+    let duration_ms = models.0.lock().unwrap().reaction_ms(angry)?;
     {
         let mut s = state.0.lock().unwrap();
-        s.note_user_touch(Instant::now()); // bấm vào pet = có người chạm: đánh thức nếu đang ngủ (và chào nếu vừa quay lại)
-        if s.dragging || s.swing.is_some() || s.ceiling_web.is_some() || !s.body.settled {
-            return false;
-        }
         let now = Instant::now();
+        s.note_user_touch(now); // bấm vào pet = có người chạm: đánh thức nếu đang ngủ (và chào nếu vừa quay lại)
+        if s.dragging || s.swing.is_some() || s.ceiling_web.is_some() || !s.body.settled {
+            return None;
+        }
+        if !angry && !s.reaction_ready(now) {
+            return None; // đang nghỉ giữa các phản ứng
+        }
         s.walk_dir = 0.0;
         s.active = false;
         s.schedule_rest(now);
-        s.next_change = s.next_change.max(now + Duration::from_millis(hold_ms.min(10_000)));
+        s.hold_for(now, duration_ms);
+        s.start_reaction_cooldown(now, duration_ms);
     }
     emit_anim(&window, "idle");
-    true
+    Some(duration_ms)
 }
 
 #[tauri::command]

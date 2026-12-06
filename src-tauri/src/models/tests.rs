@@ -428,3 +428,21 @@ fn walk_style_round_trips_and_tolerates_unknown_values() {
     let weird: ModelConfig = serde_json::from_str(r#"{"id": 2, "walkStyle": "diagonal"}"#).unwrap();
     assert_eq!(weird.walk_style, WalkStyle::Front);
 }
+
+#[test]
+fn default_model_puzzled_scale_and_reaction_duration() {
+    let root = temp_root("puzzled");
+    let mut st = ModelStore::load(root.clone(), 5);
+    // model_1 mới có cỡ Ngạc nhiên mặc định 107% (khớp với số hiện trong Cài đặt)
+    assert_eq!(st.models[0].scale_puzzled, PUZZLED_DEFAULT_SCALE);
+    // thời lượng phản ứng = đúng một vòng GIF đi kèm (không phải số cố định)
+    let expect = gif_duration_ms(SEED_PUZZLED).unwrap().clamp(GIF_MIN_MS, GIF_MAX_MS);
+    assert_eq!(st.reaction_ms(false), Some(expect));
+    assert!(st.reaction_ms(true).is_some());
+    // người dùng chỉnh về 100% thì lần mở sau không bị đặt lại
+    st.models[0].scale_puzzled = 1.0;
+    st.save();
+    let again = ModelStore::load(root.clone(), 6);
+    assert_eq!(again.models[0].scale_puzzled, 1.0);
+    let _ = fs::remove_dir_all(&root);
+}

@@ -72,6 +72,7 @@ pub fn run() {
             commands::settings::set_sleep_settings,
             commands::settings::set_greet_settings,
             commands::settings::set_cursor_settings,
+            commands::settings::set_reaction_settings,
             commands::settings::set_pull_tuning,
             commands::settings::reset_skill_settings,
             commands::pet::pet_poke,
@@ -125,6 +126,8 @@ pub fn run() {
                 s.web_pull_chance = saved.web_pull_chance.min(100);
                 s.cursor_zone_pct = saved.cursor_zone_pct.clamp(config::CURSOR_ZONE_PCT_MIN, 100);
                 s.pull_tune = saved.pull_tune.sanitized();
+                s.reaction_cd_max_s = saved.reaction_cd_max_s.min(config::REACTION_CD_S_MAX);
+                s.reaction_cd_min_s = saved.reaction_cd_min_s.min(s.reaction_cd_max_s);
             }
             #[cfg(windows)]
             match app.get_webview_window("main") {

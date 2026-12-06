@@ -79,6 +79,8 @@ pub struct SettingsView {
     web_pull_chance: u8,
     cursor_zone_pct: u8,
     pull_tune: PullTuning,
+    reaction_cd_min_s: u16,
+    reaction_cd_max_s: u16,
 }
 
 #[tauri::command]
@@ -124,6 +126,8 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         web_pull_chance: s.web_pull_chance,
         cursor_zone_pct: s.cursor_zone_pct,
         pull_tune: s.pull_tune,
+        reaction_cd_min_s: s.reaction_cd_min_s,
+        reaction_cd_max_s: s.reaction_cd_max_s,
     }
 }
 
@@ -136,6 +140,16 @@ pub fn set_greet_settings(app: AppHandle, state: State<PetState>, enabled: bool,
     if !enabled {
         s.greet_at = None; // tắt thì bỏ lời chào đang chờ
     }
+    save(&app, &s);
+}
+
+/// Thời gian nghỉ giữa các phản ứng (ngạc nhiên khi bấm, giật mình): sau mỗi phản ứng, phản ứng kế tiếp
+/// phải chờ ngẫu nhiên trong [min_s, max_s] giây (0 = không nghỉ). min không vượt max.
+#[tauri::command]
+pub fn set_reaction_settings(app: AppHandle, state: State<PetState>, min_s: u16, max_s: u16) {
+    let mut s = state.0.lock().unwrap();
+    s.reaction_cd_max_s = max_s.min(REACTION_CD_S_MAX);
+    s.reaction_cd_min_s = min_s.min(s.reaction_cd_max_s);
     save(&app, &s);
 }
 

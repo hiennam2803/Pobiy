@@ -201,12 +201,13 @@ export default function App() {
   const press = useRef<{ x: number; y: number; timer: number; started: boolean } | null>(null);
   const clicks = useRef({ n: 0, last: 0 });
   const reactionTimer = useRef<number | undefined>(undefined);
-  const [reaction, setReaction] = useState<{ kind: "puzzled" | "angry"; key: number } | null>(null);
+  const reactionSeq = useRef(0); // đánh số lượt phát để bỏ lượt cũ còn đang giải mã dở
+  const [reaction, setReaction] = useState<{ kind: "puzzled" | "angry"; url: string } | null>(null);
   // Lời chào (vẫy tay / nhảy cẫng) do Rust quyết định thời điểm; chỉ hiện khi anim = idle.
   const [greeting, setGreeting] = useState<{ url: string; scale: number; key: string } | null>(null);
   const greetTimer = useRef<number | undefined>(undefined);
   const greetRef = useRef<(a: IdleAction) => void>(() => {});
-  const startleRef = useRef<() => void>(() => {});
+  const startleRef = useRef<(ms: number) => void>(() => {});
   const modelRef = useRef<ModelView | null>(null);
   modelRef.current = model;
   const heldAnim = (): Anim => (modelRef.current?.scare ? "scare" : "idle");
@@ -283,7 +284,7 @@ export default function App() {
       // Cài đặt đổi model/thông số → cập nhật ngay, không cần khởi động lại
       const u3 = await listen("models-changed", () => void loadModel());
       const u4 = await listen<IdleAction>("pet-greet", (e) => void greetRef.current(e.payload));
-      const u5 = await listen("pet-startle", () => startleRef.current());
+      const u5 = await listen<number>("pet-startle", (e) => startleRef.current(e.payload));
       const u6 = await listen<number>("pet-facing", (e) => setFacing(e.payload < 0 ? -1 : 1));
       if (cancelled) {
         u1();
@@ -306,8 +307,30 @@ export default function App() {
   }, []);
 
   const clearReaction = () => {
+    reactionSeq.current++; // huỷ cả lượt phát đang giải mã dở
     window.clearTimeout(reactionTimer.current);
     setReaction(null);
+  };
+
+  /**
+   * Phát phản ứng (ngạc nhiên / tức giận) đúng MỘT vòng GIF rồi quay về: `ms` là thời lượng thật của file GIF
+   * do Rust đọc, không phải số cố định (số cố định dài hơn GIF thì GIF lặp thêm một đoạn lẻ). URL mới mỗi lần
+   * + giải mã trước để GIF luôn chạy từ frame đầu, không chớp trắng (giống IdleSprite).
+   */
+  const playReaction = async (kind: "puzzled" | "angry", ms: number) => {
+    const m = modelRef.current;
+    const path = kind === "angry" ? m?.angry : m?.puzzled;
+    if (!m || !path || draggingRef.current) return;
+    const seq = ++reactionSeq.current;
+    const url = `${assetUrl(path, m.rev)}&n=${++playNonce}`;
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => {});
+    if (seq !== reactionSeq.current || draggingRef.current) return;
+    window.clearTimeout(reactionTimer.current);
+    clearGreeting();
+    setReaction({ kind, url });
+    reactionTimer.current = window.setTimeout(() => setReaction(null), ms);
   };
 
   const beginDrag = () => {
@@ -333,26 +356,18 @@ export default function App() {
     if (angry) c.n = 0;
     const kind = angry ? "angry" : "puzzled";
     if (!m || !(angry ? m.angry : m.puzzled)) return; // model không có GIF này thì thôi
-    const ms = angry ? 2000 : 1500;
-    invoke<boolean>("pet_poke", { holdMs: ms + 300 })
-      .then((ok) => {
-        if (!ok) return;
-        window.clearTimeout(reactionTimer.current);
-        clearGreeting();
-        setReaction({ kind, key: now });
-        reactionTimer.current = window.setTimeout(() => setReaction(null), ms);
+    // Rust trả thời lượng một vòng GIF; trả null = đang nghỉ giữa các phản ứng (hoặc đang bận) → không phát.
+    invoke<number | null>("pet_poke", { angry })
+      .then((ms) => {
+        if (ms != null) void playReaction(kind, ms);
       })
       .catch(() => {});
   };
 
-  // Chuột lao nhanh về phía pet: Rust đã dừng pet, ở đây phát ảnh ngạc nhiên một lúc (nếu model có).
-  startleRef.current = () => {
-    const m = modelRef.current;
-    if (!m?.puzzled || draggingRef.current) return;
-    window.clearTimeout(reactionTimer.current);
-    clearGreeting();
-    setReaction({ kind: "puzzled", key: Date.now() });
-    reactionTimer.current = window.setTimeout(() => setReaction(null), 1500);
+  // Chuột lao nhanh về phía pet: Rust đã dừng pet và gửi thời lượng một vòng GIF Ngạc nhiên (ms).
+  startleRef.current = (ms) => {
+    if (!modelRef.current?.puzzled || draggingRef.current) return;
+    void playReaction("puzzled", ms);
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -419,14 +434,12 @@ export default function App() {
         )}
         {model && anim === "idle" && !reaction && !greeting && <IdleSprite model={model} />}
         {model && anim === "idle" && reaction && (
-          // phản ứng khi bị bấm; vẫn xoay theo mặt đang bám
-          <AnimPic
-            key={reaction.key}
-            model={model}
-            path={reaction.kind === "angry" ? model.angry : model.puzzled}
-            scale={reaction.kind === "angry" ? model.scaleAngry : model.scalePuzzled}
+          // phản ứng khi bị bấm / giật mình: đúng một vòng GIF; vẫn xoay theo mặt đang bám
+          <Pic
+            src={reaction.url}
+            percent={percentOf(model, reaction.kind === "angry" ? model.scaleAngry : model.scalePuzzled)}
             alt="POBIY"
-            lookKey={reaction.kind}
+            tf={tfOf(model, reaction.kind)}
           />
         )}
         {model && (anim === "walk" || anim === "swing") && (

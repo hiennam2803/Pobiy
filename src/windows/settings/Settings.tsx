@@ -230,6 +230,14 @@ export default function Settings() {
         );
     };
 
+    const changeReaction = (patch: Partial<Pick<View, "reactionCdMinS" | "reactionCdMaxS">>) => {
+        const next = { ...data, ...patch };
+        setData(next);
+        invoke("set_reaction_settings", { minS: next.reactionCdMinS, maxS: next.reactionCdMaxS }).catch(
+            logError("Không lưu được thời gian nghỉ giữa các phản ứng"),
+        );
+    };
+
     const changeCursor = (patch: CursorPatch, commit = true) => {
         const next = { ...data, ...patch };
         setData(next);
@@ -397,6 +405,40 @@ export default function Settings() {
                                     value={data.greetAwayMin}
                                     disabled={!data.greetEnabled}
                                     onCommit={(v) => changeGreet({ greetAwayMin: v })}
+                                />
+                            </Row>
+                        </Card>
+
+                        <Card
+                            collapsible
+                            title="Phản ứng"
+                            desc="Nhân vật ngạc nhiên khi bạn bấm vào, hoặc giật mình khi chuột lao tới. Mỗi phản ứng chỉ chạy đúng một vòng ảnh; sau đó phải nghỉ một lúc mới phản ứng tiếp. Bấm dồn dập ≥ 3 lần vẫn làm nhân vật tức giận ngay, không bị chặn."
+                        >
+                            <Row
+                                label="Nghỉ tối thiểu"
+                                hint="Thời gian nghỉ giữa hai phản ứng được chọn ngẫu nhiên giữa mức tối thiểu và tối đa. Đặt 0 để không nghỉ."
+                            >
+                                <NumberField
+                                    label="Nghỉ tối thiểu giữa các phản ứng"
+                                    min={0}
+                                    max={300}
+                                    suffix="giây"
+                                    value={data.reactionCdMinS}
+                                    onCommit={(v) =>
+                                        changeReaction({ reactionCdMinS: v, reactionCdMaxS: Math.max(data.reactionCdMaxS, v) })
+                                    }
+                                />
+                            </Row>
+                            <Row label="Nghỉ tối đa" hint="Mặc định 5–10 giây.">
+                                <NumberField
+                                    label="Nghỉ tối đa giữa các phản ứng"
+                                    min={0}
+                                    max={300}
+                                    suffix="giây"
+                                    value={data.reactionCdMaxS}
+                                    onCommit={(v) =>
+                                        changeReaction({ reactionCdMaxS: v, reactionCdMinS: Math.min(data.reactionCdMinS, v) })
+                                    }
                                 />
                             </Row>
                         </Card>

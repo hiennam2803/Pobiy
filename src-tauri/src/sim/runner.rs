@@ -171,6 +171,23 @@ fn play_greet(app: &AppHandle, win: &WebviewWindow) {
     emit_greet(win, &action);
 }
 
+/// Giật mình: phát ảnh Ngạc nhiên đúng một vòng GIF. Pet đã dừng từ `Sim::startle`; ở đây chỉnh thời gian
+/// giữ và thời gian nghỉ giữa các phản ứng theo thời lượng GIF thật. Model không có GIF Ngạc nhiên thì
+/// không phát gì (pet vẫn đứng yên một nhịp như cũ).
+/// Hai khoá (models, pet) lấy lần lượt, không bao giờ giữ cùng lúc.
+fn play_startle(app: &AppHandle, win: &WebviewWindow) {
+    let ms = app.state::<ModelState>().0.lock().unwrap().reaction_ms(false);
+    let Some(ms) = ms else { return };
+    {
+        let now = Instant::now();
+        let pet = app.state::<PetState>(); // giữ State sống lâu hơn MutexGuard bên dưới
+        let mut s = pet.0.lock().unwrap();
+        s.hold_for(now, ms);
+        s.start_reaction_cooldown(now, ms);
+    }
+    emit_startle(win, ms);
+}
+
 pub(crate) fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
         // Vị trí cửa sổ lần đặt gần nhất (px vật lý): không gọi `set_position` khi không đổi.
@@ -231,7 +248,7 @@ pub(crate) fn spawn(app: AppHandle) {
                 emit_anim(&win, a);
             }
             if startled {
-                emit_startle(&win);
+                play_startle(&app, &win);
             }
             if !active {
                 last_pos = None; // lúc nghỉ cửa sổ có thể bị nơi khác dời → đặt lại khi chạy tiếp

@@ -47,6 +47,8 @@ pub(crate) const WINDOW_SIDE_MAX: f64 = 1000.0;
 pub(crate) const NAME_MAX_CHARS: usize = 40;
 /// model_1 = POBIY mặc định: sửa được, không xóa được.
 pub(crate) const DEFAULT_MODEL_ID: u32 = 1;
+/// Cỡ mặc định của `puzzled.gif` đi kèm model_1 (107%): ảnh gốc nhỏ hơn các ảnh khác nên cần nới thêm.
+pub(crate) const PUZZLED_DEFAULT_SCALE: f64 = 1.07;
 
 // Dữ liệu mặc định của model_1 (đóng gói sẵn trong file chạy, chép ra đĩa lần đầu).
 const SEED_IDLE_PNG: &[u8] = include_bytes!("../../../public/idle.png");
@@ -423,6 +425,7 @@ impl ModelStore {
         }
         #[cfg(has_scare_seed)]
         store.seed_scare_once();
+        store.seed_puzzled_scale_once();
         for i in 0..store.models.len() {
             let count = store.scan(store.models[i].id).idle_count;
             store.models[i].sanitize(count);
@@ -484,6 +487,22 @@ impl ModelStore {
                 let _ = fs::write(p, bytes);
             }
         }
+    }
+
+    /// Đặt cỡ Ngạc nhiên của model_1 về `PUZZLED_DEFAULT_SCALE` ĐÚNG MỘT LẦN (đánh dấu bằng file
+    /// `.puzzled_scale_seeded`), cho cả cài mới lẫn bản đã cài. Chỉ đổi khi đang là 100% (chưa ai chỉnh);
+    /// sau đó người dùng chỉnh lại về 100% thì không bị đặt lại.
+    fn seed_puzzled_scale_once(&mut self) {
+        let marker = self.root.join(".puzzled_scale_seeded");
+        if marker.is_file() {
+            return;
+        }
+        if let Some(m) = self.models.iter_mut().find(|m| m.id == DEFAULT_MODEL_ID) {
+            if (m.scale_puzzled - 1.0).abs() < f64::EPSILON {
+                m.scale_puzzled = PUZZLED_DEFAULT_SCALE;
+            }
+        }
+        let _ = fs::write(marker, b"1");
     }
 
     /// Bản đã cài từ trước đã có model_1 nên `seed_default_files` không chạy lại → chưa có
@@ -742,6 +761,15 @@ impl ModelStore {
         let number = index as u32 + 1;
         let path = self.model_dir(id).join(Slot::IdleGif(number).file_name());
         Some(IdleAction { number, duration_ms: Self::gif_ms(&path), extra: None })
+    }
+
+    /// Thời lượng MỘT vòng GIF phản ứng (ngạc nhiên / tức giận) của model hiện tại, để frontend phát đúng
+    /// một vòng rồi dừng (không lặp thêm đoạn lẻ). `None` nếu model không có GIF đó.
+    pub(crate) fn reaction_ms(&self, angry: bool) -> Option<u64> {
+        let id = self.current?;
+        let files = self.scan(id);
+        let (has, slot) = if angry { (files.has_angry, Slot::Angry) } else { (files.has_puzzled, Slot::Puzzled) };
+        has.then(|| Self::gif_ms(&self.model_dir(id).join(slot.file_name())))
     }
 
     /// Chọn ngẫu nhiên một ảnh chào (`wave`/`jump`) trong số những ảnh model hiện tại đang có.

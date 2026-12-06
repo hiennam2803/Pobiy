@@ -42,6 +42,21 @@ impl Sim {
         self.next_change = self.next_change.max(until);
     }
 
+    /// Đã hết thời gian nghỉ giữa các phản ứng chưa (ngạc nhiên khi bấm, giật mình).
+    pub(crate) fn reaction_ready(&self, now: Instant) -> bool {
+        now >= self.reaction_ready_at
+    }
+
+    /// Bắt đầu thời gian nghỉ: phản ứng vừa chạy `effect_ms` (một vòng GIF), sau khi nó xong còn phải chờ
+    /// ngẫu nhiên trong [reaction_cd_min_s, reaction_cd_max_s] giây mới được phản ứng tiếp. Gọi lại thì ghi đè
+    /// (dùng khi biết thời lượng GIF thật sau lúc đặt tạm).
+    pub(crate) fn start_reaction_cooldown(&mut self, now: Instant, effect_ms: u64) {
+        let lo = f64::from(self.reaction_cd_min_s);
+        let hi = f64::from(self.reaction_cd_max_s).max(lo);
+        let wait = self.rand_dur(lo, hi);
+        self.reaction_ready_at = now + Duration::from_millis(effect_ms) + wait;
+    }
+
     /// Người dùng chạm vào pet (bấm / cầm lên). Như `touch`, nhưng trước đó xem có phải vừa quay lại
     /// (lâu không chạm, hoặc pet đang ngủ) để hẹn một lời chào. Đổi cài đặt / hiện lại pet (`wake`)
     /// vẫn chỉ gọi `touch`, không chào.
@@ -195,6 +210,38 @@ mod tests {
             block(&mut s);
             assert!(!s.can_play_action(), "blocker #{i} phải chặn động tác đứng yên");
         }
+    }
+
+    #[test]
+    fn reaction_cooldown_starts_after_the_effect_and_stays_in_range() {
+        let mut s = standing_sim();
+        s.reaction_cd_min_s = 5;
+        s.reaction_cd_max_s = 10;
+        let now = Instant::now();
+        assert!(s.reaction_ready(now));
+        for _ in 0..50 {
+            s.start_reaction_cooldown(now, 1_200);
+            // tính từ lúc phản ứng KẾT THÚC (now + 1,2 s), cộng thêm 5–10 giây
+            assert!(!s.reaction_ready(now + Duration::from_millis(1_200 + 4_900)));
+            assert!(s.reaction_ready(now + Duration::from_millis(1_200 + 10_001)));
+        }
+    }
+
+    #[test]
+    fn reaction_cooldown_zero_means_no_wait_and_min_above_max_is_safe() {
+        let mut s = standing_sim();
+        s.reaction_cd_min_s = 0;
+        s.reaction_cd_max_s = 0;
+        let now = Instant::now();
+        s.start_reaction_cooldown(now, 1_000);
+        assert!(!s.reaction_ready(now + Duration::from_millis(900)), "vẫn chờ phản ứng đang phát xong");
+        assert!(s.reaction_ready(now + Duration::from_millis(1_001)));
+        // min > max (không nên xảy ra): không panic, dùng min
+        s.reaction_cd_min_s = 8;
+        s.reaction_cd_max_s = 3;
+        s.start_reaction_cooldown(now, 0);
+        assert!(!s.reaction_ready(now + Duration::from_millis(7_900)));
+        assert!(s.reaction_ready(now + Duration::from_millis(8_001)));
     }
 
     #[test]

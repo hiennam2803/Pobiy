@@ -57,6 +57,9 @@ export interface View {
     webPullChance: number;
     cursorZonePct: number;
     pullTune: PullTune;
+    /** Nghỉ giữa các phản ứng (ngạc nhiên khi bấm, giật mình): ngẫu nhiên trong [min, max] giây; 0 = không nghỉ. */
+    reactionCdMinS: number;
+    reactionCdMaxS: number;
 }
 
 /** Nhóm cài đặt con trỏ chuột (đuổi theo, giật mình, tơ kéo con trỏ) lưu cùng một lệnh. */

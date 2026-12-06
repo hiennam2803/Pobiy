@@ -151,6 +151,9 @@ pub(crate) struct Saved {
     pub(crate) web_pull_chance: u8,
     pub(crate) cursor_zone_pct: u8,
     pub(crate) pull_tune: PullTuning,
+    // --- nghỉ giữa các phản ứng (ngạc nhiên khi bấm, giật mình), giây ---
+    pub(crate) reaction_cd_min_s: u16,
+    pub(crate) reaction_cd_max_s: u16,
 }
 
 impl Default for Saved {
@@ -190,6 +193,8 @@ impl Default for Saved {
             web_pull_chance: WEB_PULL_CHANCE_DEFAULT,
             cursor_zone_pct: CURSOR_ZONE_PCT_DEFAULT,
             pull_tune: PullTuning::default(),
+            reaction_cd_min_s: REACTION_CD_MIN_S_DEFAULT,
+            reaction_cd_max_s: REACTION_CD_MAX_S_DEFAULT,
         }
     }
 }
@@ -243,6 +248,8 @@ pub(crate) fn save(app: &AppHandle, s: &Sim) {
         web_pull_chance: s.web_pull_chance,
         cursor_zone_pct: s.cursor_zone_pct,
         pull_tune: s.pull_tune,
+        reaction_cd_min_s: s.reaction_cd_min_s,
+        reaction_cd_max_s: s.reaction_cd_max_s,
     };
     if let (Some(p), Ok(t)) = (settings_path(app), serde_json::to_string_pretty(&saved)) {
         let _ = std::fs::write(p, t);
@@ -263,6 +270,9 @@ mod tests {
         assert_eq!(s.greet_away_min, GREET_AWAY_MIN_DEFAULT);
         let empty: Saved = serde_json::from_str("{}").unwrap();
         assert!(empty.greet_enabled);
+        // nghỉ giữa các phản ứng: file cũ thiếu trường thì lấy 5–10 giây
+        assert_eq!(empty.reaction_cd_min_s, REACTION_CD_MIN_S_DEFAULT);
+        assert_eq!(empty.reaction_cd_max_s, REACTION_CD_MAX_S_DEFAULT);
     }
 
     #[test]
