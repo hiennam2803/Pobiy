@@ -101,6 +101,8 @@ pub(crate) struct Sim {
     pub(crate) ceiling_web: Option<CeilingWeb>,
     pub(crate) next_change: Instant, // thời điểm đổi hành vi kế tiếp
     pub(crate) rng: u64,
+    /// Vị trí đứng yên gần nhất (x, y) để nhớ qua lần mở app sau; `None` = chưa có.
+    pub(crate) last_pos: Option<(f64, f64)>,
 }
 
 pub(crate) struct PetState(pub(crate) Mutex<Sim>);
@@ -173,6 +175,7 @@ impl Sim {
             ceiling_web: None,
             next_change: Instant::now(),
             rng: seed,
+            last_pos: None,
         }
     }
 
@@ -209,6 +212,91 @@ impl Sim {
         self.next_change = now + d;
     }
 
+    /// Vị trí để nhớ: chỗ đang đứng yên nếu có, không thì vị trí đã nhớ lần trước.
+    pub(crate) fn current_resting_pos(&self) -> Option<(f64, f64)> {
+        if self.dragging || !self.body.settled || self.swing.is_some() || self.ceiling_web.is_some() || self.pull.is_some() {
+            return self.last_pos;
+        }
+        Some((self.body.x, self.body.y))
+    }
+
+    /// Ghi nhớ vị trí nếu nhân vật đang đứng yên trên một mặt (không đang cầm / đu tơ / rơi).
+    /// Trả `true` khi vị trí nhớ thay đổi (để biết có cần ghi file không).
+    pub(crate) fn remember_position(&mut self) -> bool {
+        let Some(p) = self.current_resting_pos() else { return false };
+        let changed = self.last_pos.map_or(true, |o| (o.0 - p.0).abs() > 0.5 || (o.1 - p.1).abs() > 0.5);
+        if changed {
+            self.last_pos = Some(p);
+        }
+        changed
+    }
+
+    /// Đặt nhân vật ngay tại (x, y) (kẹp vào vùng hoạt động). Nếu vị trí nằm đúng trên sàn / tường / trần
+    /// thì đứng yên luôn ở đó (không rơi); còn lại (lơ lửng, hoặc đứng trên mép cửa sổ) thì rơi từ đúng chỗ đó.
+    /// Trả mặt đang bám (nếu có) để báo cho giao diện.
+    pub(crate) fn place_at(&mut self, x: f64, y: f64) -> Option<crate::sim::physics::Surface> {
+        use crate::sim::physics::{Surface, SurfaceMode};
+        let Some(b) = self.bounds() else {
+            self.body = Body::at(x, y, 0.0, 0.0);
+            return None;
+        };
+        let (x, y) = (x.clamp(b.min_x, b.max_x), y.clamp(b.min_y, b.floor_y));
+        const EPS: f64 = 1.5;
+        let surface = if y >= b.floor_y - EPS {
+            Some(Surface::Floor)
+        } else if x <= b.min_x + EPS {
+            Some(Surface::Left)
+        } else if x >= b.max_x - EPS {
+            Some(Surface::Right)
+        } else if y <= b.min_y + EPS {
+            Some(Surface::Ceiling)
+        } else {
+            None
+        };
+        let mut body = Body::at(x, y, 0.0, 0.0);
+        let mut shown = None;
+        if let Some(sf) = surface {
+            body.settled = true;
+            // ở chế độ nảy, đứng trên sàn thì không có `surface` (giống lúc vừa nảy xong)
+            let keep = !(sf == Surface::Floor && self.cfg.surface_mode == SurfaceMode::Bounce);
+            if keep {
+                body.surface = Some(sf);
+            }
+            shown = Some(sf);
+        }
+        self.body = body;
+        self.platform = None;
+        self.swing = None;
+        self.ceiling_web = None;
+        self.chase = None;
+        self.pull = None;
+        self.walk_dir = 0.0;
+        self.active = surface.is_none(); // đứng yên thì nghỉ, lơ lửng thì cho rơi
+        shown
+    }
+
+    /// Hiện lại sau khi ẩn: giữ nguyên chỗ đang đứng, KHÔNG rơi từ trên xuống.
+    /// Nếu lúc ẩn nhân vật đang lơ lửng / đu tơ thì mới cho rơi như `wake`.
+    pub(crate) fn reappear(&mut self) {
+        if self.dragging {
+            return;
+        }
+        if !self.body.settled {
+            self.wake();
+            return;
+        }
+        self.swing = None;
+        self.ceiling_web = None;
+        self.chase = None;
+        self.pull = None;
+        self.active = false;
+        self.walk_dir = 0.0;
+        let now = Instant::now();
+        self.touch(now);
+        self.last_tick = now;
+        self.schedule_rest(now);
+    }
+
     /// Cho pet rơi lại từ vị trí hiện tại (sau khi đổi chế độ / vùng / size / hiện lại).
     pub(crate) fn wake(&mut self) {
         if self.dragging {
@@ -225,5 +313,55 @@ impl Sim {
         self.touch(now); // đổi cài đặt/hiện lại pet → tỉnh dậy
         self.last_tick = now;
         self.schedule_rest(now);
+    }
+}
+#[cfg(test)]
+mod position_tests {
+    use super::*;
+    use crate::sim::physics::Surface;
+
+    fn sim() -> Sim {
+        let mut s = Sim::new(1);
+        s.geo = Some(Geo { scale: 1.0, left: 0.0, top: 0.0, width: 1000.0, height: 600.0, pw: 40.0, ph: 40.0 });
+        s
+    }
+
+    #[test]
+    fn place_on_floor_stands_without_falling() {
+        let mut s = sim();
+        let b = s.bounds().unwrap();
+        let surface = s.place_at(300.0, b.floor_y);
+        assert_eq!(surface, Some(Surface::Floor));
+        assert!(s.body.settled && !s.active);
+    }
+
+    #[test]
+    fn place_on_wall_and_midair() {
+        let mut s = sim();
+        let b = s.bounds().unwrap();
+        assert_eq!(s.place_at(b.max_x, 200.0), Some(Surface::Right));
+        assert!(s.body.settled);
+        assert_eq!(s.place_at(300.0, 200.0), None);
+        assert!(!s.body.settled && s.active, "lơ lửng thì phải rơi từ đúng chỗ đó");
+    }
+
+    #[test]
+    fn remember_only_when_resting() {
+        let mut s = sim();
+        s.body = Body::at(100.0, 100.0, 0.0, 0.0); // đang rơi
+        assert!(!s.remember_position());
+        s.body.settled = true;
+        assert!(s.remember_position());
+        assert_eq!(s.last_pos, Some((100.0, 100.0)));
+        assert!(!s.remember_position(), "không đổi thì không báo thay đổi");
+    }
+
+    #[test]
+    fn reappear_keeps_settled_spot() {
+        let mut s = sim();
+        s.body = Body { x: 200.0, y: 500.0, vx: 0.0, vy: 0.0, settled: true, surface: None };
+        s.reappear();
+        assert_eq!((s.body.x, s.body.y), (200.0, 500.0));
+        assert!(s.body.settled);
     }
 }

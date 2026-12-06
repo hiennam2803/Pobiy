@@ -20,6 +20,7 @@ fn toggle_pet(app: &AppHandle, item: &MenuItem<tauri::Wry>) {
         let _ = w.hide();
         {
             let mut s = state.0.lock().unwrap();
+            s.remember_position(); // nhớ chỗ đang đứng để hiện lại đúng chỗ đó
             s.active = false; // ẩn thì ngừng mô phỏng, đỡ tốn CPU
             s.paused = true;
             s.walk_dir = 0.0;
@@ -38,7 +39,7 @@ fn toggle_pet(app: &AppHandle, item: &MenuItem<tauri::Wry>) {
             let mut s = state.0.lock().unwrap();
             s.paused = false;
             s.auto_paused = false;
-            s.wake(); // rơi lại từ vị trí cũ
+            s.reappear(); // xuất hiện đúng chỗ cũ, không rơi từ trên xuống
         }
         hide_swing_overlay(app);
         emit_anim(&w, "idle");

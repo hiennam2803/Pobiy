@@ -138,7 +138,7 @@ pub(crate) const STARTLE_HOLD_MS: u64 = 1_500; // đứng yên tối thiểu khi
 /// Tức giận (bấm dồn dập ≥ 3 lần) không bị chặn bởi thời gian nghỉ này, nếu không sẽ không bao giờ xảy ra
 /// (lần bấm đầu đã bắt đầu thời gian nghỉ).
 pub(crate) const REACTION_CD_MIN_S_DEFAULT: u16 = 5;
-pub(crate) const REACTION_CD_MAX_S_DEFAULT: u16 = 10;
+pub(crate) const REACTION_CD_MAX_S_DEFAULT: u16 = 5;
 pub(crate) const REACTION_CD_S_MAX: u16 = 300;
 
 /// Tơ kéo con trỏ (chỉ khi kỹ năng là Đu tơ, mặc định tắt).

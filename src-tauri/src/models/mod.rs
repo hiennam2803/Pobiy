@@ -784,6 +784,14 @@ impl ModelStore {
         Some(self.extra_action(id, slot))
     }
 
+    /// Thời lượng MỘT vòng `dizzy.gif` của model hiện tại; `None` nếu model không có ảnh chóng mặt.
+    pub(crate) fn dizzy_ms(&self) -> Option<u64> {
+        let id = self.current?;
+        let files = self.scan(id);
+        files.extra[ExtraSlot::Dizzy.index()]
+            .then(|| Self::gif_ms(&self.model_dir(id).join(Slot::Extra(ExtraSlot::Dizzy).file_name())))
+    }
+
     // ----- gửi sang frontend -----
     /// `size` = giá trị slider "Kích thước pet" (để tính tỉ lệ cạnh cửa sổ / cỡ gốc).
     pub(crate) fn view(&self, size: f64) -> ModelsView {

@@ -238,6 +238,9 @@ export default function SkillsPage({
                 <span className="chip chip-on pulse">Luôn bật</span>
             </section>
 
+            {/* Chạy theo con trỏ là hành vi mặc định, luôn chỉnh được dù có chọn kỹ năng đặc biệt hay không */}
+            <CardGrid>{chaseCard}</CardGrid>
+
             <h2 className="group-title">Kỹ năng đặc biệt (chọn một)</h2>
             <div className="skill-grid" role="radiogroup" aria-label="Kỹ năng đặc biệt">
                 {SKILLS.map((s, i) => {
@@ -390,7 +393,6 @@ export default function SkillsPage({
                                 />
                             </Row>
                         </Card>
-                        {chaseCard}
                     </CardGrid>
                 )}
 
@@ -403,8 +405,6 @@ export default function SkillsPage({
                     </Card>
                 )}
             </div>
-
-            {skill.id !== "swing" && <CardGrid>{chaseCard}</CardGrid>}
 
             <Advanced>
                 <Card title="Chạy theo con trỏ: thời gian và vùng chuột">

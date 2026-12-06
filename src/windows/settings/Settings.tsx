@@ -308,15 +308,7 @@ export default function Settings() {
             <WindowTitleBar />
             <div className="body">
                 <aside className="side">
-                    <div className="mascot">
-                        <img
-                            src={pobiyIcon}
-                            alt="POBIY"
-                            draggable={false}
-                            style={{ "--s": 0.7 + data.petSize / 400 } as React.CSSProperties}
-                        />
-                    </div>
-                    <p className="mname">POBIY</p>
+                    <img className="side-logo" src={pobiyIcon} alt="POBIY" draggable={false} />
                     <nav aria-label="Mục cài đặt" style={{ "--i": PAGES.findIndex((p) => p.id === page) } as React.CSSProperties}>
                         <span className="nav-pill" aria-hidden="true" />
                         {PAGES.map((p) => (
@@ -477,30 +469,16 @@ export default function Settings() {
                                     desc="Ngạc nhiên khi bạn bấm vào, giật mình khi chuột lao tới. Mỗi phản ứng chạy một vòng ảnh rồi nghỉ một lúc. Bấm dồn dập ≥ 3 lần vẫn làm nhân vật tức giận ngay, không bị chặn."
                                 >
                                     <Row
-                                        label="Nghỉ tối thiểu"
-                                        hint="Thời gian nghỉ giữa hai phản ứng được chọn ngẫu nhiên giữa mức tối thiểu và tối đa. Đặt 0 để không nghỉ."
+                                        label="Thời gian nghỉ"
+                                        hint="Một mức chung cho mọi phản ứng (ngạc nhiên, giật mình): sau mỗi lần phản ứng, nhân vật nghỉ chừng này giây mới phản ứng tiếp. Đặt 0 để không nghỉ. Mặc định 5 giây."
                                     >
                                         <NumberField
-                                            label="Nghỉ tối thiểu giữa các phản ứng"
+                                            label="Thời gian nghỉ giữa các phản ứng"
                                             min={0}
                                             max={300}
                                             suffix="giây"
                                             value={data.reactionCdMinS}
-                                            onCommit={(v) =>
-                                                changeReaction({ reactionCdMinS: v, reactionCdMaxS: Math.max(data.reactionCdMaxS, v) })
-                                            }
-                                        />
-                                    </Row>
-                                    <Row label="Nghỉ tối đa" hint="Mặc định 5–10 giây.">
-                                        <NumberField
-                                            label="Nghỉ tối đa giữa các phản ứng"
-                                            min={0}
-                                            max={300}
-                                            suffix="giây"
-                                            value={data.reactionCdMaxS}
-                                            onCommit={(v) =>
-                                                changeReaction({ reactionCdMaxS: v, reactionCdMinS: Math.min(data.reactionCdMinS, v) })
-                                            }
+                                            onCommit={(v) => changeReaction({ reactionCdMinS: v, reactionCdMaxS: v })}
                                         />
                                     </Row>
                                 </Card>
@@ -574,6 +552,10 @@ function AreaEditor({ data, setInsets }: { data: View; setInsets: (i: Insets) =>
     const k = MINI_W / data.screenW;
     const miniH = data.screenH * k;
     const drag = useRef<{ edge: keyof Insets; start: number; init: number } | null>(null);
+    // Giá trị mới nhất (nút +/− giữ lặp lại cần đọc giá trị hiện tại, không phải bản chụp cũ của lần render)
+    const insRef = useRef(ins);
+    insRef.current = ins;
+    const hold = useRef<{ timer?: number; repeat?: number }>({});
 
     const send = (i: Insets, commit: boolean) =>
         invoke("set_insets", { insets: i, commit }).catch(logError("Không đổi được vùng hoạt động"));
@@ -607,6 +589,72 @@ function AreaEditor({ data, setInsets }: { data: View; setInsets: (i: Insets) =>
         setInsets(zero);
         void send(zero, true);
     };
+
+    /** Nút +/−: đổi đúng `delta` px ở một cạnh (dương = thu hẹp vào trong, âm = nới ra ngoài). */
+    const nudge = (edge: keyof Insets, delta: number, commit: boolean) => {
+        const horiz = edge === "left" || edge === "right";
+        const max = Math.round((horiz ? data.screenW : data.screenH) * 0.8);
+        const cur = insRef.current;
+        const next = { ...cur, [edge]: Math.round(clamp(cur[edge] + delta, INSET_MIN, max)) };
+        insRef.current = next;
+        setInsets(next);
+        void send(next, commit);
+    };
+    const stopHold = (commit: boolean) => {
+        window.clearTimeout(hold.current.timer);
+        window.clearInterval(hold.current.repeat);
+        const wasHolding = hold.current.timer !== undefined || hold.current.repeat !== undefined;
+        hold.current = {};
+        if (commit && wasHolding) void send(insRef.current, true); // thả nút → lưu file
+    };
+    useEffect(() => () => stopHold(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+    /** Bấm = 1 px (giữ Shift = 10 px); giữ nút thì lặp lại nhanh dần. */
+    const startHold = (edge: keyof Insets, dir: 1 | -1) => (e: React.PointerEvent<HTMLButtonElement>) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const step = e.shiftKey ? 10 : 1;
+        stopHold(false);
+        nudge(edge, dir * step, false);
+        hold.current.timer = window.setTimeout(() => {
+            hold.current.timer = undefined;
+            hold.current.repeat = window.setInterval(() => nudge(edge, dir * step, false), 45);
+        }, 380);
+    };
+    const onKey = (edge: keyof Insets, dir: 1 | -1) => (e: React.KeyboardEvent<HTMLButtonElement>) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        nudge(edge, dir * (e.shiftKey ? 10 : 1), true);
+    };
+    const stepper = (edge: keyof Insets, label: string) => (
+        <div className="inset-row" key={edge}>
+            <span className="inset-name">{label}</span>
+            <button
+                type="button"
+                className="btn inset-btn"
+                aria-label={`${label}: giảm 1 pixel (nới ra ngoài)`}
+                title="Giảm 1 px (giữ Shift: 10 px)"
+                onPointerDown={startHold(edge, -1)}
+                onPointerUp={() => stopHold(true)}
+                onPointerCancel={() => stopHold(true)}
+                onKeyDown={onKey(edge, -1)}
+            >
+                −
+            </button>
+            <b className="inset-val">{ins[edge]}</b>
+            <button
+                type="button"
+                className="btn inset-btn"
+                aria-label={`${label}: tăng 1 pixel (thu hẹp vào trong)`}
+                title="Tăng 1 px (giữ Shift: 10 px)"
+                onPointerDown={startHold(edge, 1)}
+                onPointerUp={() => stopHold(true)}
+                onPointerCancel={() => stopHold(true)}
+                onKeyDown={onKey(edge, 1)}
+            >
+                +
+            </button>
+        </div>
+    );
 
     const L = PAD + ins.left * k;
     const T = PAD + ins.top * k;
@@ -642,14 +690,13 @@ function AreaEditor({ data, setInsets }: { data: View; setInsets: (i: Insets) =>
                 <span><i className="dash" /> Màn hình ({Math.round(data.screenW)}×{Math.round(data.screenH)})</span>
                 <span><i className="solid" /> Khu vực nhân vật có thể đi</span>
             </div>
-            <p className="note">
-                Kéo cạnh ra ngoài khung màn hình để mở rộng vùng đi.
-            </p>
+            <div className="insets">
+                {stepper("left", "Trái")}
+                {stepper("right", "Phải")}
+                {stepper("top", "Trên")}
+                {stepper("bottom", "Dưới")}
+            </div>
             <div className="values">
-                <span>Trái <b>{ins.left}</b></span>
-                <span>Phải <b>{ins.right}</b></span>
-                <span>Trên <b>{ins.top}</b></span>
-                <span>Dưới <b>{ins.bottom}</b></span>
                 <button className="btn" onClick={reset}>Đặt lại</button>
             </div>
         </>

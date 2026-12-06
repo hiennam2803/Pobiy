@@ -76,6 +76,7 @@ pub fn run() {
             commands::settings::set_pull_tuning,
             commands::settings::reset_skill_settings,
             commands::pet::pet_poke,
+            commands::pet::pet_dizzy_ms,
             system::updater::check_for_updates,
             commands::models::list_models,
             commands::models::get_current_model,
@@ -95,6 +96,7 @@ pub fn run() {
                 let mut s = st.0.lock().unwrap();
                 s.cfg.surface_mode = SurfaceMode::parse(&saved.mode);
                 s.insets = saved.insets;
+                s.last_pos = saved.last_x.zip(saved.last_y).filter(|(x, y)| x.is_finite() && y.is_finite());
                 s.size = saved.size.clamp(SIZE_MIN, SIZE_MAX);
                 s.wander = true; // đi bộ luôn bật
                 s.skill = saved.skill;
@@ -126,8 +128,9 @@ pub fn run() {
                 s.web_pull_chance = saved.web_pull_chance.min(100);
                 s.cursor_zone_pct = saved.cursor_zone_pct.clamp(config::CURSOR_ZONE_PCT_MIN, 100);
                 s.pull_tune = saved.pull_tune.sanitized();
-                s.reaction_cd_max_s = saved.reaction_cd_max_s.min(config::REACTION_CD_S_MAX);
-                s.reaction_cd_min_s = saved.reaction_cd_min_s.min(s.reaction_cd_max_s);
+                // chỉ còn MỘT mức nghỉ chung: file cũ có hai mức thì lấy mức tối thiểu
+                s.reaction_cd_min_s = saved.reaction_cd_min_s.min(config::REACTION_CD_S_MAX);
+                s.reaction_cd_max_s = s.reaction_cd_min_s;
             }
             #[cfg(windows)]
             match app.get_webview_window("main") {
@@ -144,13 +147,21 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building POBIY")
-        .run(|_app, event| {
+        .run(|app, event| {
             // Chạy nền ở tray: không thoát khi hết cửa sổ.
             // Chỉ "Thoát" trong tray (app.exit) mới thoát hẳn.
             match event {
                 RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
-                #[cfg(windows)]
-                RunEvent::Exit => skills::swing::native_overlay::shutdown(),
+                RunEvent::Exit => {
+                    // nhớ chỗ nhân vật đang đứng để lần mở sau xuất hiện đúng chỗ đó
+                    let state = app.state::<sim::PetState>();
+                    if let Ok(mut s) = state.0.lock() {
+                        s.remember_position();
+                        common::settings::save(app, &s);
+                    }
+                    #[cfg(windows)]
+                    skills::swing::native_overlay::shutdown();
+                }
                 _ => {}
             }
         });

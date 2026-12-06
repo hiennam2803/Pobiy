@@ -210,6 +210,9 @@ export default function App() {
   const startleRef = useRef<(ms: number) => void>(() => {});
   const modelRef = useRef<ModelView | null>(null);
   modelRef.current = model;
+  const animRef = useRef<Anim>("idle");
+  animRef.current = anim;
+  const dizzySeq = useRef(0); // đánh số lượt chóng mặt sau khi lăn để bỏ lượt cũ
   const heldAnim = (): Anim => (modelRef.current?.scare ? "scare" : "idle");
 
   const clearGreeting = () => {
@@ -272,6 +275,24 @@ export default function App() {
     (async () => {
       const u1 = await listen<Surface>("pet-surface", (e) => setSurface(e.payload));
       const u2 = await listen<Anim>("pet-anim", (e) => {
+        const seq = ++dizzySeq.current; // mọi sự kiện mới đều huỷ lượt chóng mặt đang chờ
+        // Lăn xong (Rust báo idle): phát Chóng mặt đúng một vòng rồi mới về idle.
+        if (e.payload === "idle" && animRef.current === "roll" && !draggingRef.current && modelRef.current?.extra?.dizzy) {
+          animRef.current = "dizzy";
+          setAnim("dizzy");
+          clearGreeting();
+          invoke<number | null>("pet_dizzy_ms")
+            .catch(() => null)
+            .then((ms) => {
+              const finish = () => {
+                if (seq !== dizzySeq.current || draggingRef.current) return;
+                setAnim((a) => (a === "dizzy" ? "idle" : a));
+              };
+              if (!ms) finish();
+              else window.setTimeout(finish, ms);
+            });
+          return;
+        }
         if (e.payload !== "idle") clearGreeting(); // đổi sang animation khác thì thôi chào
         if (e.payload === "dizzy") {
           // Chóng mặt chỉ có nghĩa khi đang bị cầm (sự kiện đến muộn sau khi buông thì bỏ).

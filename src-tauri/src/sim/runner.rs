@@ -251,6 +251,13 @@ pub(crate) fn spawn(app: AppHandle) {
                 play_startle(&app, &win);
             }
             if !active {
+                // đang nghỉ: nếu đã đứng ở chỗ mới thì ghi nhớ (hiếm khi xảy ra, nên không tốn)
+                {
+                    let mut s = state.0.lock().unwrap();
+                    if s.remember_position() {
+                        crate::common::settings::save(&app, &s);
+                    }
+                }
                 last_pos = None; // lúc nghỉ cửa sổ có thể bị nơi khác dời → đặt lại khi chạy tiếp
                 last_web = None;
                 std::thread::sleep(IDLE_TICK);

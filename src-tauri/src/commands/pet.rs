@@ -28,27 +28,40 @@ pub fn pet_ready(
         "[POBIY] đo 1 lần: scale={} cửa sổ={:.1}x{:.1} work_area={:.0}x{:.0}",
         geo.scale, geo.pw, geo.ph, geo.width, geo.height
     );
-    let b = geo.bounds(&state.0.lock().unwrap().insets);
-    let (x, y) = (b.min_x + (b.max_x - b.min_x) / 2.0, b.min_y + START_Y_MARGIN);
+    let (b, last_pos) = {
+        let s = state.0.lock().unwrap();
+        (geo.bounds(&s.insets), s.last_pos)
+    };
+    // có vị trí đã nhớ thì xuất hiện đúng chỗ đó, không thì thả từ giữa mép trên xuống như cũ
+    let (x, y) = match last_pos {
+        Some((lx, ly)) => (lx.clamp(b.min_x, b.max_x), ly.clamp(b.min_y, b.floor_y)),
+        None => (b.min_x + (b.max_x - b.min_x) / 2.0, b.min_y + START_Y_MARGIN),
+    };
     put(&window, geo.scale, x, y);
     window.show().map_err(|e| e.to_string())?;
     let _ = window.set_shadow(false);
     #[cfg(windows)]
     remove_dwm_frame(&window, "sau show");
 
-    {
+    let surface = {
         let mut s = state.0.lock().unwrap();
         s.geo = Some(geo);
-        s.body = Body::at(x, y, 0.0, 0.0);
         s.dragging = false;
-        s.active = true;
-        s.walk_dir = 0.0;
+        let surface = if last_pos.is_some() {
+            s.place_at(x, y) // đứng yên tại chỗ cũ nếu là sàn/tường/trần
+        } else {
+            s.body = Body::at(x, y, 0.0, 0.0);
+            s.active = true;
+            s.walk_dir = 0.0;
+            None
+        };
         let now = Instant::now();
         s.last_tick = now;
         s.schedule_rest(now);
         s.schedule_launch_greet(now); // chào khi mở app (nếu bật và model có ảnh chào)
-    }
-    emit_surface(&window, None);
+        surface
+    };
+    emit_surface(&window, surface.map(|f| f.as_str()));
     emit_anim(&window, "idle");
     Ok(())
 }
@@ -85,6 +98,22 @@ pub fn pet_poke(
     }
     emit_anim(&window, "idle");
     Some(duration_ms)
+}
+
+/// Vừa lăn xong và đứng yên: frontend phát ảnh Chóng mặt một vòng rồi mới về idle.
+/// Trả thời lượng một vòng GIF (ms) và giữ pet đứng yên chừng đó; `None` nếu model không có ảnh chóng mặt
+/// (hoặc pet không còn đứng yên) thì frontend về idle luôn. Hai khoá (models, pet) lấy lần lượt.
+#[tauri::command]
+pub fn pet_dizzy_ms(state: State<PetState>, models: State<ModelState>) -> Option<u64> {
+    let ms = models.0.lock().unwrap().dizzy_ms()?;
+    let mut s = state.0.lock().unwrap();
+    if s.dragging || s.swing.is_some() || s.ceiling_web.is_some() || !s.body.settled {
+        return None;
+    }
+    s.walk_dir = 0.0;
+    s.active = false;
+    s.hold_for(Instant::now(), ms);
+    Some(ms)
 }
 
 #[tauri::command]
