@@ -4,7 +4,9 @@
 use crate::skills::swing::ceiling::step_ceiling_web;
 use crate::common::config::*;
 use crate::common::perf;
-use crate::common::events::{emit_anim, emit_greet, emit_startle, emit_surface, TickEvents};
+use crate::common::events::{
+    emit_anim, emit_facing, emit_greet, emit_startle, emit_surface, TickEvents,
+};
 use crate::sim::geometry::{put, Geo};
 use crate::skills::swing::overlay::{hide_swing_overlay, setup_swing_overlay};
 use crate::models::ModelState;
@@ -139,6 +141,9 @@ fn publish(
             emit_anim(win, animation);
         }
     }
+    if let Some(facing) = ev.facing {
+        emit_facing(win, facing);
+    }
     if let Some(surface) = ev.walked_surface {
         emit_surface(win, Some(surface));
     }
@@ -194,14 +199,19 @@ pub(crate) fn spawn(app: AppHandle) {
             } else {
                 None
             };
-            let (active, dragging, pulling, pet_fps, web_fps) = {
+            let (active, dragging, pulling, pet_fps, web_fps, facing) = {
                 let mut s = state.0.lock().unwrap();
                 if let (Some(c), Some(geo)) = (cursor_now, s.geo) {
                     s.note_cursor(frame_start, c.x / geo.scale, c.y / geo.scale);
                 }
                 anim = anim.or(s.behavior_tick(frame_start));
-                (s.active, s.dragging, s.pull.is_some(), s.pet_fps, s.web_fps)
+                // vừa bắt đầu đi (hoặc vừa quay đầu): báo hướng nhìn TRƯỚC khi phát animation đi
+                let facing = s.facing_change();
+                (s.active, s.dragging, s.pull.is_some(), s.pet_fps, s.web_fps, facing)
             };
+            if let Some(f) = facing {
+                emit_facing(&win, f);
+            }
             if anim == Some("greet") {
                 anim = None; // "greet" không phải animation: xử lý riêng
                 play_greet(&app, &win);
@@ -259,6 +269,8 @@ pub(crate) fn spawn(app: AppHandle) {
                     let wb = s.effective_bounds().unwrap_or(b);
                     walking = true;
                     step_walk(&mut s, &geo, &wb, dt, &mut ev);
+                    // chạm mép quay đầu / vòng góc có thể đổi hướng nhìn ngay trong tick này
+                    ev.facing = s.facing_change();
                 } else {
                     step_physics(&mut s, &b, now, dt, &mut ev);
                 }

@@ -404,3 +404,27 @@ fn looks_default_clamp_and_window() {
     assert!((rotation_factor(180.0) - 1.0).abs() < 1e-9);
     assert!((rotation_factor(45.0) - 2f64.sqrt()).abs() < 1e-9);
 }
+#[test]
+fn walk_style_defaults_to_front_for_old_models_json() {
+    // models.json cũ không có walkStyle / sideFacesLeft
+    let old: ModelConfig = serde_json::from_str(r#"{"id": 2, "name": "Cũ"}"#).unwrap();
+    assert_eq!(old.walk_style, WalkStyle::Front);
+    assert!(!old.side_faces_left);
+    assert_eq!(ModelConfig::new(3, "Mới").walk_style, WalkStyle::Front);
+}
+
+#[test]
+fn walk_style_round_trips_and_tolerates_unknown_values() {
+    let side: ModelConfig =
+        serde_json::from_str(r#"{"id": 2, "walkStyle": "side", "sideFacesLeft": true}"#).unwrap();
+    assert_eq!(side.walk_style, WalkStyle::Side);
+    assert!(side.side_faces_left);
+
+    let json = serde_json::to_string(&side).unwrap();
+    assert!(json.contains(r#""walkStyle":"side""#), "{json}");
+    assert!(json.contains(r#""sideFacesLeft":true"#), "{json}");
+
+    // giá trị lạ → chính diện, không làm hỏng việc đọc cả file
+    let weird: ModelConfig = serde_json::from_str(r#"{"id": 2, "walkStyle": "diagonal"}"#).unwrap();
+    assert_eq!(weird.walk_style, WalkStyle::Front);
+}

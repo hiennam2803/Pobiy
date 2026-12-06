@@ -98,6 +98,12 @@ pub struct ModelConfig {
     /// Thưa: khóa thiếu = không xoay, không lật. File `models.json` cũ không có trường này vẫn đọc được.
     #[serde(default)]
     pub(crate) looks: BTreeMap<String, Look>,
+    /// Kiểu đi bộ: chính diện (mặc định) hoặc mặt bên. File `models.json` cũ không có trường này → chính diện.
+    #[serde(default)]
+    pub(crate) walk_style: WalkStyle,
+    /// Chỉ dùng khi `walk_style = Side`: ảnh gốc đang nhìn sang TRÁI (false = nhìn sang phải).
+    #[serde(default)]
+    pub(crate) side_faces_left: bool,
 }
 
 /// Xoay (độ, -180..180, dương = theo chiều kim đồng hồ) và lật ngang của một ảnh.
@@ -106,6 +112,20 @@ pub struct ModelConfig {
 pub struct Look {
     pub(crate) rotation: f64,
     pub(crate) flip: bool,
+}
+
+/// Kiểu đi bộ của một model.
+/// - `Front` (mặc định): ảnh nhìn chính diện, trái/phải như nhau nên không lật theo hướng đi.
+/// - `Side`: ảnh nhìn nghiêng (mặt bên); cả sprite được lật ngang theo hướng đi để không bị đi lùi.
+///
+/// Giá trị lạ trong `models.json` (sửa tay sai) được coi là `Front` thay vì làm hỏng cả file.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WalkStyle {
+    Side,
+    #[default]
+    #[serde(other)]
+    Front,
 }
 
 /// Giới hạn góc xoay (độ).
@@ -155,6 +175,8 @@ impl Default for ModelConfig {
             web_shape: WebShape::default(),
             extra_scales: BTreeMap::new(),
             looks: BTreeMap::new(),
+            walk_style: WalkStyle::default(),
+            side_faces_left: false,
         }
     }
 }

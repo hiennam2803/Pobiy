@@ -27,10 +27,13 @@ body,
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  transition: transform 0.15s ease-out;
+  /* Không có transition: roll xong chạm tường/trần/sàn là dính thẳng vào mặt đó (xoay và lật đều tức thì),
+     không có hiệu ứng xoay từ từ. */
+  transition: none;
 }
+/* Riêng lúc tơ trần đứt (puzzled/angry) vẫn xoay chậm về thẳng đứng cho tự nhiên */
 .sprite.breaking {
-  transition: transform 0.45s ease-in-out;
+  transition: rotate 0.45s ease-in-out;
 }
 
 .sprite canvas {

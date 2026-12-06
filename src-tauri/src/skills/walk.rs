@@ -107,6 +107,35 @@ pub(crate) fn advance_walk(
     None
 }
 
+/// Hướng nhìn của sprite khi đi theo `walk_dir` trên mặt `surface`: +1 = sang phải, -1 = sang trái,
+/// tính theo hệ trục của CHÍNH sprite. Sprite đã được xoay theo mặt bám (sàn 0°, tường trái 90°,
+/// tường phải -90°, trần 180°) nên lật ngang trong hệ trục này là đúng trên cả 4 mặt.
+/// Đi hết một góc thì mặt và `walk_dir` cùng đổi, hướng nhìn vẫn giữ nguyên (không bị lật giữa chừng).
+pub(crate) fn facing_for(surface: Surface, walk_dir: f64) -> f64 {
+    let d = if walk_dir < 0.0 { -1.0 } else { 1.0 };
+    match surface {
+        Surface::Floor | Surface::Left => d,
+        Surface::Right | Surface::Ceiling => -d,
+    }
+}
+
+impl Sim {
+    /// Hướng nhìn mới (±1) cần báo cho frontend: `Some` khi đang đi và khác lần báo trước,
+    /// `None` khi đứng yên (giữ hướng cũ) hoặc hướng không đổi.
+    pub(crate) fn facing_change(&mut self) -> Option<f64> {
+        if self.walk_dir == 0.0 {
+            return None;
+        }
+        let surface = self.body.surface.unwrap_or(Surface::Floor);
+        let facing = facing_for(surface, self.walk_dir);
+        if facing == self.facing_sent {
+            return None;
+        }
+        self.facing_sent = facing;
+        Some(facing)
+    }
+}
+
 /// Một tick đi bộ: tiến theo `walk_dir`, báo lại nếu vừa vòng qua góc sang mặt khác.
 pub(crate) fn step_walk(s: &mut Sim, geo: &Geo, b: &Bounds, dt: f64, ev: &mut TickEvents) {
     let step_px = s.walk_dir * geo.pw * WALK_SPEED_PER_SIZE * dt.min(s.cfg.max_dt);
@@ -158,6 +187,69 @@ mod walk_tests {
             assert_eq!((body.x, body.y), (expected_x, expected_y));
             assert_eq!(walk_dir, expected_dir);
         }
+    }
+
+    #[test]
+    fn facing_is_per_surface_and_keeps_through_every_corner() {
+        // (mặt, walk_dir) → hướng nhìn theo hệ trục sprite
+        let table = [
+            (Surface::Floor, 1.0, 1.0),
+            (Surface::Floor, -1.0, -1.0),
+            (Surface::Left, 1.0, 1.0),
+            (Surface::Left, -1.0, -1.0),
+            (Surface::Right, 1.0, -1.0),
+            (Surface::Right, -1.0, 1.0),
+            (Surface::Ceiling, 1.0, -1.0),
+            (Surface::Ceiling, -1.0, 1.0),
+        ];
+        for (surface, dir, expected) in table {
+            assert_eq!(facing_for(surface, dir), expected, "{surface:?} dir {dir}");
+        }
+
+        // đi qua từng góc (cùng 8 ca với test vòng góc): hướng nhìn trước và sau phải bằng nhau
+        let bounds = Bounds { min_x: 0.0, max_x: 100.0, min_y: 0.0, floor_y: 100.0 };
+        let cases = [
+            (Surface::Floor, 99.0, 100.0, 1.0),
+            (Surface::Floor, 1.0, 100.0, -1.0),
+            (Surface::Right, 100.0, 1.0, -1.0),
+            (Surface::Right, 100.0, 99.0, 1.0),
+            (Surface::Ceiling, 99.0, 0.0, 1.0),
+            (Surface::Ceiling, 1.0, 0.0, -1.0),
+            (Surface::Left, 0.0, 1.0, -1.0),
+            (Surface::Left, 0.0, 99.0, 1.0),
+        ];
+        for (start, x, y, dir) in cases {
+            let mut body = Body { x, y, vx: 0.0, vy: 0.0, settled: true, surface: Some(start) };
+            let mut walk_dir = dir;
+            let before = facing_for(start, walk_dir);
+            let changed = advance_walk(&mut body, &mut walk_dir, 2.0, &bounds, true);
+            let after = facing_for(changed.expect("phải vòng qua góc"), walk_dir);
+            assert_eq!(before, after, "đổi hướng nhìn khi vòng góc từ {start:?}");
+        }
+    }
+
+    #[test]
+    fn facing_change_reports_only_when_walking_and_direction_changed() {
+        let mut s = Sim::new(1);
+        s.body.surface = Some(Surface::Floor);
+
+        s.walk_dir = 0.0;
+        assert_eq!(s.facing_change(), None, "đứng yên thì không báo");
+
+        s.walk_dir = 1.0;
+        assert_eq!(s.facing_change(), None, "mặc định đã nhìn sang phải");
+
+        s.walk_dir = -1.0;
+        assert_eq!(s.facing_change(), Some(-1.0), "quay đầu sang trái");
+        assert_eq!(s.facing_change(), None, "không báo lặp");
+
+        s.walk_dir = 0.0;
+        assert_eq!(s.facing_change(), None, "dừng lại: giữ hướng cũ");
+
+        // lên tường phải rồi đi xuống (walk_dir = +1) thì sprite nhìn sang trái (theo hệ trục sprite)
+        s.body.surface = Some(Surface::Right);
+        s.walk_dir = 1.0;
+        assert_eq!(s.facing_change(), None, "vẫn nhìn sang trái");
     }
 
     #[test]

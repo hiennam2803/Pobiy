@@ -12,7 +12,8 @@
 //!               `select` (chọn model có trọng số, chọn động tác đứng yên; có test)
 //! - `commands/` lệnh Tauri: `pet`, `settings`, `models`
 //! - `system/`   `tray`, `updater` (tự cập nhật + lệnh kiểm tra), `focus_guard`
-//!               (tự ẩn khi toàn màn hình / khóa máy), `window_frame` (Windows: tắt viền DWM)
+//!               (tự ẩn khi toàn màn hình / khóa máy), `keep_on_top` (đặt lại topmost định kỳ),
+//!               `window_frame` (Windows: tắt viền DWM)
 
 mod commands;
 mod common;
@@ -133,6 +134,7 @@ pub fn run() {
             system::tray::setup_tray(app)?;
             sim::runner::spawn(app.handle().clone());
             system::focus_guard::spawn(app.handle().clone());
+            system::keep_on_top::spawn(app.handle().clone()); // giữ pet luôn nằm trên cùng
             common::perf::spawn_report(); // chỉ chạy khi đặt POBIY_PERF=1
             system::updater::spawn_startup_check(app.handle().clone()); // hỏi cập nhật nếu có bản mới
             Ok(())

@@ -15,8 +15,9 @@ import {
     type ModelView,
     type ModelsView,
     type SlotKind,
+    type WalkStyle,
 } from "../../lib/models";
-import { Card, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "../../components/ui";
+import { Card, ChoiceCards, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "../../components/ui";
 
 const SCALE_MIN_PCT = 50;
 const SCALE_MAX_PCT = 300;
@@ -451,6 +452,38 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                             </span>
                         </Row>
                     </Card>
+
+                    <Section
+                        title="Kiểu đi bộ"
+                        desc="Chọn góc nhìn của ảnh đi bộ cho nhân vật này."
+                    >
+                    <Card
+                        title="Kiểu đi bộ"
+                        desc="Chọn góc nhìn của ảnh đi bộ. Với ảnh nhìn nghiêng, chọn “Mặt bên” để nhân vật tự quay đầu theo hướng đi, không bị đi lùi."
+                    >
+                        <ChoiceCards<WalkStyle>
+                            label="Kiểu đi bộ"
+                            value={model.walkStyle ?? "front"}
+                            onChange={(walkStyle) => patch(model, { walkStyle }, true)}
+                            options={[
+                                { value: "front", title: "Chính diện", desc: "Nhìn thẳng ra màn hình, không lật theo hướng đi" },
+                                { value: "side", title: "Mặt bên", desc: "Nhìn nghiêng, tự lật ảnh theo hướng đi" },
+                            ]}
+                        />
+                        {model.walkStyle === "side" && (
+                            <Row
+                                label="Ảnh gốc quay mặt sang trái"
+                                hint="Bật nếu ảnh của bạn đang nhìn sang trái; tắt nếu ảnh nhìn sang phải."
+                            >
+                                <Toggle
+                                    label="Ảnh gốc quay mặt sang trái"
+                                    checked={model.sideFacesLeft ?? false}
+                                    onChange={(sideFacesLeft) => patch(model, { sideFacesLeft }, true)}
+                                />
+                            </Row>
+                        )}
+                    </Card>
+                    </Section>
 
                     <Section
                         title="Xuất hiện và kích thước"

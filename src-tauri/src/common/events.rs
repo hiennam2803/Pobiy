@@ -15,6 +15,8 @@ pub(crate) struct TickEvents {
     pub(crate) ceiling_web_broken: bool,
     pub(crate) ceiling_web_break_anim: Option<&'static str>,
     pub(crate) walked_surface: Option<&'static str>,
+    /// Hướng nhìn mới của sprite khi đang đi (+1 phải / -1 trái theo hệ trục sprite); chỉ có khi vừa đổi.
+    pub(crate) facing: Option<f64>,
     /// Đang bị cầm: `Some(true)` vừa bắt đầu chóng mặt (quay vòng), `Some(false)` vừa hết.
     pub(crate) dizzy_changed: Option<bool>,
     /// Tơ kéo con trỏ: vị trí (logical px) cần đặt con trỏ; xong thì `pull_finished`; bị giật đứt thì `flung`.
@@ -30,6 +32,12 @@ pub(crate) fn emit_surface(w: &WebviewWindow, s: Option<&str>) {
 /// "idle" | "roll" | "walk" | ...: frontend dùng để đổi animation.
 pub(crate) fn emit_anim(w: &WebviewWindow, a: &str) {
     let _ = w.emit("pet-anim", a);
+}
+
+/// Hướng nhìn của sprite khi đi bộ: +1 = sang phải, -1 = sang trái (theo hệ trục của sprite, đã tính
+/// cả mặt bám). Frontend chỉ lật ảnh theo đó với model có kiểu đi bộ “mặt bên”.
+pub(crate) fn emit_facing(w: &WebviewWindow, facing: f64) {
+    let _ = w.emit("pet-facing", facing);
 }
 
 /// Phát lời chào: frontend chạy ảnh bổ sung `action.extra` đúng một vòng (`action.duration_ms`).

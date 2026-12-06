@@ -9,6 +9,9 @@ export interface Look {
   flip: boolean;
 }
 
+/** Kiểu đi bộ (khớp `WalkStyle` bên Rust): chính diện hoặc nhìn nghiêng (mặt bên). */
+export type WalkStyle = "front" | "side";
+
 export interface ModelView {
   id: number;
   name: string;
@@ -28,6 +31,10 @@ export interface ModelView {
   shuffle: boolean;
   /** xoay/lật riêng từng ảnh; khóa = tên ô ảnh ("idle_png", "walk", "wave", "idle_1"...), thiếu = mặc định */
   looks: Record<string, Look>;
+  /** kiểu đi bộ: "front" = chính diện (không lật theo hướng đi), "side" = mặt bên (lật theo hướng đi) */
+  walkStyle: WalkStyle;
+  /** chỉ dùng khi walkStyle = "side": ảnh gốc đang nhìn sang trái (false = sang phải) */
+  sideFacesLeft: boolean;
   /** kiểu sợi tơ của model này */
   webColor: string;
   webThickness: number;
@@ -113,6 +120,19 @@ export const lookOf = (m: Pick<ModelView, "looks">, key: string): Look => m.look
 export const lookTransform = (l: Look): string | undefined =>
   l.rotation === 0 && !l.flip ? undefined : `rotate(${l.rotation}deg) scaleX(${l.flip ? -1 : 1})`;
 
+/**
+ * Hệ số lật ngang (1 hoặc -1) của cả sprite theo hướng nhìn hiện tại `facing` (+1 phải / -1 trái,
+ * theo hệ trục sprite — Rust đã tính cả mặt bám). Chỉ model "mặt bên" mới lật; chính diện luôn 1.
+ */
+export const facingFlip = (
+  m: Pick<ModelView, "walkStyle" | "sideFacesLeft"> | null | undefined,
+  facing: 1 | -1,
+): 1 | -1 => {
+  if (!m || m.walkStyle !== "side") return 1;
+  const natural = m.sideFacesLeft ? -1 : 1;
+  return facing === natural ? 1 : -1;
+};
+
 /** Phần thông số gửi lên Rust (`ModelConfig`). */
 export const toParams = (m: ModelView) => ({
   id: m.id,
@@ -132,6 +152,8 @@ export const toParams = (m: ModelView) => ({
   idleWaitMaxS: m.idleWaitMaxS,
   shuffle: m.shuffle,
   looks: m.looks,
+  walkStyle: m.walkStyle ?? "front",
+  sideFacesLeft: m.sideFacesLeft ?? false,
   webColor: m.webColor,
   webThickness: m.webThickness,
   webOpacity: m.webOpacity,

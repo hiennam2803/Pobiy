@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { assetUrl, lookOf, lookTransform, type IdleAction, type ModelView } from "../../lib/models";
+import { assetUrl, facingFlip, lookOf, lookTransform, type IdleAction, type ModelView } from "../../lib/models";
 
 // Physics + hành vi + di chuyển cửa sổ chạy hoàn toàn trong Rust (src-tauri/src/lib.rs).
 // Frontend chỉ: hiển thị animation của model đang chọn (PNG/GIF do người chơi thả vào, xem
@@ -41,6 +41,8 @@ function Pic(props: { src: string; percent: number; alt: string; tf?: string }) 
       src={props.src}
       alt={props.alt}
       draggable={false}
+      // giải mã đồng bộ: ảnh mới hiện đủ ngay cùng lúc ảnh cũ mất, không có khung hình trống (nháy) ở giữa
+      decoding="sync"
       style={{ width: `${props.percent}%`, height: `${props.percent}%`, transform: props.tf }}
     />
   );
@@ -116,7 +118,7 @@ function FrozenAnim(props: { model: ModelView; path: string | null; scale: numbe
   return frame ? (
     <canvas ref={canvasRef} style={style} aria-label={alt} />
   ) : (
-    <img ref={imgRef} src={src} alt={alt} draggable={false} style={style} />
+    <img ref={imgRef} src={src} alt={alt} draggable={false} decoding="sync" style={style} />
   );
 }
 
@@ -187,6 +189,9 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const [surface, setSurface] = useState<Surface>(null);
   const [anim, setAnim] = useState<Anim>("idle");
+  // Hướng nhìn khi đi bộ (+1 phải / -1 trái, theo hệ trục sprite; Rust gửi qua "pet-facing").
+  // Chỉ model kiểu "mặt bên" mới lật ảnh theo đây; đứng yên thì giữ hướng cuối cùng.
+  const [facing, setFacing] = useState<1 | -1>(1);
   const [model, setModel] = useState<ModelView | null>(null);
   const startP = useRef<Promise<unknown>>(Promise.resolve());
   // Đang bị cầm: Rust gửi "idle" lúc drag_start, ta đổi thành "scare" (nếu model có scare.gif).
@@ -225,10 +230,12 @@ export default function App() {
     greetTimer.current = window.setTimeout(() => setGreeting(null), a.durationMs);
   };
 
-  // Nạp trước ảnh của model để lúc đổi trạng thái không bị chớp trắng
+  // Nạp trước VÀ giải mã sẵn ảnh của model để lúc đổi trạng thái không bị nháy. Phải giữ tham chiếu
+  // (preloaded) để ảnh đã nạp không bị dọn khỏi bộ nhớ đệm trước khi dùng tới.
+  const preloaded = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
     if (!model) return;
-    [
+    const imgs = [
       model.idlePng,
       model.walk,
       model.roll,
@@ -238,9 +245,18 @@ export default function App() {
       model.drowsy,
       model.sleep,
       ...Object.values(model.extra ?? {}),
-    ].forEach((path) => {
-      if (path) new Image().src = assetUrl(path, model.rev);
-    });
+    ]
+      .filter((path): path is string => !!path)
+      .map((path) => {
+        const img = new Image();
+        img.src = assetUrl(path, model.rev);
+        void img.decode().catch(() => {});
+        return img;
+      });
+    preloaded.current = imgs;
+    return () => {
+      preloaded.current = [];
+    };
   }, [model]);
 
   useEffect(() => {
@@ -268,15 +284,17 @@ export default function App() {
       const u3 = await listen("models-changed", () => void loadModel());
       const u4 = await listen<IdleAction>("pet-greet", (e) => void greetRef.current(e.payload));
       const u5 = await listen("pet-startle", () => startleRef.current());
+      const u6 = await listen<number>("pet-facing", (e) => setFacing(e.payload < 0 ? -1 : 1));
       if (cancelled) {
         u1();
         u2();
         u3();
         u4();
         u5();
+        u6();
         return;
       }
-      unlistens.push(u1, u2, u3, u4, u5);
+      unlistens.push(u1, u2, u3, u4, u5, u6);
       await loadModel();
       await invoke("pet_ready").catch((e) => console.error("pet_ready lỗi", e));
     })();
@@ -389,7 +407,10 @@ export default function App() {
       <div
         className={`sprite${anim === "puzzled" || anim === "angry" ? " breaking" : ""}`}
         style={{
-          transform: `rotate(${anim === "swing" ? 180 : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg)`,
+          // `rotate` (xoay theo mặt bám) và `scale` (lật theo hướng nhìn, chỉ model "mặt bên") là hai thuộc tính
+          // riêng: lật trong hệ trục sprite rồi mới xoay, và chỉ `rotate` có transition nên lật là tức thì.
+          rotate: `${anim === "swing" ? 180 : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg`,
+          scale: `${facingFlip(model, facing)} 1`,
         }}
       >
         {model && anim === "idle" && !reaction && greeting && (
