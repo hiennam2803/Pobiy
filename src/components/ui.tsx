@@ -45,7 +45,50 @@ export function PageHeader({ title, desc }: { title: string; desc?: string }) {
   );
 }
 
-export function Card({ title, desc, children }: { title?: string; desc?: string; children: ReactNode }) {
+export function Card({
+  title,
+  desc,
+  children,
+  collapsible,
+  defaultOpen = false,
+}: {
+  title?: string;
+  desc?: string;
+  children: ReactNode;
+  /** true = thẻ thu gọn dạng dropdown: bấm tiêu đề để xổ ra / gập lại (cần có `title`). */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  if (collapsible && title) {
+    return (
+      <section className={`card card-collapsible${open ? " open" : ""}`}>
+        <button
+          type="button"
+          className="card-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <span className="card-toggle-text">
+            <h3>{title}</h3>
+          </span>
+          <svg className="card-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+        {open && (
+          <>
+            {desc && (
+              <div className="card-head card-head-open">
+                <p>{desc}</p>
+              </div>
+            )}
+            <div className="card-body">{children}</div>
+          </>
+        )}
+      </section>
+    );
+  }
   return (
     <section className="card">
       {(title || desc) && (

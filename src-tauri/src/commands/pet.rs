@@ -46,6 +46,7 @@ pub fn pet_ready(
         let now = Instant::now();
         s.last_tick = now;
         s.schedule_rest(now);
+        s.schedule_launch_greet(now); // chào khi mở app (nếu bật và model có ảnh chào)
     }
     emit_surface(&window, None);
     emit_anim(&window, "idle");
@@ -59,7 +60,7 @@ pub fn pet_ready(
 pub fn pet_poke(window: WebviewWindow, state: State<PetState>, hold_ms: u64) -> bool {
     {
         let mut s = state.0.lock().unwrap();
-        s.touch(Instant::now()); // bấm vào pet = có người chạm: đánh thức nếu đang ngủ
+        s.note_user_touch(Instant::now()); // bấm vào pet = có người chạm: đánh thức nếu đang ngủ (và chào nếu vừa quay lại)
         if s.dragging || s.swing.is_some() || s.ceiling_web.is_some() || !s.body.settled {
             return false;
         }
@@ -86,10 +87,13 @@ pub fn drag_start(app: AppHandle, window: WebviewWindow, state: State<PetState>)
         s.body = Body::at(px, py, 0.0, 0.0);
         s.samples.clear();
         s.samples.push_back((Instant::now(), px, py));
+        s.spin.reset(); // mỗi lần cầm là một lần đếm vòng quay mới
+        s.chase = None;
+        s.pull = None; // đang bị tơ kéo con trỏ mà cầm pet thì thôi (overlay bị ẩn ngay bên dưới)
         s.dragging = true;
         s.active = true;
         s.platform = None; // nhấc lên khỏi mép cửa sổ (nếu đang đứng trên đó)
-        s.touch(Instant::now()); // bị cầm = có người chạm: đánh thức nếu đang ngủ
+        s.note_user_touch(Instant::now()); // bị cầm = có người chạm: đánh thức nếu đang ngủ (và chào nếu vừa quay lại)
         s.walk_dir = 0.0; // đang đi mà bị cầm thì thôi đi
         s.swing = None;
         s.ceiling_web = None;
@@ -122,6 +126,7 @@ pub fn drag_end(window: WebviewWindow, state: State<PetState>) {
         (vx, vy) = limit_speed(vx, vy, s.cfg.max_speed);
         s.body = Body::at(s.body.x, s.body.y, vx, vy);
         s.samples.clear();
+        s.spin.reset(); // buông ra thì hết chóng mặt, quay về lăn như cũ
         s.dragging = false;
         s.active = true;
         s.last_tick = now;

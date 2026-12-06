@@ -6,6 +6,7 @@
 use crate::commands::settings::resize_window;
 use crate::models::{IdleAction, ModelConfig, ModelState, ModelView, ModelsView, Slot};
 use crate::sim::PetState;
+use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 
 fn view_of(app: &AppHandle) -> ModelsView {
@@ -162,9 +163,22 @@ pub fn set_current_model(app: AppHandle, id: u32) -> Result<ModelsView, String> 
 }
 
 /// Cửa sổ pet gọi mỗi khi hết thời gian chờ: chọn `idle_N.gif` kế tiếp + thời lượng một vòng.
+/// Chỉ phát khi pet thật sự đứng yên (không kéo/ngủ/ẩn/đu tơ/đang đi); lúc đó giữ pet đứng yên
+/// đúng một vòng GIF để động tác không bị cắt ngang khi pet bắt đầu đi. Không phát được thì trả
+/// `None` và frontend tự hẹn lần sau.
+/// Hai khoá (pet, models) luôn lấy lần lượt, không giữ cùng lúc.
 #[tauri::command]
 pub fn next_idle_action(app: AppHandle) -> Option<IdleAction> {
-    let models = app.state::<ModelState>();
-    let action = models.0.lock().unwrap().next_idle();
-    action
+    if !app.state::<PetState>().0.lock().unwrap().can_play_action() {
+        return None;
+    }
+    let action = app.state::<ModelState>().0.lock().unwrap().next_idle()?;
+    // Chốt lại điều kiện (pet có thể vừa đổi trạng thái) rồi giữ pet đứng yên.
+    let pet = app.state::<PetState>();
+    let mut s = pet.0.lock().unwrap();
+    if !s.can_play_action() {
+        return None;
+    }
+    s.hold_for(Instant::now(), action.duration_ms);
+    Some(action)
 }

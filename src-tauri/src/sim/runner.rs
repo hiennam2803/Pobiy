@@ -4,7 +4,7 @@
 use crate::skills::swing::ceiling::step_ceiling_web;
 use crate::common::config::*;
 use crate::common::perf;
-use crate::common::events::{emit_anim, emit_surface, TickEvents};
+use crate::common::events::{emit_anim, emit_greet, emit_startle, emit_surface, TickEvents};
 use crate::sim::geometry::{put, Geo};
 use crate::skills::swing::overlay::{hide_swing_overlay, setup_swing_overlay};
 use crate::models::ModelState;
@@ -19,17 +19,20 @@ use std::time::{Duration, Instant};
 use tauri::Emitter;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 
-/// Pet đang bị cầm: bám theo con trỏ và ghi mẫu để tính lực ném.
+/// Pet đang bị cầm: bám theo con trỏ, ghi mẫu để tính lực ném, và xem người dùng có đang
+/// quay vòng tròn (→ chóng mặt) không.
 fn step_drag(
     s: &mut Sim,
     geo: &Geo,
     b: &Bounds,
     now: Instant,
     cursor: Option<PhysicalPosition<f64>>,
+    ev: &mut TickEvents,
 ) {
     if let Some(c) = cursor {
-        let nx = clamp(c.x / geo.scale - s.drag_offset.0, b.min_x, b.max_x);
-        let ny = clamp(c.y / geo.scale - s.drag_offset.1, b.min_y, b.floor_y);
+        let (cx, cy) = (c.x / geo.scale, c.y / geo.scale);
+        let nx = clamp(cx - s.drag_offset.0, b.min_x, b.max_x);
+        let ny = clamp(cy - s.drag_offset.1, b.min_y, b.floor_y);
         s.body.x = nx;
         s.body.y = ny;
         s.samples.push_back((now, nx, ny));
@@ -38,7 +41,11 @@ fn step_drag(
         {
             s.samples.pop_front();
         }
+        // dùng toạ độ con trỏ (không phải vị trí pet đã bị kẹp trong màn hình) để vòng tròn không méo ở mép
+        s.spin.push(now, cx, cy);
     }
+    // gọi cả khi con trỏ đứng yên để dừng quay một lúc thì tự hết chóng mặt
+    ev.dizzy_changed = s.spin.update(now);
 }
 
 /// Rơi / nảy / trượt theo vật lý.
@@ -115,6 +122,16 @@ fn publish(
         hide_swing_overlay(app);
         emit_anim(win, "idle");
     }
+    if ev.pull_finished {
+        hide_swing_overlay(app);
+        emit_anim(win, "idle");
+    }
+    if ev.flung {
+        // tơ kéo con trỏ bị giật đứt: pet bị quăng đi và lăn như khi bị ném
+        hide_swing_overlay(app);
+        emit_surface(win, None);
+        emit_anim(win, "roll");
+    }
     if ev.ceiling_web_broken {
         hide_swing_overlay(app);
         emit_surface(win, None);
@@ -125,10 +142,28 @@ fn publish(
     if let Some(surface) = ev.walked_surface {
         emit_surface(win, Some(surface));
     }
+    if let Some(dizzy) = ev.dizzy_changed {
+        // "idle" khi đang bị cầm được frontend đổi lại thành sợ hãi (nếu model có)
+        emit_anim(win, if dizzy { "dizzy" } else { "idle" });
+    }
     if let Some(surface) = ev.settled_surface {
         emit_surface(win, surface);
         emit_anim(win, "idle"); // đứng yên thì về idle
     }
+}
+
+/// Phát lời chào nếu model hiện tại có ảnh chào (`wave`/`jump`); không có thì bỏ qua, không đổi gì.
+/// Giữ pet đứng yên đúng một vòng GIF để lúc đang chào không bị đi mất.
+/// Hai khoá (models, pet) lấy lần lượt, không bao giờ giữ cùng lúc.
+fn play_greet(app: &AppHandle, win: &WebviewWindow) {
+    let action = app.state::<ModelState>().0.lock().unwrap().greet_pick();
+    let Some(action) = action else { return };
+    app.state::<PetState>()
+        .0
+        .lock()
+        .unwrap()
+        .hold_for(Instant::now(), action.duration_ms);
+    emit_greet(win, &action);
 }
 
 pub(crate) fn spawn(app: AppHandle) {
@@ -137,6 +172,8 @@ pub(crate) fn spawn(app: AppHandle) {
         let mut last_pos: Option<(i32, i32)> = None;
         // Lần vẽ tơ gần nhất: giới hạn theo FPS của tơ.
         let mut last_web: Option<Instant> = None;
+        // Lần đọc con trỏ gần nhất (chỉ đọc khi đang bật đuổi/giật mình và pet thức).
+        let mut last_cursor: Option<Instant> = None;
 
         loop {
             let Some(win) = app.get_webview_window("main") else {
@@ -148,17 +185,43 @@ pub(crate) fn spawn(app: AppHandle) {
 
             // Lập lịch hành vi (kể cả lúc đứng yên) rồi xem có cần chạy tiếp không.
             let mut anim: Option<&'static str> = None;
-            let (active, dragging, pet_fps, web_fps) = {
-                let mut s = state.0.lock().unwrap();
-                anim = anim.or(s.behavior_tick(frame_start));
-                (s.active, s.dragging, s.pet_fps, s.web_fps)
+            // Đọc con trỏ ngoài khoá (lệnh hệ thống), rồi đưa mẫu vào Sim cùng lượt lập lịch.
+            let cursor_now = if last_cursor.map_or(true, |t| frame_start.duration_since(t) >= CURSOR_POLL)
+                && state.0.lock().unwrap().wants_cursor()
+            {
+                last_cursor = Some(frame_start);
+                win.cursor_position().ok()
+            } else {
+                None
             };
-            let swing_started = anim == Some("swing");
+            let (active, dragging, pulling, pet_fps, web_fps) = {
+                let mut s = state.0.lock().unwrap();
+                if let (Some(c), Some(geo)) = (cursor_now, s.geo) {
+                    s.note_cursor(frame_start, c.x / geo.scale, c.y / geo.scale);
+                }
+                anim = anim.or(s.behavior_tick(frame_start));
+                (s.active, s.dragging, s.pull.is_some(), s.pet_fps, s.web_fps)
+            };
+            if anim == Some("greet") {
+                anim = None; // "greet" không phải animation: xử lý riêng
+                play_greet(&app, &win);
+            }
+            // "pull" (vừa tới nơi và bắn tơ kéo con trỏ) và "startle" (giật mình) cũng không phải animation:
+            // pet đứng yên (idle), tơ do overlay vẽ, ảnh ngạc nhiên do frontend phát khi nhận "pet-startle".
+            let pull_started = anim == Some("pull");
+            let startled = anim == Some("startle");
+            if pull_started || startled {
+                anim = Some("idle");
+            }
+            let swing_started = pull_started || anim == Some("swing");
             if swing_started {
                 last_web = None; // dây mới: vẽ ngay khung đầu tiên
             }
             if let Some(a) = anim {
                 emit_anim(&win, a);
+            }
+            if startled {
+                emit_startle(&win);
             }
             if !active {
                 last_pos = None; // lúc nghỉ cửa sổ có thể bị nơi khác dời → đặt lại khi chạy tiếp
@@ -166,7 +229,7 @@ pub(crate) fn spawn(app: AppHandle) {
                 std::thread::sleep(IDLE_TICK);
                 continue;
             }
-            let cursor = if dragging { win.cursor_position().ok() } else { None };
+            let cursor = if dragging || pulling { win.cursor_position().ok() } else { None };
 
             let mut ev = TickEvents::default();
             let mut walking = false;
@@ -183,7 +246,10 @@ pub(crate) fn spawn(app: AppHandle) {
                 s.last_tick = now;
 
                 if s.dragging {
-                    step_drag(&mut s, &geo, &b, now, cursor);
+                    step_drag(&mut s, &geo, &b, now, cursor, &mut ev);
+                } else if s.pull.is_some() {
+                    let c = cursor.map(|c| (c.x / geo.scale, c.y / geo.scale));
+                    s.step_pull(&geo, now, c, &mut ev);
                 } else if let Some(web) = s.ceiling_web.take() {
                     step_ceiling_web(&mut s, web, &geo, now, &mut ev);
                 } else if let Some(swing) = s.swing.take() {
@@ -199,6 +265,22 @@ pub(crate) fn spawn(app: AppHandle) {
                 (geo.scale, s.body.x, s.body.y)
             };
 
+            // Tơ kéo con trỏ: đặt con trỏ thật (ngoài khoá) theo vị trí tick này tính ra.
+            if let Some((cx, cy)) = ev.cursor_set {
+                // `set_cursor_position` của Tauri/tao nhận toạ độ TƯƠNG ĐỐI so với góc trên-trái vùng
+                // nội dung của cửa sổ (còn `cursor_position` trả toạ độ màn hình). Nếu đưa thẳng toạ độ
+                // màn hình vào thì con trỏ nhảy lệch đúng bằng vị trí cửa sổ pet (lỗi con trỏ bắn lung tung),
+                // nên phải trừ gốc cửa sổ.
+                let (ox, oy) = win
+                    .inner_position()
+                    .map(|p| (f64::from(p.x), f64::from(p.y)))
+                    .unwrap_or((x * scale, y * scale));
+                let _ = win.set_cursor_position(PhysicalPosition::new(
+                    (cx * scale - ox).round() as i32,
+                    (cy * scale - oy).round() as i32,
+                ));
+            }
+
             let pos = ((x * scale).round() as i32, (y * scale).round() as i32);
             if last_pos != Some(pos) {
                 let _t = perf::time(&perf::PUT_US);
@@ -212,7 +294,13 @@ pub(crate) fn spawn(app: AppHandle) {
             if draw_web {
                 last_web = Some(frame_start);
             }
-            if ev.swing_finished || ev.swing_attached || ev.ceiling_web_finished || ev.ceiling_web_broken {
+            if ev.swing_finished
+                || ev.swing_attached
+                || ev.ceiling_web_finished
+                || ev.ceiling_web_broken
+                || ev.pull_finished
+                || ev.flung
+            {
                 last_web = None;
             }
             publish(&app, &win, scale, swing_started, draw_web, ev);

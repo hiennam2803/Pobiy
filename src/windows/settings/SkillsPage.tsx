@@ -1,6 +1,7 @@
-import type { SkillChoice, View } from "../../lib/settingsTypes";
+import { useEffect, useState } from "react";
+import type { CursorPatch, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
 import WebStyleCard from "./WebStyleCard";
-import { Card, PageHeader, Row, Slider, Toggle } from "../../components/ui";
+import { Card, NumberField, PageHeader, Row, Slider, Toggle } from "../../components/ui";
 
 // ===== Hình minh họa kỹ năng =====
 /**
@@ -91,12 +92,59 @@ function Critter({ x, y }: { x: number; y: number }) {
     );
 }
 
+/**
+ * Khôi phục mặc định toàn bộ cài đặt của trang Kỹ năng (chạy theo con trỏ, giật mình, đu/thả/bắn tơ,
+ * tơ kéo con trỏ và các thông số tinh chỉnh). Bấm hai lần để tránh lỡ tay.
+ */
+function ResetSkillsCard({ onReset }: { onReset: () => void }) {
+    const [confirming, setConfirming] = useState(false);
+
+    // Tự hủy bước xác nhận sau 4 giây
+    useEffect(() => {
+        if (!confirming) return;
+        const t = window.setTimeout(() => setConfirming(false), 4000);
+        return () => window.clearTimeout(t);
+    }, [confirming]);
+
+    return (
+        <section className="skills-reset">
+            <Card>
+                <Row
+                    label="Mặc định"
+                    hint="Đưa mọi cài đặt trong trang Kỹ năng về giá trị ban đầu. Kỹ năng đặc biệt đang chọn và kiểu dáng dây tơ được giữ nguyên."
+                >
+                    <button
+                        type="button"
+                        className={`btn${confirming ? " confirm" : ""}`}
+                        onClick={() => {
+                            if (!confirming) {
+                                setConfirming(true);
+                                return;
+                            }
+                            setConfirming(false);
+                            onReset();
+                        }}
+                    >
+                        {confirming ? "Bấm lần nữa để xác nhận" : "Khôi phục mặc định"}
+                    </button>
+                </Row>
+            </Card>
+        </section>
+    );
+}
+
 // ===== Trang Kỹ năng =====
 export interface SkillHandlers {
     setSkill: (skill: SkillChoice) => void;
     setWebSwing: (enabled: boolean, chance: number, commit: boolean) => void;
     setCeilingWeb: (enabled: boolean, chance: number, breakChance: number, commit: boolean) => void;
     setCeilingEdge: (enabled: boolean, chance: number, commit: boolean) => void;
+    /** Cài đặt con trỏ chuột (đuổi theo, giật mình, tơ kéo con trỏ); `commit` = false khi đang kéo slider. */
+    setCursor: (patch: CursorPatch, commit?: boolean) => void;
+    /** Thông số tơ kéo con trỏ; `commit` = false khi đang kéo slider. */
+    setPullTune: (patch: Partial<PullTune>, commit?: boolean) => void;
+    /** Khôi phục mặc định toàn bộ cài đặt của trang Kỹ năng. */
+    resetSkillSettings: () => void;
 }
 
 interface SkillInfo {
@@ -144,6 +192,110 @@ export default function SkillsPage({
                 <span className="chip chip-on pulse">Luôn bật</span>
             </section>
 
+            <Card
+                collapsible
+                title="Chạy theo con trỏ chuột"
+                desc="Khi con trỏ đứng yên đủ lâu (chỉnh ở mục Chờ chuột đứng yên), nhân vật có thể tự chạy lại gần rồi dừng. Nhân vật bò theo mặt màn hình (sàn, tường, trần) gần con trỏ nhất, ở tốc độ đi bộ bình thường. Con trỏ đang di chuyển thì nhân vật không chạy lại gần."
+            >
+                <Row
+                    label="Cho phép chạy theo con trỏ"
+                    hint="Chỉ chạy lại gần khi con trỏ đứng yên; bạn di chuyển chuột lại thì nhân vật dừng. Không chạy khi đang ngủ, đang bị cầm hoặc đứng trên mép cửa sổ."
+                >
+                    <Toggle
+                        label="Cho phép chạy theo con trỏ"
+                        checked={data.chaseEnabled}
+                        onChange={(v) => h.setCursor({ chaseEnabled: v })}
+                    />
+                </Row>
+                <Row
+                    label="Khả năng"
+                    hint="Xác suất mỗi lần nhân vật hết thời gian nghỉ."
+                    disabled={!data.chaseEnabled}
+                >
+                    <Slider
+                        label="Khả năng chạy theo con trỏ"
+                        min={0}
+                        max={100}
+                        step={5}
+                        unit="%"
+                        value={data.chaseChance}
+                        disabled={!data.chaseEnabled}
+                        onChange={(v, c) => h.setCursor({ chaseChance: v }, c)}
+                    />
+                </Row>
+                <Row
+                    label="Chờ chuột đứng yên"
+                    hint="Con trỏ phải đứng yên ít nhất chừng này thì nhân vật mới có thể chạy lại gần."
+                    disabled={!data.chaseEnabled}
+                >
+                    <NumberField
+                        label="Thời gian chờ chuột đứng yên"
+                        min={1}
+                        max={60}
+                        suffix="giây"
+                        value={data.chaseStillS}
+                        disabled={!data.chaseEnabled}
+                        onCommit={(v) => h.setCursor({ chaseStillS: v })}
+                    />
+                </Row>
+                <Row
+                    label="Chạy tối thiểu"
+                    hint="Mỗi lần chạy kéo dài ngẫu nhiên giữa mức tối thiểu và tối đa."
+                    disabled={!data.chaseEnabled}
+                >
+                    <NumberField
+                        label="Thời gian chạy tối thiểu"
+                        min={1}
+                        max={60}
+                        suffix="giây"
+                        value={data.chaseMinS}
+                        disabled={!data.chaseEnabled}
+                        onCommit={(v) => h.setCursor({ chaseMinS: v, chaseMaxS: Math.max(data.chaseMaxS, v) })}
+                    />
+                </Row>
+                <Row
+                    label="Chạy tối đa"
+                    hint="Hết giờ mà chưa tới gần con trỏ thì nhân vật bỏ cuộc."
+                    disabled={!data.chaseEnabled}
+                >
+                    <NumberField
+                        label="Thời gian chạy tối đa"
+                        min={1}
+                        max={60}
+                        suffix="giây"
+                        value={data.chaseMaxS}
+                        disabled={!data.chaseEnabled}
+                        onCommit={(v) => h.setCursor({ chaseMaxS: v, chaseMinS: Math.min(data.chaseMinS, v) })}
+                    />
+                </Row>
+                <Row
+                    label="Vùng chuột hoạt động"
+                    hint="Chỉ chạy lại gần và kéo con trỏ khi nó nằm trong vùng giữa màn hình rộng và cao chừng này (67% ≈ 2/3 màn hình ở giữa, 100% = cả màn hình)."
+                    disabled={!data.chaseEnabled && !data.webPullEnabled}
+                >
+                    <Slider
+                        label="Vùng giữa màn hình chuột phải nằm trong"
+                        min={20}
+                        max={100}
+                        step={5}
+                        unit="%"
+                        value={data.cursorZonePct}
+                        disabled={!data.chaseEnabled && !data.webPullEnabled}
+                        onChange={(v, c) => h.setCursor({ cursorZonePct: v }, c)}
+                    />
+                </Row>
+                <Row
+                    label="Giật mình"
+                    hint="Chuột lao nhanh về phía nhân vật thì nó dừng lại và phát ảnh Ngạc nhiên (cần ảnh Ngạc nhiên trong mục Nhân vật)."
+                >
+                    <Toggle
+                        label="Giật mình khi chuột lao tới"
+                        checked={data.startleEnabled}
+                        onChange={(v) => h.setCursor({ startleEnabled: v })}
+                    />
+                </Row>
+            </Card>
+
             <h2 className="group-title">Kỹ năng đặc biệt (chọn một)</h2>
             <div className="skill-grid" role="radiogroup" aria-label="Kỹ năng đặc biệt">
                 {SKILLS.map((s, i) => {
@@ -187,7 +339,8 @@ export default function SkillsPage({
 
                 {skill.id === "swing" && (
                     <>
-                        <Card title="Đu dây tơ từ tường" desc="Khi bám vào tường, nhân vật có thể đu sang phía đối diện.">
+                        <WebStyleCard />
+                        <Card collapsible title="Đu dây tơ từ tường" desc="Khi bám vào tường, nhân vật có thể đu sang phía đối diện.">
                             <Row label="Cho phép đu dây tơ">
                                 <Toggle
                                     label="Cho phép đu dây tơ từ tường"
@@ -207,8 +360,7 @@ export default function SkillsPage({
                                 />
                             </Row>
                         </Card>
-                        <WebStyleCard />
-                        <Card title="Thả dây tơ từ trần" desc="Nhân vật có thể thả dây ngay; dây dài tối đa bằng 1/3 chiều cao màn hình.">
+                        <Card collapsible title="Thả dây tơ từ trần" desc="Nhân vật có thể thả dây ngay; dây dài tối đa bằng 1/3 chiều cao màn hình.">
                             <Row label="Cho phép thả dây tơ">
                                 <Toggle
                                     label="Cho phép thả dây tơ từ trần"
@@ -246,6 +398,7 @@ export default function SkillsPage({
                             </Row>
                         </Card>
                         <Card
+                            collapsible
                             title="Bắn dây tơ từ sàn lên trần"
                             desc="Nhân vật có thể bắn dây tơ lên trần khi đang ở sàn."
                         >
@@ -268,6 +421,89 @@ export default function SkillsPage({
                                 />
                             </Row>
                         </Card>
+                        <Card
+                            collapsible
+                            title="Đu dây tơ với con trỏ chuột"
+                            desc="Khi chạy tới gần con trỏ, nhân vật có thể bắn tơ lên dính vào con trỏ, rồi kéo con trỏ từ từ về phía nó trong vài giây. Nếu bạn di chuyển chuột đi lúc tơ mới bắn thì tơ trượt; giật chuột mạnh khi đang bị kéo thì tơ đứt và nhân vật bị quăng đi. Tính năng này tạm chiếm quyền con trỏ, có thể không chạy trên một số hệ thống Linux dùng Wayland."
+                        >
+                            <Row label="Cho phép tơ kéo con trỏ" hint="Chỉ có tác dụng khi bật Chạy theo con trỏ chuột.">
+                                <Toggle
+                                    label="Cho phép tơ kéo con trỏ"
+                                    checked={data.webPullEnabled}
+                                    onChange={(v) => h.setCursor({ webPullEnabled: v })}
+                                />
+                            </Row>
+                            <Row
+                                label="Khả năng"
+                                hint="Xác suất mỗi lần nhân vật chạy tới nơi."
+                                disabled={!data.webPullEnabled}
+                            >
+                                <Slider
+                                    label="Khả năng tơ kéo con trỏ"
+                                    min={0}
+                                    max={100}
+                                    step={5}
+                                    unit="%"
+                                    value={data.webPullChance}
+                                    disabled={!data.webPullEnabled}
+                                    onChange={(v, c) => h.setCursor({ webPullChance: v }, c)}
+                                />
+                            </Row>
+                        </Card>
+                        <Card collapsible title="Tinh chỉnh tơ kéo con trỏ">
+                            <Row label="Tốc độ kéo" hint="Càng thấp con trỏ trôi càng chậm." disabled={!data.webPullEnabled}>
+                                <Slider
+                                    label="Tốc độ kéo"
+                                    min={10}
+                                    max={300}
+                                    step={10}
+                                    unit=" px/s"
+                                    value={data.pullTune.speedPxS}
+                                    disabled={!data.webPullEnabled}
+                                    onChange={(v, c) => h.setPullTune({ speedPxS: v }, c)}
+                                />
+                            </Row>
+                            <Row label="Độ khó đứt tơ" hint="Càng cao càng khó đứt khi bạn giật chuột." disabled={!data.webPullEnabled}>
+                                <Slider
+                                    label="Độ khó đứt tơ"
+                                    min={300}
+                                    max={5000}
+                                    step={100}
+                                    unit=" px/s"
+                                    value={data.pullTune.breakSpeed}
+                                    disabled={!data.webPullEnabled}
+                                    onChange={(v, c) => h.setPullTune({ breakSpeed: v }, c)}
+                                />
+                            </Row>
+                            <Row label="Độ mạnh khi quăng" hint="Nhân vật bị văng mạnh cỡ nào khi tơ đứt. 0 = không bị quăng." disabled={!data.webPullEnabled}>
+                                <Slider
+                                    label="Độ mạnh khi quăng"
+                                    min={0}
+                                    max={2}
+                                    step={0.1}
+                                    unit="×"
+                                    value={data.pullTune.flingScale}
+                                    disabled={!data.webPullEnabled}
+                                    onChange={(v, c) => h.setPullTune({ flingScale: v }, c)}
+                                />
+                            </Row>
+                            <Row
+                                label="Độ cứng của dây"
+                                hint="Cao: dây giữ chặt con trỏ, kéo chuột ra rất khó (phải giật thật mạnh mới đứt). Thấp: dây mềm, chuột đi theo tay bạn dễ dàng."
+                                disabled={!data.webPullEnabled}
+                            >
+                                <Slider
+                                    label="Độ cứng của dây"
+                                    min={0}
+                                    max={100}
+                                    step={5}
+                                    unit="%"
+                                    value={Math.round(data.pullTune.stiffness * 100)}
+                                    disabled={!data.webPullEnabled}
+                                    onChange={(v, c) => h.setPullTune({ stiffness: v / 100 }, c)}
+                                />
+                            </Row>
+                        </Card>
                     </>
                 )}
 
@@ -280,6 +516,8 @@ export default function SkillsPage({
                     </Card>
                 )}
             </div>
+
+            <ResetSkillsCard onReset={h.resetSkillSettings} />
         </>
     );
 }

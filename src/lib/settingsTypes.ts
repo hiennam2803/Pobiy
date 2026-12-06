@@ -2,6 +2,21 @@ export type Mode = "bounce" | "stick";
 export type SkillChoice = "none" | "swing" | "jump" | "teleport" | "fly";
 export type ActivityLevel = "high" | "normal" | "lazy";
 export interface Insets { left: number; right: number; top: number; bottom: number }
+/** Thông số chỉnh được của tơ kéo con trỏ (khớp `PullTuning` bên Rust). */
+export interface PullTune {
+    speedPxS: number;
+    minS: number;
+    maxS: number;
+    shootMs: number;
+    rampS: number;
+    slowZonePx: number;
+    breakPx: number;
+    breakSpeed: number;
+    flingScale: number;
+    dodgePx: number;
+    startMaxSpeed: number;
+    stiffness: number;
+}
 export interface View {
     mode: Mode;
     insets: Insets;
@@ -29,4 +44,22 @@ export interface View {
     nightSleep: boolean;
     nightStart: number;
     nightEnd: number;
+    greetEnabled: boolean;
+    greetAwayMin: number;
+    chaseEnabled: boolean;
+    chaseChance: number;
+    chaseMinS: number;
+    chaseMaxS: number;
+    /** Con trỏ phải đứng yên bao lâu (giây) thì nhân vật mới chạy lại gần. */
+    chaseStillS: number;
+    startleEnabled: boolean;
+    webPullEnabled: boolean;
+    webPullChance: number;
+    cursorZonePct: number;
+    pullTune: PullTune;
 }
+
+/** Nhóm cài đặt con trỏ chuột (đuổi theo, giật mình, tơ kéo con trỏ) lưu cùng một lệnh. */
+export type CursorPatch = Partial<
+    Pick<View, "chaseEnabled" | "chaseChance" | "chaseMinS" | "chaseMaxS" | "chaseStillS" | "startleEnabled" | "webPullEnabled" | "webPullChance" | "cursorZonePct">
+>;

@@ -305,6 +305,15 @@
 .settings .minfo-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .settings .minfo .slider { max-width: 380px; }
 .settings .madd.over { background: var(--lime); }
+.settings .msection { margin-bottom: 8px; }
+.settings .group-desc { margin: -4px 0 14px; font-size: 12.5px; font-weight: 500; color: var(--muted); line-height: 1.5; }
+.settings .mgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.settings .mgrid .mslot { margin-bottom: 0; min-width: 0; }
+.settings .msection > .madd { margin-top: 2px; }
+.settings .mtag {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; background: var(--lime); border: 2px solid var(--ink);
+  border-radius: 999px; font-size: 10.5px; font-weight: 900; vertical-align: 1px;
+}
 
 /* ----- Kỹ năng ----- */
 .settings .walk-card {
@@ -457,3 +466,31 @@
   .settings .row-control { justify-content: flex-start; }
   .settings .row-control .slider { width: 100%; }
 }
+
+/* ===== Thẻ dạng dropdown (thu gọn / xổ ra) ===== */
+.settings .card-collapsible { overflow: hidden; }
+.settings .card-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  padding: 14px 20px; background: transparent; border: 0; color: inherit; font: inherit;
+  text-align: left; cursor: pointer;
+}
+.settings .card-toggle:hover { background: rgba(0, 0, 0, .035); }
+.settings .card-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.settings .card-toggle h3 { margin: 0; font-size: 16px; font-weight: 900; }
+.settings .card-chevron { flex: none; transition: transform .18s ease; }
+.settings .card-collapsible.open .card-chevron { transform: rotate(180deg); }
+.settings .card-collapsible.open .card-toggle { border-bottom: var(--bw) dashed var(--ink); }
+.settings .card-head-open { padding-top: 12px; }
+.settings .card-collapsible .card-head-open + .card-body { padding-top: 10px; }
+.settings .card-collapsible.open > .card-body:first-of-type { padding-top: 10px; }
+.settings .skills-reset { margin: 4px 0 24px; }
+.settings .skills-reset .btn.confirm { background: #ff5078; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .settings .card-chevron { transition: none; } }
+
+/* Hàng cỡ / xoay / lật trong ô ảnh của nhân vật */
+.settings .mrow { display: flex; align-items: center; gap: 10px; }
+.settings .mrow-label { flex: none; width: 36px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.settings .mrow .slider { flex: 1; min-width: 0; max-width: 344px; }
+.settings .mflip { padding: 4px 12px; font-size: 12.5px; }
+.settings .mflip.on { background: var(--lime); }
+.settings .mdrop img { transition: transform .15s ease-out; }

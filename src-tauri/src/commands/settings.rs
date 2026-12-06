@@ -6,7 +6,7 @@ use crate::sim::geometry::{apply_size, measure_size, put};
 use crate::models::ModelState;
 use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::sim::physics::{clamp, SurfaceMode};
-use crate::common::settings::{save, ActivityLevel, Insets};
+use crate::common::settings::{save, ActivityLevel, Insets, PullTuning, Saved};
 use crate::sim::PetState;
 use crate::skills::SpecialSkill;
 use serde::Serialize;
@@ -67,6 +67,18 @@ pub struct SettingsView {
     night_sleep: bool,
     night_start: u8,
     night_end: u8,
+    greet_enabled: bool,
+    greet_away_min: u16,
+    chase_enabled: bool,
+    chase_chance: u8,
+    chase_min_s: u16,
+    chase_max_s: u16,
+    chase_still_s: u16,
+    startle_enabled: bool,
+    web_pull_enabled: bool,
+    web_pull_chance: u8,
+    cursor_zone_pct: u8,
+    pull_tune: PullTuning,
 }
 
 #[tauri::command]
@@ -100,7 +112,111 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         night_sleep: s.night_sleep,
         night_start: s.night_start,
         night_end: s.night_end,
+        greet_enabled: s.greet_enabled,
+        greet_away_min: s.greet_away_min,
+        chase_enabled: s.chase_enabled,
+        chase_chance: s.chase_chance,
+        chase_min_s: s.chase_min_s,
+        chase_max_s: s.chase_max_s,
+        chase_still_s: s.chase_still_s,
+        startle_enabled: s.startle_enabled,
+        web_pull_enabled: s.web_pull_enabled,
+        web_pull_chance: s.web_pull_chance,
+        cursor_zone_pct: s.cursor_zone_pct,
+        pull_tune: s.pull_tune,
     }
+}
+
+/// Chào khi mở app / khi quay lại sau `away_min` phút không chạm (0 = không chào khi quay lại).
+#[tauri::command]
+pub fn set_greet_settings(app: AppHandle, state: State<PetState>, enabled: bool, away_min: u16) {
+    let mut s = state.0.lock().unwrap();
+    s.greet_enabled = enabled;
+    s.greet_away_min = away_min.min(GREET_AWAY_MIN_MAX);
+    if !enabled {
+        s.greet_at = None; // tắt thì bỏ lời chào đang chờ
+    }
+    save(&app, &s);
+}
+
+/// Con trỏ chuột: đuổi theo (công tắc, xác suất % mỗi lần hết thời gian nghỉ, thời gian đuổi tối đa),
+/// giật mình khi chuột lao tới, và tơ kéo con trỏ (chỉ có tác dụng khi kỹ năng là Đu tơ).
+#[tauri::command]
+pub fn set_cursor_settings(
+    app: AppHandle,
+    state: State<PetState>,
+    chase_enabled: bool,
+    chase_chance: u8,
+    chase_min_s: u16,
+    chase_max_s: u16,
+    chase_still_s: u16,
+    startle_enabled: bool,
+    web_pull_enabled: bool,
+    web_pull_chance: u8,
+    cursor_zone_pct: u8,
+    commit: bool,
+) {
+    let mut s = state.0.lock().unwrap();
+    s.chase_enabled = chase_enabled;
+    s.chase_chance = chase_chance.min(100);
+    s.chase_max_s = chase_max_s.clamp(CHASE_MAX_S_MIN, CHASE_MAX_S_MAX);
+    s.chase_min_s = chase_min_s.clamp(CHASE_MAX_S_MIN, s.chase_max_s); // min không vượt max
+    s.chase_still_s = chase_still_s.clamp(CHASE_STILL_S_MIN, CHASE_STILL_S_MAX);
+    s.startle_enabled = startle_enabled;
+    s.web_pull_enabled = web_pull_enabled;
+    s.web_pull_chance = web_pull_chance.min(100);
+    s.cursor_zone_pct = cursor_zone_pct.clamp(CURSOR_ZONE_PCT_MIN, 100);
+    if !chase_enabled {
+        s.chase = None; // tắt giữa chừng thì thôi đuổi (pet tự dừng ở tick kế tiếp)
+        if s.walk_dir != 0.0 && s.pull.is_none() {
+            s.walk_dir = 0.0;
+        }
+    }
+    // Kéo slider chỉ áp dụng ngay; ghi file khi thả tay (commit).
+    if commit {
+        save(&app, &s);
+    }
+}
+
+/// Chỉnh các thông số tơ kéo con trỏ (tốc độ, thời gian, độ nhạy giật, độ mạnh khi quăng...).
+/// Kéo slider chỉ áp dụng ngay; ghi file khi thả tay (`commit`). Trả về giá trị đã kẹp hợp lệ.
+#[tauri::command]
+pub fn set_pull_tuning(app: AppHandle, state: State<PetState>, tune: PullTuning, commit: bool) -> PullTuning {
+    let mut s = state.0.lock().unwrap();
+    s.pull_tune = tune.sanitized();
+    if commit {
+        save(&app, &s);
+    }
+    s.pull_tune
+}
+
+/// Khôi phục mặc định toàn bộ cài đặt của trang Kỹ năng: chạy theo con trỏ (kể cả thời gian chờ),
+/// giật mình, vùng chuột, đu/thả/bắn dây tơ, tơ kéo con trỏ và các thông số tinh chỉnh tơ kéo.
+/// Giữ nguyên kỹ năng đặc biệt đang chọn và kiểu dáng dây tơ của từng nhân vật.
+/// Mọi giá trị mặc định đều "bật" (trừ tơ kéo con trỏ) nên không cần huỷ hành động đang chạy,
+/// ngoại trừ tơ kéo con trỏ: đang kéo thì để kéo xong.
+#[tauri::command]
+pub fn reset_skill_settings(app: AppHandle, state: State<PetState>) {
+    let d = Saved::default();
+    let mut s = state.0.lock().unwrap();
+    s.web_swing_enabled = d.web_swing_enabled;
+    s.web_swing_chance = d.web_swing_chance;
+    s.ceiling_web_enabled = d.ceiling_web_enabled;
+    s.ceiling_web_chance = d.ceiling_web_chance;
+    s.ceiling_web_break_chance = d.ceiling_web_break_chance;
+    s.ceiling_edge_swing_enabled = d.ceiling_edge_swing_enabled;
+    s.ceiling_edge_swing_chance = d.ceiling_edge_swing_chance;
+    s.chase_enabled = d.chase_enabled;
+    s.chase_chance = d.chase_chance;
+    s.chase_min_s = d.chase_min_s;
+    s.chase_max_s = d.chase_max_s;
+    s.chase_still_s = d.chase_still_s;
+    s.startle_enabled = d.startle_enabled;
+    s.web_pull_enabled = d.web_pull_enabled;
+    s.web_pull_chance = d.web_pull_chance;
+    s.cursor_zone_pct = d.cursor_zone_pct;
+    s.pull_tune = d.pull_tune;
+    save(&app, &s);
 }
 
 /// Bật/tắt việc đáp lên mép cửa sổ đang mở. Tắt thì pet đang đứng trên cửa sổ sẽ rơi xuống sàn.

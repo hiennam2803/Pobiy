@@ -37,6 +37,52 @@ pub(crate) fn detect_kind(bytes: &[u8]) -> Option<FileKind> {
     }
 }
 
+/// 3 ô ảnh bổ sung (không đụng tới các ô cũ). Ảnh nào thiếu thì hành động tương ứng bị bỏ qua.
+/// Trong `models.json` và trên frontend chúng nằm chung trong map `extra` (khóa = `key()`).
+/// (Nhóm ăn / uống / gãi / vươn vai đã bỏ: động tác khi đứng yên giờ chỉ còn `idle_N.gif`.)
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum ExtraSlot {
+    /// Chào / vẫy tay (khi mở app, khi quay lại).
+    Wave,
+    /// Nhảy cẫng (cũng là một kiểu chào; sau này dùng cho nhắc việc).
+    Jump,
+    /// Chóng mặt: người dùng cầm pet rồi quay vòng tròn (hoặc gần tròn). Thiếu thì dùng ảnh sợ hãi.
+    Dizzy,
+}
+
+impl ExtraSlot {
+    pub(crate) const COUNT: usize = 3;
+    pub(crate) const ALL: [ExtraSlot; Self::COUNT] = [ExtraSlot::Wave, ExtraSlot::Jump, ExtraSlot::Dizzy];
+    /// Các ô được chọn ngẫu nhiên khi chào.
+    pub(crate) const GREET: [ExtraSlot; 2] = [ExtraSlot::Wave, ExtraSlot::Jump];
+
+    /// Khóa dùng trong JSON, header `x-slot` và tên file (`{key}.gif`).
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            ExtraSlot::Wave => "wave",
+            ExtraSlot::Jump => "jump",
+            ExtraSlot::Dizzy => "dizzy",
+        }
+    }
+
+    pub(crate) fn from_key(key: &str) -> Option<ExtraSlot> {
+        ExtraSlot::ALL.into_iter().find(|s| s.key() == key)
+    }
+
+    /// Vị trí trong `ExtraSlot::ALL` (dùng làm chỉ số cho `ModelFiles::extra`).
+    pub(crate) fn index(self) -> usize {
+        ExtraSlot::ALL.iter().position(|s| *s == self).unwrap_or(0)
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            ExtraSlot::Wave => "Chào / vẫy tay",
+            ExtraSlot::Jump => "Nhảy cẫng",
+            ExtraSlot::Dizzy => "Chóng mặt",
+        }
+    }
+}
+
 /// Một ô ảnh của model.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Slot {
@@ -47,16 +93,19 @@ pub(crate) enum Slot {
     Roll,
     Puzzled,
     Angry,
-    /// Sợ hãi: chạy khi người dùng nhấc/cầm pet lên.
+    /// Sợ hãi: chạy khi người dùng nhấc/cầm pet lên bình thường.
     Scare,
     /// Buồn ngủ: lâu không ai chạm vào pet.
     Drowsy,
     /// Ngủ: ban đêm.
     Sleep,
+    /// Ô bổ sung (chào, nhảy, chóng mặt).
+    Extra(ExtraSlot),
 }
 
 impl Slot {
-    /// `name` = idle_png | idle_gif | walk | roll | puzzled | angry | scare | drowsy | sleep; `index` chỉ cần cho idle_gif.
+    /// `name` = idle_png | idle_gif | walk | roll | puzzled | angry | scare | drowsy | sleep
+    /// | wave | jump | dizzy; `index` chỉ cần cho idle_gif.
     pub(crate) fn parse(name: &str, index: Option<u32>) -> Result<Slot, String> {
         match name {
             "idle_png" => Ok(Slot::IdlePng),
@@ -71,7 +120,9 @@ impl Slot {
             "scare" => Ok(Slot::Scare),
             "drowsy" => Ok(Slot::Drowsy),
             "sleep" => Ok(Slot::Sleep),
-            other => Err(format!("Ô ảnh không tồn tại: {other}")),
+            other => ExtraSlot::from_key(other)
+                .map(Slot::Extra)
+                .ok_or_else(|| format!("Ô ảnh không tồn tại: {other}")),
         }
     }
 
@@ -86,6 +137,7 @@ impl Slot {
             Slot::Scare => "scare.gif".into(),
             Slot::Drowsy => "drowsy.gif".into(),
             Slot::Sleep => "sleep.gif".into(),
+            Slot::Extra(e) => format!("{}.gif", e.key()),
         }
     }
 
@@ -107,6 +159,7 @@ impl Slot {
             Slot::Scare => "Sợ hãi".into(),
             Slot::Drowsy => "Buồn ngủ".into(),
             Slot::Sleep => "Ngủ".into(),
+            Slot::Extra(e) => e.label().into(),
         }
     }
 }

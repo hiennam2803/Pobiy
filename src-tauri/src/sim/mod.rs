@@ -1,6 +1,9 @@
 //! Trạng thái mô phỏng của pet (`Sim`) và các tiện ích dùng chung (random, lập lịch nghỉ, wake).
 
+pub(crate) mod actions;
 pub(crate) mod behavior;
+pub(crate) mod cursor;
+pub(crate) mod dizzy;
 pub(crate) mod geometry;
 pub(crate) mod perch;
 pub(crate) mod physics;
@@ -14,6 +17,8 @@ use crate::sim::geometry::Geo;
 use crate::sim::physics::{Body, Bounds, Config};
 use crate::sim::perch::Platform;
 use crate::common::settings::{ActivityLevel, Insets};
+use crate::sim::cursor::{Chase, CursorTrack, Pull};
+use crate::sim::dizzy::SpinTracker;
 use crate::sim::sleep::SleepStage;
 use crate::skills::swing::wall::WebSwing;
 use crate::skills::SpecialSkill;
@@ -33,6 +38,8 @@ pub(crate) struct Sim {
     pub(crate) dragging: bool,
     pub(crate) drag_offset: (f64, f64),
     pub(crate) samples: VecDeque<(Instant, f64, f64)>,
+    /// Theo dõi con trỏ lúc đang cầm pet: quay vòng tròn (hoặc gần tròn) → chóng mặt.
+    pub(crate) spin: SpinTracker,
     pub(crate) last_tick: Instant,
     // --- hành vi ---
     pub(crate) wander: bool, // luôn true: đi bộ luôn bật
@@ -63,6 +70,25 @@ pub(crate) struct Sim {
     pub(crate) sleep_stage: SleepStage,
     pub(crate) last_touch: Instant,  // lần cuối người dùng chạm vào pet
     pub(crate) sleep_checked_at: Instant,
+    // --- chào hỏi (mở app / quay lại) ---
+    pub(crate) greet_enabled: bool,
+    pub(crate) greet_away_min: u16,        // phút không chạm → chào khi quay lại (0 = tắt)
+    pub(crate) greet_at: Option<Instant>,  // đang chờ chào: sớm nhất lúc này (None = không chờ)
+    // --- con trỏ chuột: đuổi theo, giật mình, tơ kéo con trỏ ---
+    pub(crate) chase_enabled: bool,
+    pub(crate) chase_chance: u8,       // % mỗi lần hết thời gian nghỉ
+    pub(crate) chase_min_s: u16,
+    pub(crate) chase_still_s: u16,     // con trỏ đứng yên bao lâu (giây) thì nhân vật mới chạy lại gần
+    pub(crate) chase_max_s: u16,       // thời gian đuổi tối đa (giây)
+    pub(crate) startle_enabled: bool,
+    pub(crate) web_pull_enabled: bool, // chỉ có tác dụng khi kỹ năng là Đu tơ
+    pub(crate) web_pull_chance: u8,    // % mỗi lần đuổi tới nơi
+    pub(crate) cursor_zone_pct: u8,    // chỉ chạy lại gần/kéo con trỏ khi nó nằm trong vùng giữa này (% rộng và cao màn hình)
+    pub(crate) cursor: CursorTrack,
+    pub(crate) chase: Option<Chase>,
+    pub(crate) pull: Option<Pull>,
+    pub(crate) pull_tune: crate::common::settings::PullTuning, // thông số chỉnh được của tơ kéo con trỏ
+    pub(crate) startle_at: Option<Instant>,
     pub(crate) auto_pause: bool,   // cho phép tự ẩn khi toàn màn hình / khóa máy
     pub(crate) auto_paused: bool,  // đang tự ẩn vì lý do trên (khác `paused` của tray)
     pub(crate) paused: bool,  // pet đang ẩn trong tray
@@ -87,6 +113,7 @@ impl Sim {
             dragging: false,
             drag_offset: (0.0, 0.0),
             samples: VecDeque::new(),
+            spin: SpinTracker::default(),
             last_tick: Instant::now(),
             wander: true,
             skill: SpecialSkill::default(),
@@ -114,6 +141,23 @@ impl Sim {
             sleep_stage: SleepStage::Awake,
             last_touch: Instant::now(),
             sleep_checked_at: Instant::now(),
+            greet_enabled: true,
+            greet_away_min: GREET_AWAY_MIN_DEFAULT,
+            greet_at: None,
+            chase_enabled: true,
+            chase_chance: CHASE_CHANCE_DEFAULT,
+            chase_min_s: CHASE_MIN_S_DEFAULT,
+            chase_still_s: CHASE_STILL_S_DEFAULT,
+            chase_max_s: CHASE_MAX_S_DEFAULT,
+            startle_enabled: true,
+            web_pull_enabled: false,
+            web_pull_chance: WEB_PULL_CHANCE_DEFAULT,
+            cursor_zone_pct: CURSOR_ZONE_PCT_DEFAULT,
+            cursor: CursorTrack::default(),
+            chase: None,
+            pull: None,
+            pull_tune: crate::common::settings::PullTuning::default(),
+            startle_at: None,
             auto_pause: true,
             auto_paused: false,
             paused: false,
@@ -165,6 +209,7 @@ impl Sim {
         }
         self.swing = None;
         self.ceiling_web = None;
+        self.chase = None;
         self.platform = None; // rơi lại từ vị trí hiện tại (có thể đáp lại lên cửa sổ)
         self.body = Body::at(self.body.x, self.body.y, 0.0, 0.0);
         self.active = true;

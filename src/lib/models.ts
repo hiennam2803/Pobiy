@@ -3,6 +3,12 @@ import type { WebShape } from "./webStyle";
 
 // Kiểu dữ liệu khớp với `ModelView` / `ModelsView` / `IdleAction` trong src-tauri/src/models.rs.
 
+/** Xoay (độ, -180..180) và lật ngang của một ảnh (khớp `Look` bên Rust). */
+export interface Look {
+  rotation: number;
+  flip: boolean;
+}
+
 export interface ModelView {
   id: number;
   name: string;
@@ -20,6 +26,8 @@ export interface ModelView {
   idleWaitMinS: number;
   idleWaitMaxS: number;
   shuffle: boolean;
+  /** xoay/lật riêng từng ảnh; khóa = tên ô ảnh ("idle_png", "walk", "wave", "idle_1"...), thiếu = mặc định */
+  looks: Record<string, Look>;
   /** kiểu sợi tơ của model này */
   webColor: string;
   webThickness: number;
@@ -41,6 +49,10 @@ export interface ModelView {
   scare: string | null;
   drowsy: string | null;
   sleep: string | null;
+  /** scale riêng của 3 ảnh bổ sung; khóa thiếu = 100% */
+  extraScales: Partial<Record<ExtraKey, number>>;
+  /** đường dẫn các ảnh bổ sung ĐANG CÓ; model cũ → {} */
+  extra: Partial<Record<ExtraKey, string>>;
 }
 
 export interface ModelsView {
@@ -50,15 +62,56 @@ export interface ModelsView {
 }
 
 export interface IdleAction {
-  /** số thứ tự động tác, tính từ 1 (idle_N.gif) */
+  /** số thứ tự động tác, tính từ 1 (idle_N.gif); 0 khi là ảnh chào */
   number: number;
   durationMs: number;
+  /** khóa ảnh chào (wave / jump) khi đây là lời chào, không phải idle_N.gif */
+  extra?: ExtraKey;
 }
 
-export type SlotKind = "idle_png" | "idle_gif" | "walk" | "roll" | "puzzled" | "angry" | "scare" | "drowsy" | "sleep";
+/** 3 ô ảnh bổ sung (khớp `ExtraSlot` trong models/files.rs). */
+export type ExtraKey = "wave" | "jump" | "dizzy";
+
+export const EXTRA_KEYS: ExtraKey[] = ["wave", "jump", "dizzy"];
+
+export const EXTRA_LABELS: Record<ExtraKey, { label: string; hint: string }> = {
+  wave: {
+    label: "Chào / vẫy tay",
+    hint: "Phát khi mở ứng dụng và khi bạn quay lại sau một lúc không chạm. Nếu thiếu thì bỏ qua.",
+  },
+  jump: {
+    label: "Nhảy cẫng",
+    hint: "Cũng dùng để chào (chọn ngẫu nhiên giữa ảnh chào và nhảy cẫng nếu có cả hai). Nếu thiếu thì bỏ qua.",
+  },
+  dizzy: {
+    label: "Chóng mặt",
+    hint: "Phát khi bạn cầm nhân vật rồi quay vòng tròn (hoặc gần tròn) liên tục. Nếu thiếu, dùng ảnh Sợ hãi.",
+  },
+};
+
+export type SlotKind =
+  | "idle_png"
+  | "idle_gif"
+  | "walk"
+  | "roll"
+  | "puzzled"
+  | "angry"
+  | "scare"
+  | "drowsy"
+  | "sleep"
+  | ExtraKey;
 
 /** URL webview đọc được (asset protocol) của file trên đĩa; `rev` để không dùng ảnh cũ. */
 export const assetUrl = (path: string, rev: number) => `${convertFileSrc(path)}?v=${rev}`;
+
+export const NO_LOOK: Look = { rotation: 0, flip: false };
+
+/** Xoay/lật của ảnh `key` (khóa như trong `looks`). */
+export const lookOf = (m: Pick<ModelView, "looks">, key: string): Look => m.looks?.[key] ?? NO_LOOK;
+
+/** Giá trị CSS `transform` (lật trước, xoay sau); `undefined` khi không xoay, không lật. */
+export const lookTransform = (l: Look): string | undefined =>
+  l.rotation === 0 && !l.flip ? undefined : `rotate(${l.rotation}deg) scaleX(${l.flip ? -1 : 1})`;
 
 /** Phần thông số gửi lên Rust (`ModelConfig`). */
 export const toParams = (m: ModelView) => ({
@@ -78,10 +131,12 @@ export const toParams = (m: ModelView) => ({
   idleWaitMinS: m.idleWaitMinS,
   idleWaitMaxS: m.idleWaitMaxS,
   shuffle: m.shuffle,
+  looks: m.looks,
   webColor: m.webColor,
   webThickness: m.webThickness,
   webOpacity: m.webOpacity,
   webShape: m.webShape,
+  extraScales: m.extraScales,
 });
 
 /**

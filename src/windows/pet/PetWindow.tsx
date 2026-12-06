@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { assetUrl, type IdleAction, type ModelView } from "../../lib/models";
+import { assetUrl, lookOf, lookTransform, type IdleAction, type ModelView } from "../../lib/models";
 
 // Physics + hành vi + di chuyển cửa sổ chạy hoàn toàn trong Rust (src-tauri/src/lib.rs).
 // Frontend chỉ: hiển thị animation của model đang chọn (PNG/GIF do người chơi thả vào, xem
 // src-tauri/src/models.rs), xoay theo mặt bám, báo Rust khi bắt đầu/kết thúc kéo.
 
 type Surface = "floor" | "left" | "right" | "ceiling" | null;
-type Anim = "idle" | "roll" | "walk" | "swing" | "puzzled" | "angry" | "scare" | "drowsy" | "sleep";
+type Anim = "idle" | "roll" | "walk" | "swing" | "puzzled" | "angry" | "scare" | "dizzy" | "drowsy" | "sleep";
 
 // Góc xoay hình theo mặt đang bám (chân luôn hướng vào mặt bám)
 const SURFACE_ROTATION: Record<NonNullable<Surface>, number> = {
@@ -31,14 +31,17 @@ let playNonce = 0;
 const percentOf = (m: ModelView, animScale: number) =>
   Math.min(100, (100 * m.scale * animScale) / m.windowRatio);
 
+/** CSS transform xoay/lật riêng của ảnh `key` ("idle_png", "walk", "wave", "idle_2"...). */
+const tfOf = (m: ModelView, key: string) => lookTransform(lookOf(m, key));
+
 /** Ảnh căn đáy – giữa cửa sổ (CSS `.sprite img`) nên chân luôn chạm sàn/mặt bám. */
-function Pic(props: { src: string; percent: number; alt: string }) {
+function Pic(props: { src: string; percent: number; alt: string; tf?: string }) {
   return (
     <img
       src={props.src}
       alt={props.alt}
       draggable={false}
-      style={{ width: `${props.percent}%`, height: `${props.percent}%` }}
+      style={{ width: `${props.percent}%`, height: `${props.percent}%`, transform: props.tf }}
     />
   );
 }
@@ -51,15 +54,16 @@ function Still({ model }: { model: ModelView }) {
       src={assetUrl(model.idlePng, model.rev)}
       percent={percentOf(model, model.scaleIdle)}
       alt="POBIY"
+      tf={tfOf(model, "idle_png")}
     />
   );
 }
 
 /** GIF của một animation; thiếu GIF thì rơi về PNG đứng yên. */
-function AnimPic(props: { model: ModelView; path: string | null; scale: number; alt: string }) {
-  const { model, path, scale, alt } = props;
+function AnimPic(props: { model: ModelView; path: string | null; scale: number; alt: string; lookKey: string }) {
+  const { model, path, scale, alt, lookKey } = props;
   if (!path) return <Still model={model} />;
-  return <Pic src={assetUrl(path, model.rev)} percent={percentOf(model, scale)} alt={alt} />;
+  return <Pic src={assetUrl(path, model.rev)} percent={percentOf(model, scale)} alt={alt} tf={tfOf(model, lookKey)} />;
 }
 
 /** Sau chừng này (ms), GIF lặp mãi (ngủ/buồn ngủ) được đóng băng thành 1 khung hình. */
@@ -69,8 +73,8 @@ const FREEZE_MS = 6000;
  * GIF lặp vô tận (buồn ngủ/ngủ): chạy FREEZE_MS rồi chụp khung đang hiện vào canvas và gỡ ảnh động,
  * để WebView ngừng giải mã/vẽ lại liên tục suốt đêm (tiết kiệm CPU/GPU). Chụp lỗi thì cứ để GIF chạy.
  */
-function FrozenAnim(props: { model: ModelView; path: string | null; scale: number; alt: string }) {
-  const { model, path, scale, alt } = props;
+function FrozenAnim(props: { model: ModelView; path: string | null; scale: number; alt: string; lookKey: string }) {
+  const { model, path, scale, alt, lookKey } = props;
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState<ImageBitmap | null>(null);
@@ -108,7 +112,7 @@ function FrozenAnim(props: { model: ModelView; path: string | null; scale: numbe
 
   if (!src) return <Still model={model} />;
   const percent = percentOf(model, scale);
-  const style = { width: `${percent}%`, height: `${percent}%` };
+  const style = { width: `${percent}%`, height: `${percent}%`, transform: tfOf(model, lookKey) };
   return frame ? (
     <canvas ref={canvasRef} style={style} aria-label={alt} />
   ) : (
@@ -118,11 +122,12 @@ function FrozenAnim(props: { model: ModelView; path: string | null; scale: numbe
 
 /**
  * Đứng yên bằng PNG; hết thời gian chờ [min, max] giây thì Rust chọn `idle_N.gif` kế tiếp
- * (không lặp liền kề, túi xáo nếu bật), chạy đúng 1 vòng GIF rồi quay về PNG.
+ * (không lặp liền kề, túi xáo nếu bật) và giữ pet đứng yên đúng 1 vòng GIF, rồi quay về PNG.
+ * Rust trả `null` khi pet chưa đứng yên được (đang đi, bị kéo...) thì chờ lượt sau.
  * Model chưa có `idle_N.gif` nào thì chỉ đứng yên với PNG.
  */
 function IdleSprite({ model }: { model: ModelView }) {
-  const [playing, setPlaying] = useState<{ url: string; scale: number } | null>(null);
+  const [playing, setPlaying] = useState<{ url: string; scale: number; n: number } | null>(null);
   const latest = useRef(model);
   latest.current = model;
   const count = model.idleGifs.length;
@@ -157,7 +162,7 @@ function IdleSprite({ model }: { model: ModelView }) {
         img.src = url;
         await img.decode().catch(() => {});
         if (cancelled) return;
-        setPlaying({ url, scale: m.idleGifScales[action.number - 1] ?? 1 });
+        setPlaying({ url, scale: m.idleGifScales[action.number - 1] ?? 1, n: action.number });
         timer = window.setTimeout(wait, action.durationMs);
       } catch (e) {
         console.error("next_idle_action lỗi", e);
@@ -173,7 +178,7 @@ function IdleSprite({ model }: { model: ModelView }) {
   }, [model.id, model.rev, count, model.idleWaitMinS, model.idleWaitMaxS, model.shuffle]);
 
   if (playing) {
-    return <Pic src={playing.url} percent={percentOf(model, playing.scale)} alt="POBIY" />;
+    return <Pic src={playing.url} percent={percentOf(model, playing.scale)} alt="POBIY" tf={tfOf(model, `idle_${playing.n}`)} />;
   }
   return <Still model={model} />;
 }
@@ -185,20 +190,55 @@ export default function App() {
   const [model, setModel] = useState<ModelView | null>(null);
   const startP = useRef<Promise<unknown>>(Promise.resolve());
   // Đang bị cầm: Rust gửi "idle" lúc drag_start, ta đổi thành "scare" (nếu model có scare.gif).
+  // Cầm rồi quay vòng tròn: Rust gửi "dizzy" → chóng mặt; ngừng quay thì Rust gửi lại "idle" → về sợ hãi.
   const draggingRef = useRef(false);
   // Bấm (không kéo) → phản ứng: ngạc nhiên; bấm dồn dập ≥ 3 lần → tức giận.
   const press = useRef<{ x: number; y: number; timer: number; started: boolean } | null>(null);
   const clicks = useRef({ n: 0, last: 0 });
   const reactionTimer = useRef<number | undefined>(undefined);
   const [reaction, setReaction] = useState<{ kind: "puzzled" | "angry"; key: number } | null>(null);
+  // Lời chào (vẫy tay / nhảy cẫng) do Rust quyết định thời điểm; chỉ hiện khi anim = idle.
+  const [greeting, setGreeting] = useState<{ url: string; scale: number; key: string } | null>(null);
+  const greetTimer = useRef<number | undefined>(undefined);
+  const greetRef = useRef<(a: IdleAction) => void>(() => {});
+  const startleRef = useRef<() => void>(() => {});
   const modelRef = useRef<ModelView | null>(null);
   modelRef.current = model;
   const heldAnim = (): Anim => (modelRef.current?.scare ? "scare" : "idle");
 
+  const clearGreeting = () => {
+    window.clearTimeout(greetTimer.current);
+    setGreeting(null);
+  };
+  greetRef.current = async (a) => {
+    const m = modelRef.current;
+    const path = a.extra ? m?.extra?.[a.extra] : undefined;
+    if (!m || !a.extra || !path || draggingRef.current) return;
+    const url = `${assetUrl(path, m.rev)}&n=${++playNonce}`;
+    // Giải mã trước để GIF chạy từ frame đầu, không chớp trắng (giống IdleSprite).
+    const img = new Image();
+    img.src = url;
+    await img.decode().catch(() => {});
+    if (draggingRef.current) return;
+    window.clearTimeout(greetTimer.current);
+    setGreeting({ url, scale: modelRef.current?.extraScales?.[a.extra] ?? 1, key: a.extra });
+    greetTimer.current = window.setTimeout(() => setGreeting(null), a.durationMs);
+  };
+
   // Nạp trước ảnh của model để lúc đổi trạng thái không bị chớp trắng
   useEffect(() => {
     if (!model) return;
-    [model.idlePng, model.walk, model.roll, model.puzzled, model.angry, model.scare, model.drowsy, model.sleep].forEach((path) => {
+    [
+      model.idlePng,
+      model.walk,
+      model.roll,
+      model.puzzled,
+      model.angry,
+      model.scare,
+      model.drowsy,
+      model.sleep,
+      ...Object.values(model.extra ?? {}),
+    ].forEach((path) => {
       if (path) new Image().src = assetUrl(path, model.rev);
     });
   }, [model]);
@@ -214,23 +254,35 @@ export default function App() {
         .catch((e) => console.error("get_current_model lỗi", e));
     (async () => {
       const u1 = await listen<Surface>("pet-surface", (e) => setSurface(e.payload));
-      const u2 = await listen<Anim>("pet-anim", (e) =>
-        setAnim(draggingRef.current && e.payload === "idle" ? heldAnim() : e.payload),
-      );
+      const u2 = await listen<Anim>("pet-anim", (e) => {
+        if (e.payload !== "idle") clearGreeting(); // đổi sang animation khác thì thôi chào
+        if (e.payload === "dizzy") {
+          // Chóng mặt chỉ có nghĩa khi đang bị cầm (sự kiện đến muộn sau khi buông thì bỏ).
+          // Model không có dizzy.gif thì giữ nguyên ảnh đang bị cầm (sợ hãi).
+          if (draggingRef.current) setAnim(modelRef.current?.extra?.dizzy ? "dizzy" : heldAnim());
+          return;
+        }
+        setAnim(draggingRef.current && e.payload === "idle" ? heldAnim() : e.payload);
+      });
       // Cài đặt đổi model/thông số → cập nhật ngay, không cần khởi động lại
       const u3 = await listen("models-changed", () => void loadModel());
+      const u4 = await listen<IdleAction>("pet-greet", (e) => void greetRef.current(e.payload));
+      const u5 = await listen("pet-startle", () => startleRef.current());
       if (cancelled) {
         u1();
         u2();
         u3();
+        u4();
+        u5();
         return;
       }
-      unlistens.push(u1, u2, u3);
+      unlistens.push(u1, u2, u3, u4, u5);
       await loadModel();
       await invoke("pet_ready").catch((e) => console.error("pet_ready lỗi", e));
     })();
     return () => {
       cancelled = true;
+      window.clearTimeout(greetTimer.current);
       unlistens.forEach((u) => u());
     };
   }, []);
@@ -246,6 +298,7 @@ export default function App() {
     p.started = true;
     window.clearTimeout(p.timer);
     clearReaction();
+    clearGreeting();
     draggingRef.current = true;
     setDragging(true);
     setAnim(heldAnim());
@@ -267,10 +320,21 @@ export default function App() {
       .then((ok) => {
         if (!ok) return;
         window.clearTimeout(reactionTimer.current);
+        clearGreeting();
         setReaction({ kind, key: now });
         reactionTimer.current = window.setTimeout(() => setReaction(null), ms);
       })
       .catch(() => {});
+  };
+
+  // Chuột lao nhanh về phía pet: Rust đã dừng pet, ở đây phát ảnh ngạc nhiên một lúc (nếu model có).
+  startleRef.current = () => {
+    const m = modelRef.current;
+    if (!m?.puzzled || draggingRef.current) return;
+    window.clearTimeout(reactionTimer.current);
+    clearGreeting();
+    setReaction({ kind: "puzzled", key: Date.now() });
+    reactionTimer.current = window.setTimeout(() => setReaction(null), 1500);
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -328,7 +392,11 @@ export default function App() {
           transform: `rotate(${anim === "swing" ? 180 : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg)`,
         }}
       >
-        {model && anim === "idle" && !reaction && <IdleSprite model={model} />}
+        {model && anim === "idle" && !reaction && greeting && (
+          // chào khi mở app / quay lại: một vòng GIF rồi về PNG
+          <Pic src={greeting.url} percent={percentOf(model, greeting.scale)} alt="POBIY chào" tf={tfOf(model, greeting.key)} />
+        )}
+        {model && anim === "idle" && !reaction && !greeting && <IdleSprite model={model} />}
         {model && anim === "idle" && reaction && (
           // phản ứng khi bị bấm; vẫn xoay theo mặt đang bám
           <AnimPic
@@ -337,20 +405,31 @@ export default function App() {
             path={reaction.kind === "angry" ? model.angry : model.puzzled}
             scale={reaction.kind === "angry" ? model.scaleAngry : model.scalePuzzled}
             alt="POBIY"
+            lookKey={reaction.kind}
           />
         )}
         {model && (anim === "walk" || anim === "swing") && (
           // đi bộ và đu tơ dùng chung GIF đi; chưa có thì đứng yên bằng PNG
-          <AnimPic model={model} path={model.walk} scale={model.scaleWalk} alt="POBIY" />
+          <AnimPic model={model} path={model.walk} scale={model.scaleWalk} alt="POBIY" lookKey="walk" />
         )}
         {model && anim === "roll" && (
-          <AnimPic model={model} path={model.roll} scale={model.scaleRoll} alt="POBIY" />
+          <AnimPic model={model} path={model.roll} scale={model.scaleRoll} alt="POBIY" lookKey="roll" />
         )}
         {model && anim === "puzzled" && (
-          <AnimPic model={model} path={model.puzzled} scale={model.scalePuzzled} alt="POBIY ngạc nhiên" />
+          <AnimPic model={model} path={model.puzzled} scale={model.scalePuzzled} alt="POBIY ngạc nhiên" lookKey="puzzled" />
         )}
         {model && anim === "scare" && (
-          <AnimPic model={model} path={model.scare} scale={model.scaleScare} alt="POBIY sợ hãi" />
+          <AnimPic model={model} path={model.scare} scale={model.scaleScare} alt="POBIY sợ hãi" lookKey="scare" />
+        )}
+        {model && anim === "dizzy" && (
+          // cầm rồi quay vòng tròn; thiếu dizzy.gif thì AnimPic rơi về PNG đứng yên
+          <AnimPic
+            model={model}
+            path={model.extra?.dizzy ?? null}
+            scale={model.extraScales?.dizzy ?? 1}
+            alt="POBIY chóng mặt"
+            lookKey="dizzy"
+          />
         )}
         {model && anim === "drowsy" && (
           // thiếu drowsy.gif thì dùng sleep.gif; không có nữa thì AnimPic rơi về PNG đứng yên
@@ -359,13 +438,14 @@ export default function App() {
             path={model.drowsy ?? model.sleep}
             scale={model.drowsy ? model.scaleDrowsy : model.scaleSleep}
             alt="POBIY buồn ngủ"
+            lookKey={model.drowsy ? "drowsy" : "sleep"}
           />
         )}
         {model && anim === "sleep" && (
-          <FrozenAnim model={model} path={model.sleep} scale={model.scaleSleep} alt="POBIY ngủ" />
+          <FrozenAnim model={model} path={model.sleep} scale={model.scaleSleep} alt="POBIY ngủ" lookKey="sleep" />
         )}
         {model && anim === "angry" && (
-          <AnimPic model={model} path={model.angry} scale={model.scaleAngry} alt="POBIY tức giận" />
+          <AnimPic model={model} path={model.angry} scale={model.scaleAngry} alt="POBIY tức giận" lookKey="angry" />
         )}
       </div>
     </div>

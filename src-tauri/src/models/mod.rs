@@ -2,7 +2,8 @@
 //!
 //! Mỗi model gồm (CHỈ PNG và GIF):
 //! `idle.png` (bắt buộc), `idle_1.gif`, `idle_2.gif`... (động tác đứng yên, đánh số liên tục),
-//! `walk.gif`, `roll.gif`, `puzzled.gif`, `angry.gif`, `scare.gif`, `drowsy.gif`, `sleep.gif`.
+//! `walk.gif`, `roll.gif`, `puzzled.gif`, `angry.gif`, `scare.gif`, `drowsy.gif`, `sleep.gif`,
+//! và 3 ảnh bổ sung `wave/jump/dizzy.gif` (map `extra`, đều tùy chọn).
 //! Module này không đụng tới cửa sổ; chỉ `init` dùng `AppHandle` để tìm thư mục cấu hình.
 //!
 //! - `files`  loại file, ô ảnh (`Slot`), kiểm tra file thả vào, thời lượng GIF
@@ -13,8 +14,8 @@ mod files;
 pub(crate) mod select;
 
 use crate::common::config::SIZE_MIN;
-use crate::models::select::{pick_weighted, IdlePicker};
-pub(crate) use files::Slot;
+use crate::models::select::{pick_one, pick_weighted, IdlePicker};
+pub(crate) use files::{ExtraSlot, Slot};
 use files::{gif_duration_ms, validate_upload, GIF_FALLBACK_MS, GIF_MAX_MS, GIF_MIN_MS};
 use crate::skills::swing::style::{
     fix_opacity, fix_thickness, normalize_hex, WebPaint, WebShape, COLOR_DEFAULT, OPACITY_DEFAULT,
@@ -22,6 +23,7 @@ use crate::skills::swing::style::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     fs,
     path::PathBuf,
     sync::Mutex,
@@ -86,6 +88,46 @@ pub struct ModelConfig {
     pub(crate) web_thickness: f64,
     pub(crate) web_opacity: f64,
     pub(crate) web_shape: WebShape,
+    /// Scale riêng của 3 ảnh bổ sung, khóa = `ExtraSlot::key()` ("wave", "jump", "dizzy").
+    /// Khóa của ảnh đã bỏ ("eat"...) trong file cũ sẽ bị loại khi `sanitize`.
+    /// Thưa: khóa thiếu = 100%. File `models.json` cũ không có trường này vẫn đọc được.
+    #[serde(default)]
+    pub(crate) extra_scales: BTreeMap<String, f64>,
+    /// Xoay / lật riêng của từng ảnh, khóa = tên ô ảnh: "idle_png", "walk", "roll", "puzzled", "angry",
+    /// "scare", "drowsy", "sleep", "wave", "jump", "dizzy" và "idle_1", "idle_2"... cho `idle_N.gif`.
+    /// Thưa: khóa thiếu = không xoay, không lật. File `models.json` cũ không có trường này vẫn đọc được.
+    #[serde(default)]
+    pub(crate) looks: BTreeMap<String, Look>,
+}
+
+/// Xoay (độ, -180..180, dương = theo chiều kim đồng hồ) và lật ngang của một ảnh.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Look {
+    pub(crate) rotation: f64,
+    pub(crate) flip: bool,
+}
+
+/// Giới hạn góc xoay (độ).
+pub(crate) const ROTATION_MAX: f64 = 180.0;
+
+/// Các khóa ô ảnh cố định (ngoài `idle_N`) được phép có trong `looks`.
+const LOOK_KEYS: [&str; 11] = [
+    "idle_png", "walk", "roll", "puzzled", "angry", "scare", "drowsy", "sleep", "wave", "jump", "dizzy",
+];
+
+/// Hệ số nới cửa sổ để ảnh vuông xoay `deg` độ không bị cắt góc (1 khi xoay bội số của 90°, tối đa √2).
+pub(crate) fn rotation_factor(deg: f64) -> f64 {
+    let r = deg.to_radians();
+    (r.sin().abs() + r.cos().abs()).max(1.0)
+}
+
+fn look_key_valid(key: &str, idle_count: usize) -> bool {
+    LOOK_KEYS.contains(&key)
+        || key
+            .strip_prefix("idle_")
+            .and_then(|n| n.parse::<usize>().ok())
+            .is_some_and(|n| (1..=idle_count).contains(&n))
 }
 
 impl Default for ModelConfig {
@@ -111,6 +153,8 @@ impl Default for ModelConfig {
             web_thickness: THICKNESS_DEFAULT,
             web_opacity: OPACITY_DEFAULT,
             web_shape: WebShape::default(),
+            extra_scales: BTreeMap::new(),
+            looks: BTreeMap::new(),
         }
     }
 }
@@ -160,6 +204,31 @@ impl ModelConfig {
         self.web_color = normalize_hex(&self.web_color);
         self.web_thickness = fix_thickness(self.web_thickness);
         self.web_opacity = fix_opacity(self.web_opacity);
+        // chỉ giữ khóa của ảnh có thật, ép góc xoay về khoảng hợp lệ, bỏ mục mặc định cho gọn file
+        self.looks.retain(|k, _| look_key_valid(k, idle_count));
+        for l in self.looks.values_mut() {
+            l.rotation = if l.rotation.is_finite() {
+                l.rotation.clamp(-ROTATION_MAX, ROTATION_MAX).round()
+            } else {
+                0.0
+            };
+        }
+        self.looks.retain(|_, l| *l != Look::default());
+        // chỉ giữ khóa của ô bổ sung có thật; giá trị ép về khoảng hợp lệ
+        self.extra_scales.retain(|k, _| ExtraSlot::from_key(k).is_some());
+        for v in self.extra_scales.values_mut() {
+            *v = fix_scale(*v);
+        }
+    }
+
+    /// Xoay / lật của ảnh `key` (mặc định: không xoay, không lật).
+    pub(crate) fn look(&self, key: &str) -> Look {
+        self.looks.get(key).copied().unwrap_or_default()
+    }
+
+    /// Scale riêng của một ảnh bổ sung (mặc định 100%).
+    pub(crate) fn extra_scale(&self, slot: ExtraSlot) -> f64 {
+        self.extra_scales.get(slot.key()).copied().unwrap_or(1.0)
     }
 
     /// Bộ thông số vẽ sợi tơ của model này.
@@ -186,34 +255,31 @@ struct ModelFiles {
     has_scare: bool,
     has_drowsy: bool,
     has_sleep: bool,
+    /// Ảnh bổ sung nào đang có (chỉ số theo `ExtraSlot::index`).
+    extra: [bool; ExtraSlot::COUNT],
 }
 
 /// Scale tổng lớn nhất trong các hình model thật sự dùng (PNG luôn tính vì là hình dự phòng).
 fn max_total_scale(c: &ModelConfig, f: &ModelFiles) -> f64 {
-    let mut m = c.scale_idle;
-    if f.has_walk {
-        m = m.max(c.scale_walk);
+    // Mỗi ảnh chiếm scale × hệ số nới theo góc xoay riêng của nó.
+    let mut m = c.scale_idle * rotation_factor(c.look("idle_png").rotation);
+    let mut take = |present: bool, scale: f64, key: &str| {
+        if present {
+            m = m.max(scale * rotation_factor(c.look(key).rotation));
+        }
+    };
+    take(f.has_walk, c.scale_walk, "walk");
+    take(f.has_roll, c.scale_roll, "roll");
+    take(f.has_puzzled, c.scale_puzzled, "puzzled");
+    take(f.has_angry, c.scale_angry, "angry");
+    take(f.has_scare, c.scale_scare, "scare");
+    take(f.has_drowsy, c.scale_drowsy, "drowsy");
+    take(f.has_sleep, c.scale_sleep, "sleep");
+    for (i, s) in c.idle_gif_scales.iter().take(f.idle_count).enumerate() {
+        take(true, *s, &format!("idle_{}", i + 1));
     }
-    if f.has_roll {
-        m = m.max(c.scale_roll);
-    }
-    if f.has_puzzled {
-        m = m.max(c.scale_puzzled);
-    }
-    if f.has_angry {
-        m = m.max(c.scale_angry);
-    }
-    if f.has_scare {
-        m = m.max(c.scale_scare);
-    }
-    if f.has_drowsy {
-        m = m.max(c.scale_drowsy);
-    }
-    if f.has_sleep {
-        m = m.max(c.scale_sleep);
-    }
-    for s in c.idle_gif_scales.iter().take(f.idle_count) {
-        m = m.max(*s);
+    for slot in ExtraSlot::ALL {
+        take(f.extra[slot.index()], c.extra_scale(slot), slot.key());
     }
     c.scale * m
 }
@@ -241,6 +307,8 @@ pub struct ModelView {
     pub(crate) scare: Option<String>,
     pub(crate) drowsy: Option<String>,
     pub(crate) sleep: Option<String>,
+    /// Đường dẫn các ảnh bổ sung ĐANG CÓ (khóa = `ExtraSlot::key()`); model cũ → map rỗng.
+    pub(crate) extra: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -251,12 +319,15 @@ pub struct ModelsView {
     pub(crate) max_file_mb: usize,
 }
 
-/// Động tác đứng yên được chọn: số thứ tự (1-based) và thời lượng một vòng GIF.
-#[derive(Serialize)]
+/// Động tác được chọn: `idle_N.gif` (số thứ tự 1-based) hoặc ảnh chào (`extra` = khóa,
+/// `number` = 0), kèm thời lượng một vòng GIF.
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct IdleAction {
     pub(crate) number: u32,
     pub(crate) duration_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) extra: Option<String>,
 }
 
 // ---------------- Kho model ----------------
@@ -426,6 +497,7 @@ impl ModelStore {
             has_scare: dir.join(Slot::Scare.file_name()).is_file(),
             has_drowsy: dir.join(Slot::Drowsy.file_name()).is_file(),
             has_sleep: dir.join(Slot::Sleep.file_name()).is_file(),
+            extra: ExtraSlot::ALL.map(|e| dir.join(Slot::Extra(e).file_name()).is_file()),
         }
     }
 
@@ -578,6 +650,13 @@ impl ModelStore {
                     if k - 1 < c.idle_gif_scales.len() {
                         c.idle_gif_scales.remove(k - 1);
                     }
+                    // đánh số lại xoay/lật của các động tác phía sau cùng với file
+                    c.looks.remove(&format!("idle_{k}"));
+                    for j in (k + 1)..=count {
+                        if let Some(l) = c.looks.remove(&format!("idle_{j}")) {
+                            c.looks.insert(format!("idle_{}", j - 1), l);
+                        }
+                    }
                 }
             }
             _ => {
@@ -611,6 +690,21 @@ impl ModelStore {
     }
 
     // ----- chọn động tác đứng yên -----
+    /// Thời lượng một vòng GIF (ms) của file `path`, có giới hạn an toàn.
+    fn gif_ms(path: &std::path::Path) -> u64 {
+        fs::read(path)
+            .ok()
+            .and_then(|b| gif_duration_ms(&b))
+            .unwrap_or(GIF_FALLBACK_MS)
+            .clamp(GIF_MIN_MS, GIF_MAX_MS)
+    }
+
+    /// Hành động chạy ảnh bổ sung `slot` của model `id` (một vòng GIF).
+    fn extra_action(&self, id: u32, slot: ExtraSlot) -> IdleAction {
+        let path = self.model_dir(id).join(Slot::Extra(slot).file_name());
+        IdleAction { number: 0, duration_ms: Self::gif_ms(&path), extra: Some(slot.key().to_string()) }
+    }
+
     /// Chọn `idle_N.gif` kế tiếp cho model hiện tại (không lặp liền kề, túi xáo nếu bật)
     /// kèm thời lượng một vòng GIF. `None` nếu model chưa có động tác nào.
     pub(crate) fn next_idle(&mut self) -> Option<IdleAction> {
@@ -625,12 +719,19 @@ impl ModelStore {
         let index = self.picker.pick(count, shuffle, r)?;
         let number = index as u32 + 1;
         let path = self.model_dir(id).join(Slot::IdleGif(number).file_name());
-        let duration_ms = fs::read(path)
-            .ok()
-            .and_then(|b| gif_duration_ms(&b))
-            .unwrap_or(GIF_FALLBACK_MS)
-            .clamp(GIF_MIN_MS, GIF_MAX_MS);
-        Some(IdleAction { number, duration_ms })
+        Some(IdleAction { number, duration_ms: Self::gif_ms(&path), extra: None })
+    }
+
+    /// Chọn ngẫu nhiên một ảnh chào (`wave`/`jump`) trong số những ảnh model hiện tại đang có.
+    /// `None` nếu model không có ảnh nào → bỏ qua lời chào.
+    pub(crate) fn greet_pick(&mut self) -> Option<IdleAction> {
+        let id = self.current?;
+        let files = self.scan(id);
+        let avail: Vec<ExtraSlot> =
+            ExtraSlot::GREET.into_iter().filter(|s| files.extra[s.index()]).collect();
+        let r = self.rnd();
+        let slot = *avail.get(pick_one(avail.len(), r)?)?;
+        Some(self.extra_action(id, slot))
     }
 
     // ----- gửi sang frontend -----
@@ -664,6 +765,11 @@ impl ModelStore {
             scare: files.has_scare.then(|| path(Slot::Scare)),
             drowsy: files.has_drowsy.then(|| path(Slot::Drowsy)),
             sleep: files.has_sleep.then(|| path(Slot::Sleep)),
+            extra: ExtraSlot::ALL
+                .into_iter()
+                .filter(|e| files.extra[e.index()])
+                .map(|e| (e.key().to_string(), path(Slot::Extra(e))))
+                .collect(),
         }
     }
 }

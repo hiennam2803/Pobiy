@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
     assetUrl,
     chanceOf,
     displayModelName,
+    EXTRA_LABELS,
     formatPercent,
+    lookOf,
+    lookTransform,
     toParams,
+    type ExtraKey,
+    type Look,
     type ModelView,
     type ModelsView,
     type SlotKind,
@@ -23,16 +28,21 @@ const WAIT_MAX_S = 600;
 interface SlotCardProps {
     label: string;
     hint?: string;
+    /** nhãn nhỏ cạnh tên ô, ví dụ "Bắt buộc" */
+    badge?: string;
     kind: "png" | "gif";
     src: string | null;
     scale: number;
+    /** xoay / lật riêng của ảnh này */
+    look: Look;
     onFile: (file: File) => void;
     onRemove?: () => void;
     onScale: (scale: number, commit: boolean) => void;
+    onLook: (look: Look, commit: boolean) => void;
 }
 
 /** Một ô ảnh: kéo-thả hoặc bấm chọn file, xem trước chạy ngay, scale riêng, nút xóa ảnh. */
-function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: SlotCardProps) {
+function SlotCard({ label, hint, badge, kind, src, scale, look, onFile, onRemove, onScale, onLook }: SlotCardProps) {
     const [over, setOver] = useState(false);
     const input = useRef<HTMLInputElement>(null);
     const pct = Math.round(scale * 100);
@@ -68,7 +78,7 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
                 }}
             >
                 {src ? (
-                    <img src={src} alt={label} draggable={false} />
+                    <img src={src} alt={label} draggable={false} style={{ transform: lookTransform(look) }} />
                 ) : (
                     <span>
                         <Icon name="plus" size={20} />
@@ -78,7 +88,10 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
             </div>
             <div className="minfo">
                 <div className="minfo-top">
-                    <b>{label}</b>
+                    <b>
+                        {label}
+                        {badge && <span className="mtag">{badge}</span>}
+                    </b>
                     {src && onRemove && (
                         <button className="link danger" onClick={onRemove}>
                             Xóa ảnh
@@ -86,16 +99,45 @@ function SlotCard({ label, hint, kind, src, scale, onFile, onRemove, onScale }: 
                     )}
                 </div>
                 {hint && <span className="row-hint">{hint}</span>}
-                <Slider
-                    label={`Cỡ ảnh ${label}`}
-                    min={SCALE_MIN_PCT}
-                    max={SCALE_MAX_PCT}
-                    step={5}
-                    unit="%"
-                    value={pct}
-                    disabled={!src}
-                    onChange={(v, commit) => onScale(v / 100, commit)}
-                />
+                <div className="mrow">
+                    <span className="mrow-label">Cỡ</span>
+                    <Slider
+                        label={`Cỡ ảnh ${label}`}
+                        min={SCALE_MIN_PCT}
+                        max={SCALE_MAX_PCT}
+                        step={5}
+                        unit="%"
+                        value={pct}
+                        disabled={!src}
+                        onChange={(v, commit) => onScale(v / 100, commit)}
+                    />
+                </div>
+                <div className="mrow">
+                    <span className="mrow-label">Xoay</span>
+                    <Slider
+                        label={`Xoay ảnh ${label}`}
+                        min={-180}
+                        max={180}
+                        step={5}
+                        unit="°"
+                        value={look.rotation}
+                        disabled={!src}
+                        onChange={(v, commit) => onLook({ ...look, rotation: v }, commit)}
+                    />
+                </div>
+                <div className="mrow">
+                    <span className="mrow-label">Lật</span>
+                    <button
+                        type="button"
+                        className={`btn mflip${look.flip ? " on" : ""}`}
+                        aria-pressed={look.flip}
+                        disabled={!src}
+                        title="Lật ngang ảnh (soi gương trái – phải)"
+                        onClick={() => onLook({ ...look, flip: !look.flip }, true)}
+                    >
+                        {look.flip ? "Đã lật ngang" : "Lật ngang"}
+                    </button>
+                </div>
             </div>
             <input
                 ref={input}
@@ -148,6 +190,17 @@ function AddIdle({ onFile }: { onFile: (file: File) => void }) {
                 }}
             />
         </>
+    );
+}
+
+/** Một nhóm trên trang: tiêu đề, mô tả ngắn một dòng rồi tới nội dung. */
+function Section({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
+    return (
+        <section className="msection">
+            <h2 className="group-title">{title}</h2>
+            {desc && <p className="group-desc">{desc}</p>}
+            {children}
+        </section>
     );
 }
 
@@ -256,6 +309,10 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
         invoke("update_model", { params: toParams(next), commit }).catch((e) => setError(String(e)));
     };
 
+    /** Đổi xoay/lật của ảnh `key` (tên ô ảnh: "walk", "wave", "idle_2"...). */
+    const patchLook = (m: ModelView, key: string, look: Look, commit: boolean) =>
+        patch(m, { looks: { ...m.looks, [key]: look } }, commit);
+
     const addModel = () =>
         run(async () => {
             const view = await invoke<ModelsView>("add_model");
@@ -274,6 +331,7 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
 
     const chance = model ? chanceOf(data.models, model.id) : null;
     const nextIdle = model ? model.idleGifs.length + 1 : 1;
+    const hasIdle = !!model && model.idleGifs.length > 0;
 
     const slotProps = (
         m: ModelView,
@@ -283,9 +341,26 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
     ) => ({
         src: url(m, path),
         scale: m[scaleKey],
+        look: lookOf(m, slot),
         onFile: (f: File) => void upload(m, slot, f),
         onRemove: () => void removeFile(m, slot),
         onScale: (v: number, commit: boolean) => patch(m, { [scaleKey]: v } as Partial<ModelView>, commit),
+        onLook: (l: Look, commit: boolean) => patchLook(m, slot, l, commit),
+    });
+
+    /** Ô ảnh bổ sung (chào, nhảy, chóng mặt): scale lưu trong map `extraScales`. */
+    const extraProps = (m: ModelView, key: ExtraKey) => ({
+        label: EXTRA_LABELS[key].label,
+        hint: EXTRA_LABELS[key].hint,
+        kind: "gif" as const,
+        src: url(m, m.extra?.[key] ?? null),
+        scale: m.extraScales?.[key] ?? 1,
+        look: lookOf(m, key),
+        onFile: (f: File) => void upload(m, key, f),
+        onRemove: () => void removeFile(m, key),
+        onScale: (v: number, commit: boolean) =>
+            patch(m, { extraScales: { ...m.extraScales, [key]: v } }, commit),
+        onLook: (l: Look, commit: boolean) => patchLook(m, key, l, commit),
     });
 
     return (
@@ -377,6 +452,10 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                         </Row>
                     </Card>
 
+                    <Section
+                        title="Xuất hiện và kích thước"
+                        desc="Tần suất nhân vật này được chọn và cỡ hiển thị trên màn hình."
+                    >
                     <Card
                         title="Cơ hội xuất hiện"
                         desc={'Ứng dụng chọn nhân vật ngẫu nhiên khi khởi động hoặc khi bạn chọn “Hiện POBIY” từ biểu tượng cạnh đồng hồ. Mức ưu tiên càng cao, nhân vật càng dễ xuất hiện. Đặt về 0 để không chọn nhân vật này; nếu tất cả đều bằng 0, các nhân vật có ảnh PNG đứng yên sẽ có cơ hội như nhau.'}
@@ -423,119 +502,170 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                         </Row>
                     </Card>
 
-                    <h2 className="group-title">Ảnh đứng yên</h2>
-                    <SlotCard
-                        label="Đứng yên (PNG)"
-                        hint="Cần có ảnh này để sử dụng nhân vật. Ảnh PNG cũng được dùng khi thiếu ảnh động."
-                        kind="png"
-                        {...slotProps(model, "idle_png", model.idlePng, "scaleIdle")}
-                    />
+                    </Section>
 
-                    <h2 className="group-title">Ảnh động khi đứng yên</h2>
-                    {model.idleGifs.map((path, i) => (
-                        <SlotCard
-                            key={`${model.id}-${i}`}
-                            label={`Ảnh động ${i + 1}`}
-                            kind="gif"
-                            src={url(model, path)}
-                            scale={model.idleGifScales[i] ?? 1}
-                            onFile={(f) => void upload(model, "idle_gif", f, i + 1)}
-                            onRemove={() => void removeFile(model, "idle_gif", i + 1)}
-                            onScale={(v, commit) =>
-                                patch(
-                                    model,
-                                    { idleGifScales: model.idleGifScales.map((s, j) => (j === i ? v : s)) },
-                                    commit,
-                                )
-                            }
-                        />
-                    ))}
-                    <AddIdle onFile={(f) => void upload(model, "idle_gif", f, nextIdle)} />
-                    <Card desc="Mỗi ảnh động phát một lượt rồi quay lại ảnh đứng yên. Khi xóa một ảnh, các ảnh còn lại sẽ tự được đánh số lại.">
-                        <Row label="Thời gian nghỉ giữa các ảnh động" hint="Thời gian chờ sẽ được chọn ngẫu nhiên trong khoảng đã đặt.">
-                            <span className="inline">
-                                <NumberField
-                                    label="Chờ tối thiểu (giây)"
-                                    min={WAIT_MIN_S}
-                                    max={WAIT_MAX_S}
-                                    step={0.5}
-                                    decimals={1}
-                                    value={model.idleWaitMinS}
-                                    onCommit={(lo) =>
-                                        patch(model, { idleWaitMinS: lo, idleWaitMaxS: Math.max(model.idleWaitMaxS, lo) }, true)
-                                    }
-                                />
-                                <span className="arrow">–</span>
-                                <NumberField
-                                    label="Chờ tối đa (giây)"
-                                    min={WAIT_MIN_S}
-                                    max={WAIT_MAX_S}
-                                    step={0.5}
-                                    decimals={1}
-                                    suffix="giây"
-                                    value={model.idleWaitMaxS}
-                                    onCommit={(hi) =>
-                                        patch(model, { idleWaitMaxS: hi, idleWaitMinS: Math.min(model.idleWaitMinS, hi) }, true)
-                                    }
-                                />
-                            </span>
-                        </Row>
-                        <Row label="Phát theo thứ tự ngẫu nhiên" hint="Bật để lần lượt phát ngẫu nhiên các ảnh động mà không lặp lại cho đến khi phát hết.">
-                            <Toggle
-                                label="Phát theo thứ tự ngẫu nhiên"
-                                checked={model.shuffle}
-                                onChange={(shuffle) => patch(model, { shuffle }, true)}
+                    <Section
+                        title="Hình cơ bản"
+                        desc="Ảnh nhân vật dùng hằng ngày. Chỉ ảnh PNG đứng yên là bắt buộc; ảnh nào thiếu thì nhân vật dùng ảnh PNG."
+                    >
+                        <div className="mgrid">
+                            <SlotCard
+                                label="Đứng yên (PNG)"
+                                badge="Bắt buộc"
+                                hint="Cần có ảnh này để sử dụng nhân vật. Cũng là ảnh dự phòng khi thiếu ảnh động."
+                                kind="png"
+                                {...slotProps(model, "idle_png", model.idlePng, "scaleIdle")}
                             />
-                        </Row>
-                    </Card>
+                            <SlotCard
+                                label="Đi bộ"
+                                hint="Dùng khi nhân vật di chuyển hoặc đu dây tơ."
+                                kind="gif"
+                                {...slotProps(model, "walk", model.walk, "scaleWalk")}
+                            />
+                            <SlotCard
+                                label="Lăn"
+                                hint="Phát khi nhân vật bị ném."
+                                kind="gif"
+                                {...slotProps(model, "roll", model.roll, "scaleRoll")}
+                            />
+                        </div>
+                    </Section>
 
-                    <h2 className="group-title">Di chuyển</h2>
-                    <SlotCard
-                        label="Đi bộ"
-                        hint="Dùng khi nhân vật di chuyển hoặc đu dây tơ. Nếu thiếu, dùng ảnh đứng yên."
-                        kind="gif"
-                        {...slotProps(model, "walk", model.walk, "scaleWalk")}
-                    />
-                    <SlotCard
-                        label="Lăn"
-                        hint="Phát khi nhân vật bị ném. Nếu thiếu, dùng ảnh đứng yên."
-                        kind="gif"
-                        {...slotProps(model, "roll", model.roll, "scaleRoll")}
-                    />
+                    <Section
+                        title="Động tác khi đứng yên"
+                        desc="Đứng yên đủ lâu thì nhân vật chọn ngẫu nhiên một ảnh động bên dưới, phát đúng một lượt rồi quay lại ảnh PNG. Xóa một ảnh thì các ảnh còn lại tự đánh số lại."
+                    >
+                        <Card>
+                            <Row
+                                label="Thời gian nghỉ giữa các động tác"
+                                hint={hasIdle ? "Thời gian chờ được chọn ngẫu nhiên trong khoảng đã đặt." : "Thêm ít nhất một ảnh động để dùng."}
+                                disabled={!hasIdle}
+                            >
+                                <span className="inline">
+                                    <NumberField
+                                        label="Chờ tối thiểu (giây)"
+                                        min={WAIT_MIN_S}
+                                        max={WAIT_MAX_S}
+                                        step={0.5}
+                                        decimals={1}
+                                        disabled={!hasIdle}
+                                        value={model.idleWaitMinS}
+                                        onCommit={(lo) =>
+                                            patch(model, { idleWaitMinS: lo, idleWaitMaxS: Math.max(model.idleWaitMaxS, lo) }, true)
+                                        }
+                                    />
+                                    <span className="arrow">–</span>
+                                    <NumberField
+                                        label="Chờ tối đa (giây)"
+                                        min={WAIT_MIN_S}
+                                        max={WAIT_MAX_S}
+                                        step={0.5}
+                                        decimals={1}
+                                        suffix="giây"
+                                        disabled={!hasIdle}
+                                        value={model.idleWaitMaxS}
+                                        onCommit={(hi) =>
+                                            patch(model, { idleWaitMaxS: hi, idleWaitMinS: Math.min(model.idleWaitMinS, hi) }, true)
+                                        }
+                                    />
+                                </span>
+                            </Row>
+                            <Row
+                                label="Phát lần lượt, không lặp lại"
+                                hint="Bật để phát hết lượt các ảnh động rồi mới xáo lại. Tắt thì chọn ngẫu nhiên nhưng không lặp ngay ảnh vừa phát."
+                                disabled={!hasIdle}
+                            >
+                                <Toggle
+                                    label="Phát lần lượt, không lặp lại"
+                                    checked={model.shuffle}
+                                    disabled={!hasIdle}
+                                    onChange={(shuffle) => patch(model, { shuffle }, true)}
+                                />
+                            </Row>
+                        </Card>
+                        {hasIdle && (
+                            <div className="mgrid">
+                                {model.idleGifs.map((path, i) => (
+                                    <SlotCard
+                                        key={`${model.id}-${i}`}
+                                        label={`Động tác ${i + 1}`}
+                                        kind="gif"
+                                        src={url(model, path)}
+                                        scale={model.idleGifScales[i] ?? 1}
+                                        look={lookOf(model, `idle_${i + 1}`)}
+                                        onLook={(l, commit) => patchLook(model, `idle_${i + 1}`, l, commit)}
+                                        onFile={(f) => void upload(model, "idle_gif", f, i + 1)}
+                                        onRemove={() => void removeFile(model, "idle_gif", i + 1)}
+                                        onScale={(v, commit) =>
+                                            patch(
+                                                model,
+                                                { idleGifScales: model.idleGifScales.map((s, j) => (j === i ? v : s)) },
+                                                commit,
+                                            )
+                                        }
+                                    />
+                                ))}
+                            </div>
+                        )}
+                        <AddIdle onFile={(f) => void upload(model, "idle_gif", f, nextIdle)} />
+                    </Section>
 
-                    <h2 className="group-title">Phản ứng</h2>
-                    <SlotCard
-                        label="Ngạc nhiên"
-                        hint="Phát khi bạn bấm vào nhân vật hoặc khi dây tơ từ trần bị đứt. Nếu thiếu, dùng ảnh đứng yên."
-                        kind="gif"
-                        {...slotProps(model, "puzzled", model.puzzled, "scalePuzzled")}
-                    />
-                    <SlotCard
-                        label="Tức giận"
-                        hint="Phát khi bạn bấm liên tiếp vào nhân vật hoặc khi dây tơ từ trần bị đứt. Nếu thiếu, dùng ảnh đứng yên."
-                        kind="gif"
-                        {...slotProps(model, "angry", model.angry, "scaleAngry")}
-                    />
-                    <SlotCard
-                        label="Sợ hãi"
-                        hint="Phát khi bạn kéo hoặc nhấc nhân vật. Nếu thiếu, dùng ảnh đứng yên."
-                        kind="gif"
-                        {...slotProps(model, "scare", model.scare, "scaleScare")}
-                    />
+                    <Section
+                        title="Phản ứng"
+                        desc="Khi bạn tương tác với nhân vật: bấm vào, nhấc lên, hoặc cầm rồi quay vòng tròn."
+                    >
+                        <div className="mgrid">
+                            <SlotCard
+                                label="Ngạc nhiên"
+                                hint="Phát khi bạn bấm vào nhân vật hoặc khi dây tơ từ trần bị đứt."
+                                kind="gif"
+                                {...slotProps(model, "puzzled", model.puzzled, "scalePuzzled")}
+                            />
+                            <SlotCard
+                                label="Tức giận"
+                                hint="Phát khi bạn bấm liên tiếp vào nhân vật hoặc khi dây tơ từ trần bị đứt."
+                                kind="gif"
+                                {...slotProps(model, "angry", model.angry, "scaleAngry")}
+                            />
+                            <SlotCard
+                                label="Sợ hãi"
+                                hint="Phát khi bạn nhấc hoặc kéo nhân vật lên bình thường. Nếu thiếu, dùng ảnh đứng yên."
+                                kind="gif"
+                                {...slotProps(model, "scare", model.scare, "scaleScare")}
+                            />
+                            <SlotCard {...extraProps(model, "dizzy")} />
+                        </div>
+                    </Section>
 
-                    <h2 className="group-title">Giấc ngủ</h2>
-                    <SlotCard
-                        label="Buồn ngủ"
-                        hint="Phát khi lâu không có ai bấm hoặc kéo nhân vật. Nếu thiếu, dùng ảnh động Ngủ; nếu không có, dùng ảnh đứng yên."
-                        kind="gif"
-                        {...slotProps(model, "drowsy", model.drowsy, "scaleDrowsy")}
-                    />
-                    <SlotCard
-                        label="Ngủ"
-                        hint="Phát khi nhân vật ngủ vào ban đêm. Nếu thiếu, dùng ảnh đứng yên."
-                        kind="gif"
-                        {...slotProps(model, "sleep", model.sleep, "scaleSleep")}
-                    />
+                    <Section
+                        title="Chào hỏi"
+                        desc="Phát khi mở ứng dụng hoặc khi bạn quay lại sau một lúc không chạm. Bật/tắt trong Cài đặt → Hành vi."
+                    >
+                        <div className="mgrid">
+                            <SlotCard {...extraProps(model, "wave")} />
+                            <SlotCard {...extraProps(model, "jump")} />
+                        </div>
+                    </Section>
+
+                    <Section
+                        title="Giấc ngủ"
+                        desc="Phát khi lâu không ai chạm vào nhân vật hoặc khi vào ban đêm. Bật/tắt trong Cài đặt → Hành vi."
+                    >
+                        <div className="mgrid">
+                            <SlotCard
+                                label="Buồn ngủ"
+                                hint="Phát khi lâu không có ai bấm hoặc kéo nhân vật. Nếu thiếu, dùng ảnh Ngủ; nếu không có, dùng ảnh đứng yên."
+                                kind="gif"
+                                {...slotProps(model, "drowsy", model.drowsy, "scaleDrowsy")}
+                            />
+                            <SlotCard
+                                label="Ngủ"
+                                hint="Phát khi nhân vật ngủ vào ban đêm. Nếu thiếu, dùng ảnh đứng yên."
+                                kind="gif"
+                                {...slotProps(model, "sleep", model.sleep, "scaleSleep")}
+                            />
+                        </div>
+                    </Section>
                 </>
             )}
         </>

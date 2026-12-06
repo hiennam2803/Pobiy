@@ -66,3 +66,99 @@ pub(crate) const CEILING_DROP_MAX_FRACTION: f64 = 1.0 / 3.0;
 /// Độ dài thả dây tối thiểu (tỉ lệ chiều cao màn hình) để dây không bị quá ngắn.
 /// Mỗi lần thả, độ dài được random trong khoảng [MIN, MAX].
 pub(crate) const CEILING_DROP_MIN_FRACTION: f64 = 0.1;
+
+// --- Chào hỏi (mở app / quay lại) ---
+/// Bấm/kéo pet sau ít nhất chừng này phút không chạm thì pet chào (0 = tắt chào khi quay lại).
+pub(crate) const GREET_AWAY_MIN_DEFAULT: u16 = 10;
+pub(crate) const GREET_AWAY_MIN_MAX: u16 = 600;
+/// Chào sau khi mở app: chờ chừng này (ms) kể từ lúc cửa sổ pet sẵn sàng (pet cần rơi xuống đã).
+pub(crate) const GREET_START_DELAY_MS: u64 = 800;
+/// Chào khi quay lại: chờ chừng này (ms) sau cú chạm để phản ứng bấm (ngạc nhiên…) kịp kết thúc.
+pub(crate) const GREET_TOUCH_DELAY_MS: u64 = 2_000;
+/// Lời chào chưa phát được (đang đi, đang ngủ…) quá chừng này giây thì bỏ, khỏi chào muộn.
+pub(crate) const GREET_EXPIRE_S: u64 = 30;
+/// Giữ pet đứng yên thêm chừng này (ms) sau khi hết một vòng GIF hành động mới.
+pub(crate) const ACTION_HOLD_EXTRA_MS: u64 = 300;
+
+// --- Chóng mặt: người dùng cầm pet rồi quay vòng tròn (hoặc gần tròn) ---
+/// Chỉ xét chuyển động của con trỏ trong khoảng này (ms) gần nhất: quay chậm rải ra quá lâu không tính.
+pub(crate) const DIZZY_WINDOW_MS: u128 = 2_500;
+/// Số vòng (1 vòng = 360°) tối thiểu trong khoảng trên để bắt đầu chóng mặt. 1,25 vòng = "gần tròn" cũng được.
+pub(crate) const DIZZY_ENTER_TURNS: f64 = 1.25;
+/// Đang chóng mặt thì chỉ hết khi số vòng trong khoảng trên tụt xuống dưới mức này (tránh chớp tắt).
+pub(crate) const DIZZY_EXIT_TURNS: f64 = 0.6;
+/// Bán kính quay trung bình tối thiểu (logical px). Nhỏ hơn thì coi là tay run, không phải quay.
+pub(crate) const DIZZY_MIN_RADIUS: f64 = 20.0;
+/// Chỉ ghi mẫu khi con trỏ dời ít nhất chừng này (logical px) so với mẫu trước, để lọc nhiễu.
+pub(crate) const DIZZY_MIN_STEP: f64 = 4.0;
+/// Một đoạn giữa hai mẫu quét góc lớn hơn mức này (rad) là đi xuyên qua tâm (lắc thẳng qua lại),
+/// chiều quay mơ hồ nên bỏ qua. Quay tròn thật (bán kính ≥ `DIZZY_MIN_RADIUS`) không bao giờ đi xuyên tâm.
+pub(crate) const DIZZY_MAX_STEP_ANGLE: f64 = 0.75 * std::f64::consts::PI;
+/// Góc quay ròng / tổng góc đã quét phải đạt tỉ lệ này (0–1). Quay tròn ≈ 1; lắc qua lại, ngoáy lung tung thấp hơn nhiều.
+pub(crate) const DIZZY_MIN_CONSISTENCY: f64 = 0.6;
+
+// --- Con trỏ chuột: đuổi theo, giật mình, tơ kéo con trỏ ---
+/// Chu kỳ đọc vị trí con trỏ (chỉ đọc khi cần: đang bật đuổi/giật mình và pet đang thức).
+pub(crate) const CURSOR_POLL: Duration = Duration::from_millis(50);
+/// Chạy lại gần con trỏ. Mỗi lần hết thời gian nghỉ có xác suất `chase_chance`; chỉ chạy khi con trỏ
+/// ĐỨNG YÊN ít nhất `chase_still_s` giây (mặc định `CHASE_STILL_S_DEFAULT`). Con trỏ đang di chuyển thì không chạy lại gần, và đang chạy
+/// mà con trỏ động đậy lại (đứng yên chưa tới `CHASE_ABORT_STILL_S` giây) thì dừng lại.
+pub(crate) const CHASE_CHANCE_DEFAULT: u8 = 20;
+/// Thời gian con trỏ phải đứng yên (giây) trước khi nhân vật có thể chạy lại gần; người dùng chỉnh được.
+pub(crate) const CHASE_STILL_S_DEFAULT: u16 = 5;
+pub(crate) const CHASE_STILL_S_MIN: u16 = 1;
+pub(crate) const CHASE_STILL_S_MAX: u16 = 60;
+pub(crate) const CHASE_ABORT_STILL_S: f64 = 1.0;
+/// Con trỏ chỉ tính là "đã động" khi lệch khỏi điểm mốc ít nhất chừng này (px); nhích chậm dưới mức này vẫn là đứng yên.
+pub(crate) const CURSOR_STILL_PX: f64 = 6.0;
+/// Thời gian đuổi (giây): mỗi lần đuổi lấy ngẫu nhiên trong [chase_min_s, chase_max_s]; hết hạn mà chưa tới thì bỏ cuộc.
+pub(crate) const CHASE_MAX_S_DEFAULT: u16 = 8;
+pub(crate) const CHASE_MAX_S_MIN: u16 = 1;
+pub(crate) const CHASE_MAX_S_MAX: u16 = 60;
+pub(crate) const CHASE_MIN_S_DEFAULT: u16 = 2;
+/// Coi là "tới gần" khi cách điểm chiếu của con trỏ lên mặt bám (dọc viền màn hình) ≤ cỡ pet × hệ số này (tối thiểu `CHASE_STOP_MIN_PX`).
+pub(crate) const CHASE_STOP_FACTOR: f64 = 1.0;
+pub(crate) const CHASE_STOP_MIN_PX: f64 = 40.0;
+/// Chọn mặt bám theo cạnh màn hình gần con trỏ nhất; chỉ đổi sang mặt khác khi nó gần hơn mặt đang đuổi thêm chừng này (px), tránh đổi qua đổi lại.
+pub(crate) const CHASE_SURFACE_HYSTERESIS_PX: f64 = 80.0;
+
+/// Vùng giữa màn hình (% chiều rộng và % chiều cao) mà con trỏ phải nằm trong thì pet mới chạy lại gần
+/// và kéo con trỏ. 67 ≈ 2/3 màn hình ở giữa; 100 = cả màn hình.
+pub(crate) const CURSOR_ZONE_PCT_DEFAULT: u8 = 67;
+pub(crate) const CURSOR_ZONE_PCT_MIN: u8 = 20;
+
+/// Giật mình: con trỏ lao về phía pet đủ nhanh và đủ gần.
+pub(crate) const STARTLE_SPEED: f64 = 1800.0; // px/s
+pub(crate) const STARTLE_RADIUS: f64 = 250.0; // px, tính từ tâm pet
+pub(crate) const STARTLE_MIN_COS: f64 = 0.7; // hướng di chuyển lệch khỏi hướng về pet không quá ~45°
+pub(crate) const STARTLE_COOLDOWN_S: u64 = 6;
+pub(crate) const STARTLE_HOLD_MS: u64 = 1_500; // đứng yên, phát ảnh ngạc nhiên
+
+/// Tơ kéo con trỏ (chỉ khi kỹ năng là Đu tơ, mặc định tắt).
+pub(crate) const WEB_PULL_CHANCE_DEFAULT: u8 = 30;
+/// Tốc độ kéo con trỏ (px/s): thấp để con trỏ trôi từ từ. Thời gian kéo = quãng / tốc độ, kẹp trong [MIN, MAX].
+pub(crate) const PULL_SPEED_PX_S: f64 = 50.0;
+pub(crate) const PULL_MIN_MS: f64 = 4_000.0;
+/// Bắn tơ lên dính con trỏ (sợi tơ vươn từ pet tới con trỏ) trước khi bắt đầu kéo.
+pub(crate) const PULL_SHOOT_MS: u64 = 600;
+pub(crate) const PULL_MAX_MS: f64 = 12_000.0;
+/// Chỉ bắt đầu kéo khi con trỏ không đang di chuyển nhanh (px/s).
+pub(crate) const PULL_START_MAX_SPEED: f64 = 300.0;
+/// Con trỏ bị giật lệch khỏi vị trí mình vừa đặt ít nhất chừng này (px) VÀ đủ nhanh (xem dưới) thì tơ đứt, pet bị quăng.
+pub(crate) const PULL_BREAK_MIN_PX: f64 = 24.0;
+/// ...và nhanh hơn tốc độ này (px/s) trong một khung hình: tay giật thật, không phải nhích nhẹ.
+pub(crate) const PULL_BREAK_SPEED: f64 = 1_200.0;
+/// Hệ số quăng: vận tốc pet = vận tốc tay giật × hệ số này (rồi bị chặn bởi `max_speed`).
+pub(crate) const PULL_FLING_SCALE: f64 = 1.0;
+/// Lúc đang bắn tơ (chưa dính): con trỏ né đi xa chừng này (px) thì tơ trượt, huỷ lượt kéo (không quăng).
+pub(crate) const PULL_DODGE_PX: f64 = 80.0;
+/// Độ cứng của dây (0..1): 0 = dây mềm, chuột đi theo tay người dùng; 1 = dây cứng, giữ chặt con trỏ (chỉ giật đủ mạnh mới đứt).
+pub(crate) const PULL_STIFFNESS_DEFAULT: f64 = 0.4;
+/// Kéo êm: tăng tốc trong `PULL_RAMP_S` giây đầu, chậm dần trong `PULL_SLOW_ZONE_PX` cuối (không dưới `PULL_MIN_SLOW` × tốc độ), dừng khi còn `PULL_ARRIVE_PX`.
+pub(crate) const PULL_RAMP_S: f64 = 0.8;
+/// Chuột lệch quá chừng này (px) so với chỗ mình vừa đặt thì coi là tay người dùng nhích; mỗi khung dời tối đa `PULL_MAX_STEP_PX`.
+pub(crate) const PULL_NUDGE_PX: f64 = 4.0;
+pub(crate) const PULL_MAX_STEP_PX: f64 = 3.0;
+pub(crate) const PULL_SLOW_ZONE_PX: f64 = 80.0;
+pub(crate) const PULL_MIN_SLOW: f64 = 0.25;
+pub(crate) const PULL_ARRIVE_PX: f64 = 6.0;

@@ -61,6 +61,7 @@ src-tauri/src/
     geometry.rs      #   đo màn hình, đặt vị trí/kích thước cửa sổ
     behavior.rs      #   lập lịch hành vi: nghỉ / đi / đu tơ / thả dây
     sleep.rs         #   buồn ngủ / ngủ
+    actions.rs       #   hành động mới: chào (mở app / quay lại) + điều kiện cho động tác ngẫu nhiên (có test)
     perch.rs, window_scan.rs  # đáp lên mép trên cửa sổ đang mở (quét cửa sổ chỉ chạy trên Windows)
     runner.rs        #   vòng lặp mô phỏng thread nền, phát sự kiện sau mỗi tick
   skills/            # mỗi kỹ năng di chuyển một file/thư mục
@@ -76,7 +77,7 @@ src-tauri/src/
   models/            # mô hình nhân vật
     mod.rs           #   models.json, thư mục models/model_N, kho model (ModelStore)
     files.rs         #   loại file PNG/GIF, ô ảnh (Slot), kiểm tra file thả vào, thời lượng GIF
-    select.rs        #   chọn model có trọng số + chọn động tác đứng yên (có test)
+    select.rs        #   chọn model có trọng số + chọn động tác đứng yên `idle_N` (có test)
     tests.rs         #   unit test của module models
   commands/          # lệnh Tauri: pet.rs (khởi tạo, kéo/thả), settings.rs (cài đặt), models.rs (model)
   system/            # tích hợp hệ thống
@@ -120,6 +121,14 @@ src-tauri/tauri.conf.json, capabilities/default.json
 - **Tự khởi động cùng Windows**: công tắc trong Cài đặt → Hệ thống (plugin `tauri-plugin-autostart`). Chỉ đúng với bản đã build/cài, không phải `tauri dev`.
 - **Đáp lên cửa sổ** (`perch.rs`, `window_scan.rs`, Windows): rơi xuống (sau khi đu tơ hoặc bị ném) cắt qua mép trên cửa sổ đang mở thì đứng lên đó và đi lại trong phạm vi mép; cửa sổ đóng/thu nhỏ/kéo đi/bị che thì rơi xuống. Mép là một chiều (chỉ đáp từ trên xuống). Có công tắc trong Cài đặt → Hành vi.
 - **Buồn ngủ / ngủ** (`sim/sleep.rs`): ban đêm (mặc định 23h → 6h) pet ngủ (`sleep.gif`); lâu không ai chạm (mặc định 15 phút) pet buồn ngủ (`drowsy.gif`) và đứng yên. Bấm hoặc nhấc pet lên là tỉnh. Cài trong Cài đặt → Hành vi → Giấc ngủ.
+- **Chào hỏi** (`sim/actions.rs`): pet vẫy tay / nhảy cẫng (ô `wave.gif` / `jump.gif`, chọn ngẫu nhiên trong ảnh đang có) khi mở app và khi bạn bấm/kéo pet sau ≥ N phút không chạm (mặc định 10; 0 = chỉ chào khi mở app), hoặc khi vừa được đánh thức từ buồn ngủ/ngủ. Dùng lại `last_touch`/`sleep_stage` của `sleep.rs`, không có bộ đếm thứ hai. Chỉ phát khi pet đứng yên (không kéo, đu tơ, ngủ, ẩn, rơi, đang đi); chưa phát được thì giữ tối đa 30 giây rồi bỏ. Model không có ảnh chào thì bỏ qua. Công tắc trong Cài đặt → Hành vi → Chào hỏi.
+- **Động tác khi đứng yên** (`idle_N.gif`): khi hết thời gian chờ, frontend gọi `next_idle_action`; Rust chỉ trả động tác khi pet thật sự đứng yên (`can_play_action`: không kéo, đu tơ, ngủ, ẩn, rơi, đang đi) và giữ pet đứng yên đúng 1 vòng GIF (`hold_for`) để động tác không bị cắt ngang. Chọn ngẫu nhiên đều, không lặp liền kề, túi xáo nếu bật. Nhóm ăn / uống / gãi / vươn vai đã bỏ (file `eat/drink/scratch/stretch.gif` cũ nếu còn trên đĩa bị bỏ qua, không bị xóa; khóa `extra_idle_*` cũ trong `settings.json` được bỏ qua).
+- **Chóng mặt** (`sim/dizzy.rs`): đang cầm pet mà quay vòng tròn (hoặc gần tròn) thì phát `dizzy.gif`, bình thường nhấc lên vẫn là `scare.gif`. `SpinTracker` giữ các mẫu con trỏ trong 2,5 giây gần nhất, lấy tâm rồi cộng góc quay có dấu quanh tâm: vào chóng mặt khi ≥ 1,25 vòng, ra khi tụt dưới 0,6 vòng (tránh chớp tắt). Bán kính trung bình phải ≥ 20 px, đoạn đi xuyên qua tâm bị bỏ và chiều quay phải nhất quán (≥ 60%) nên kéo thẳng, lắc qua lại hay tay run không bị tính. Ngưỡng ở `config.rs` (`DIZZY_*`). Buông ra thì hết chóng mặt và lăn như cũ. Thiếu `dizzy.gif` thì giữ `scare.gif`.
+- **Con trỏ chuột** (`sim/cursor.rs`, trang Kỹ năng: thẻ "Chạy theo con trỏ chuột" ngay dưới Đi bộ (kèm Giật mình), thẻ "Đu dây tơ với con trỏ chuột" trong nhóm Đu tơ; cài đặt `chase_*`, `startle_enabled`, `web_pull_*` trong `settings.json`):
+  - **Chạy lại gần con trỏ:** hết thời gian nghỉ thì có xác suất `chase_chance` (mặc định 20%) chạy lại gần, nhưng chỉ khi con trỏ **đứng yên** ít nhất 5 giây (`CHASE_STILL_S`; "đứng yên" = không lệch khỏi một điểm quá 6 px). Con trỏ đang di chuyển thì không chạy lại gần, và đang chạy mà bạn di chuyển chuột lại thì nhân vật dừng. Pet chọn mặt màn hình gần con trỏ nhất (sàn / tường / trần, độ trễ 80 px để không đổi qua đổi lại), lấy điểm chiếu của con trỏ lên mặt đó rồi bò theo hướng ngắn nhất quanh chu vi vùng làm việc (vòng góc dùng lại `advance_walk`), ở tốc độ đi bộ bình thường. Dừng khi cách điểm chiếu ≤ cỡ pet (tối thiểu 40 px). Mỗi lần chạy có hạn ngẫu nhiên từ 2 giây đến `chase_max_s` (mặc định 8, chỉnh 2–60); hết hạn chưa tới thì bỏ cuộc. Không chạy khi ngủ/ẩn/bị cầm/đu tơ/đứng trên mép cửa sổ, hoặc con trỏ ở màn hình khác; bị chạm thì hủy.
+  - **Giật mình:** con trỏ lao nhanh (≥ 1800 px/s) về phía pet (lệch hướng ≤ ~45°) trong bán kính 250 px thì pet dừng, hủy việc đuổi và frontend phát ảnh Ngạc nhiên 1,5 giây (sự kiện `pet-startle`); cách nhau ít nhất 6 giây.
+  - **Tơ kéo con trỏ** (mặc định tắt, chỉ khi kỹ năng là Đu tơ): chạy tới nơi thì có xác suất `web_pull_chance` (30%) bắn tơ: pha 1 sợi tơ vươn từ pet tới con trỏ trong 0,6 giây (con trỏ nhích đi thì tơ trượt, huỷ lượt), pha 2 kéo con trỏ thật về tâm pet từ từ, đều ở khoảng 120 px/s (`PULL_SPEED_PX_S`; kẹp 1,5–6 giây; `set_cursor_position`, vẽ tơ bằng overlay đu tơ). Không bắt đầu nếu chuột đang di chuyển nhanh. Con trỏ bị giật lệch ≥ 24 px với tốc độ ≥ 1200 px/s thì tơ đứt, pet bị quăng theo hướng giật (`PULL_FLING_SCALE`, bị chặn bởi `max_speed`) rồi lăn như khi bị ném. Có thể không chạy trên Linux Wayland.
+  - Vị trí con trỏ chỉ được đọc (mỗi 50 ms) khi bật đuổi hoặc giật mình và pet đang thức; ngưỡng ở `config.rs` (`CHASE_*`, `STARTLE_*`, `PULL_*`).
 - **Đo CPU** (`perf.rs`): đặt `POBIY_PERF=1` rồi chạy (PowerShell: `$env:POBIY_PERF=1; npm run tauri dev`) thì mỗi giây in thời gian vòng mô phỏng / dời cửa sổ / vẽ tơ. `ms/s` ≈ 10 × %CPU. Không đặt biến này thì không đo gì.
 - Tơ trên Windows (`skills/swing/native_overlay.rs`) vẽ bằng `UpdateLayeredWindow` vào bitmap alpha nhỏ đúng bằng khung bao sợi tơ, nên không chớp và nhẹ hơn cửa sổ phủ cả màn hình.
 
@@ -138,10 +147,20 @@ Người chơi tự thay nhân vật trong **Cài đặt → Mô hình nhân v�
 | Đứng yên | `idle.png` (**bắt buộc**) | đứng yên | model không hợp lệ, không được chọn |
 | Động tác đứng yên | `idle_1.gif`, `idle_2.gif`... (0 đến nhiều) | hết thời gian chờ | chỉ đứng yên với PNG |
 | Đi | `walk.gif` | đi bộ và đu tơ (xoay 180°) | PNG đứng yên |
-| Lăn | `roll.gif` | bị ném | PNG đứng yên |
+| Lăn | `roll.gif` | bị ném, rơi | PNG đứng yên |
 | Ngạc nhiên / Tức giận | `puzzled.gif` / `angry.gif` | dây trần bị đứt | PNG đứng yên |
 
 Xóa một `idle_N.gif` thì các file sau tự đánh số lại liên tục.
+
+**3 ảnh bổ sung (tùy chọn, GIF)** — nằm trong map `extra` (khóa = tên file không đuôi), thiếu ảnh nào thì bỏ qua hành động đó:
+
+| Ô | File | Khi nào dùng |
+|---|---|---|
+| Chào / vẫy tay | `wave.gif` | mở app, quay lại sau một lúc không chạm |
+| Nhảy cẫng | `jump.gif` | cũng để chào (chọn ngẫu nhiên với `wave.gif`) |
+| Chóng mặt | `dizzy.gif` | cầm pet rồi quay vòng tròn (thiếu thì dùng `scare.gif`) |
+
+Scale riêng của chúng lưu trong `extraScales` (`models.json`, thưa: thiếu khóa = 100%, file cũ không có trường này vẫn đọc được). Cửa sổ pet chỉ nới theo scale của ảnh bổ sung khi file đó có thật.
 
 **Thông số mỗi model:** tên hiển thị; trọng số xuất hiện (UI hiện % = trọng số / tổng các model hợp lệ); scale chung và scale riêng từng ảnh (50%–300%); khoảng chờ giữa 2 lần làm động tác (mặc định 4–10 giây); công tắc "túi xáo" (mặc định tắt).
 
@@ -155,10 +174,12 @@ Xóa một `idle_N.gif` thì các file sau tự đánh số lại liên tục.
 
 ```
 models.json                      # tên, trọng số, scale, khoảng chờ, túi xáo (thiếu field vẫn đọc được)
-models/model_N/idle.png, idle_1.gif, idle_2.gif, walk.gif, roll.gif, puzzled.gif, angry.gif
+models/model_N/idle.png, idle_1.gif, idle_2.gif, walk.gif, roll.gif, puzzled.gif, angry.gif, (scare/drowsy/sleep và wave/jump/dizzy.gif nếu có)
 ```
 
 File thả vào được chép sang đó; webview đọc qua asset protocol (`convertFileSrc`, phạm vi chỉ `$APPCONFIG/models/**`). Chỉnh trong Cài đặt thì pet cập nhật ngay qua sự kiện `models-changed`, không cần khởi động lại.
+
+Lệnh Tauri: `set_greet_settings` (lưu trong `settings.json`: `greet_enabled`, `greet_away_min`; file cũ thiếu trường thì lấy mặc định). Sự kiện `pet-greet` báo frontend chạy ảnh chào; sự kiện `pet-anim` với giá trị `dizzy` báo pet đang chóng mặt.
 
 Lệnh Tauri mới: `list_models`, `get_current_model`, `add_model`, `delete_model`, `import_model_file` (nhận file dạng nhị phân, thông tin ô ở header), `remove_model_file`, `update_model`, `set_current_model`, `next_idle_action`.
 

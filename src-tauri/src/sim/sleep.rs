@@ -61,6 +61,7 @@ impl Sim {
     pub(crate) fn touch(&mut self, now: Instant) {
         self.last_touch = now;
         self.sleep_stage = SleepStage::Awake;
+        self.chase = None; // bị chạm thì thôi đuổi
     }
 
     fn set_stage(&mut self, stage: SleepStage) -> Option<&'static str> {

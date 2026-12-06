@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import pobiyIcon from "../../assets/pobiycolor.png";
 import ModelSettings from "./ModelSettings";
 import SkillsPage from "./SkillsPage";
-import type { ActivityLevel, Insets, Mode, SkillChoice, View } from "../../lib/settingsTypes";
+import type { ActivityLevel, CursorPatch, Insets, Mode, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
 import {
     Card,
     ChoiceCards,
@@ -222,6 +222,47 @@ export default function Settings() {
         }).catch(logError("Không lưu được cài đặt giấc ngủ"));
     };
 
+    const changeGreet = (patch: Partial<Pick<View, "greetEnabled" | "greetAwayMin">>) => {
+        const next = { ...data, ...patch };
+        setData(next);
+        invoke("set_greet_settings", { enabled: next.greetEnabled, awayMin: next.greetAwayMin }).catch(
+            logError("Không lưu được cài đặt chào hỏi"),
+        );
+    };
+
+    const changeCursor = (patch: CursorPatch, commit = true) => {
+        const next = { ...data, ...patch };
+        setData(next);
+        invoke("set_cursor_settings", {
+            commit,
+            chaseEnabled: next.chaseEnabled,
+            chaseChance: next.chaseChance,
+            chaseMinS: next.chaseMinS,
+            chaseMaxS: next.chaseMaxS,
+            chaseStillS: next.chaseStillS,
+            startleEnabled: next.startleEnabled,
+            webPullEnabled: next.webPullEnabled,
+            webPullChance: next.webPullChance,
+            cursorZonePct: next.cursorZonePct,
+        }).catch(logError("Không lưu được cài đặt con trỏ chuột"));
+    };
+
+    const changePullTune = (patch: Partial<PullTune>, commit = true) => {
+        const next = { ...data.pullTune, ...patch };
+        update({ pullTune: next });
+        invoke<PullTune>("set_pull_tuning", { tune: next, commit })
+            .then((applied) => commit && update({ pullTune: applied }))
+            .catch(logError("Không lưu được thông số tơ kéo"));
+    };
+
+    /** Khôi phục mặc định toàn bộ cài đặt trang Kỹ năng (giữ nguyên kỹ năng đang chọn). */
+    const resetSkillSettings = () => {
+        invoke("reset_skill_settings")
+            .then(() => invoke<View>("get_settings"))
+            .then(setData)
+            .catch(logError("Không khôi phục được cài đặt kỹ năng"));
+    };
+
     const setAutoPause = (enabled: boolean) => {
         update({ autoPause: enabled });
         void invoke("set_auto_pause", { enabled }).catch(logError("Không đổi được tự ẩn"));
@@ -335,8 +376,32 @@ export default function Settings() {
                             </Row>
                         </Card>
 
-                        <h2 className="group-title">Giấc ngủ</h2>
-                        <Card desc="Bấm hoặc kéo nhân vật để đánh thức. Để dùng chế độ ngủ, hãy thêm ảnh động Buồn ngủ và Ngủ trong mục Nhân vật.">
+                        <Card collapsible title="Chào hỏi" desc="Nhân vật vẫy tay hoặc nhảy cẫng khi mở ứng dụng, và khi bạn bấm hoặc kéo nhân vật sau một lúc không chạm. Cần thêm ảnh Chào / vẫy tay hoặc Nhảy cẫng trong mục Nhân vật; nếu thiếu thì bỏ qua.">
+                            <Row label="Chào hỏi">
+                                <Toggle
+                                    label="Chào hỏi"
+                                    checked={data.greetEnabled}
+                                    onChange={(v) => changeGreet({ greetEnabled: v })}
+                                />
+                            </Row>
+                            <Row
+                                label="Chào khi quay lại sau"
+                                hint="Đặt 0 để chỉ chào khi mở ứng dụng."
+                                disabled={!data.greetEnabled}
+                            >
+                                <NumberField
+                                    label="Số phút không chạm"
+                                    min={0}
+                                    max={600}
+                                    suffix="phút"
+                                    value={data.greetAwayMin}
+                                    disabled={!data.greetEnabled}
+                                    onCommit={(v) => changeGreet({ greetAwayMin: v })}
+                                />
+                            </Row>
+                        </Card>
+
+                        <Card collapsible title="Giấc ngủ" desc="Bấm hoặc kéo nhân vật để đánh thức. Để dùng chế độ ngủ, hãy thêm ảnh động Buồn ngủ và Ngủ trong mục Nhân vật.">
                             <Row label="Cho phép ngủ">
                                 <Toggle
                                     label="Cho phép ngủ"
@@ -397,7 +462,7 @@ export default function Settings() {
                 {page === "skills" && (
                     <SkillsPage
                         data={data}
-                        h={{ setSkill, setWebSwing, setCeilingWeb, setCeilingEdge }}
+                        h={{ setSkill, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
                     />
                 )}
 

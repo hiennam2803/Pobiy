@@ -69,6 +69,10 @@ pub fn run() {
             commands::settings::set_auto_pause,
             commands::settings::set_window_perch,
             commands::settings::set_sleep_settings,
+            commands::settings::set_greet_settings,
+            commands::settings::set_cursor_settings,
+            commands::settings::set_pull_tuning,
+            commands::settings::reset_skill_settings,
             commands::pet::pet_poke,
             system::updater::check_for_updates,
             commands::models::list_models,
@@ -108,6 +112,18 @@ pub fn run() {
                 s.night_sleep = saved.night_sleep;
                 s.night_start = saved.night_start.min(23);
                 s.night_end = saved.night_end.min(23);
+                s.greet_enabled = saved.greet_enabled;
+                s.greet_away_min = saved.greet_away_min.min(config::GREET_AWAY_MIN_MAX);
+                s.chase_enabled = saved.chase_enabled;
+                s.chase_chance = saved.chase_chance.min(100);
+                s.chase_max_s = saved.chase_max_s.clamp(config::CHASE_MAX_S_MIN, config::CHASE_MAX_S_MAX);
+                s.chase_min_s = saved.chase_min_s.clamp(config::CHASE_MAX_S_MIN, s.chase_max_s);
+                s.chase_still_s = saved.chase_still_s.clamp(config::CHASE_STILL_S_MIN, config::CHASE_STILL_S_MAX);
+                s.startle_enabled = saved.startle_enabled;
+                s.web_pull_enabled = saved.web_pull_enabled;
+                s.web_pull_chance = saved.web_pull_chance.min(100);
+                s.cursor_zone_pct = saved.cursor_zone_pct.clamp(config::CURSOR_ZONE_PCT_MIN, 100);
+                s.pull_tune = saved.pull_tune.sanitized();
             }
             #[cfg(windows)]
             match app.get_webview_window("main") {

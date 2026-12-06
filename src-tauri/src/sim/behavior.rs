@@ -33,7 +33,24 @@ impl Sim {
         let grounded = self.body.settled;
         if !grounded {
             self.walk_dir = 0.0;
+            self.chase = None;
             return None;
+        }
+        // chuột lao nhanh về phía pet → giật mình (dừng mọi việc, phát ảnh ngạc nhiên)
+        if self.startle_due(now) {
+            self.startle(now);
+            return Some("startle");
+        }
+        if self.pull.is_some() {
+            return None; // đang bắn tơ kéo con trỏ: đứng yên
+        }
+        // lời chào đang chờ (mở app / quay lại) và pet đang đứng yên → phát (runner kiểm tra model có ảnh chào)
+        if self.greet_due(now) {
+            return Some("greet");
+        }
+        // đang đuổi con trỏ: chỉnh hướng mỗi tick, tới nơi thì dừng, hết hạn thì bỏ cuộc
+        if self.chase.is_some() {
+            return self.chase_tick(now);
         }
         if now < self.next_change {
             return None;
@@ -45,7 +62,10 @@ impl Sim {
             self.schedule_rest(now);
             return Some("idle");
         }
-        // hết giờ nghỉ → đi hoặc nghỉ tiếp
+        // hết giờ nghỉ → có thể đuổi theo con trỏ, nếu không thì đi hoặc nghỉ tiếp
+        if self.try_start_chase(now) {
+            return Some("walk");
+        }
         if self.body.settled
             && matches!(self.body.surface, None | Some(Surface::Floor))
             && self.platform.is_none() // đang đứng trên cửa sổ thì không bắn tơ lên trần

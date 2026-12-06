@@ -1,4 +1,4 @@
-//! Chọn ngẫu nhiên cho mô hình nhân vật: model có trọng số và động tác đứng yên.
+//! Chọn ngẫu nhiên cho mô hình nhân vật: model có trọng số và động tác đứng yên (`idle_N.gif`).
 //! Toàn bộ là hàm thuần (số ngẫu nhiên `r` truyền vào) nên test được bằng `cargo test`.
 
 /// Đưa số ngẫu nhiên về đoạn [0, 1) để không bao giờ chỉ ra ngoài mảng.
@@ -57,6 +57,11 @@ fn pick_idle(count: usize, last: Option<usize>, r: f64) -> Option<usize> {
             Some(candidates[index_from(r, candidates.len())])
         }
     }
+}
+
+/// Chọn đều một phần tử trong `0..count`; `None` nếu `count == 0`.
+pub(crate) fn pick_one(count: usize, r: f64) -> Option<usize> {
+    (count > 0).then(|| index_from(r, count))
 }
 
 /// Nhớ động tác vừa chạy và (nếu bật túi xáo) những động tác còn lại trong lượt hiện tại.
@@ -255,5 +260,20 @@ mod tests {
         for _ in 0..20 {
             assert!(picker.pick(2, true, next()).unwrap() < 2);
         }
+    }
+}
+
+#[cfg(test)]
+mod pick_one_tests {
+    use super::*;
+
+    #[test]
+    fn pick_one_stays_in_range() {
+        assert_eq!(pick_one(0, 0.5), None);
+        assert_eq!(pick_one(1, 0.99), Some(0));
+        assert_eq!(pick_one(2, 0.0), Some(0));
+        assert_eq!(pick_one(2, 0.5), Some(1));
+        assert_eq!(pick_one(2, f64::NAN), Some(0));
+        assert_eq!(pick_one(2, 7.0), Some(1));
     }
 }

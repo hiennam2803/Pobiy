@@ -110,8 +110,10 @@ pub(crate) fn advance_walk(
 /// Một tick đi bộ: tiến theo `walk_dir`, báo lại nếu vừa vòng qua góc sang mặt khác.
 pub(crate) fn step_walk(s: &mut Sim, geo: &Geo, b: &Bounds, dt: f64, ev: &mut TickEvents) {
     let step_px = s.walk_dir * geo.pw * WALK_SPEED_PER_SIZE * dt.min(s.cfg.max_dt);
-    // đứng trên mép cửa sổ thì không vòng góc sang "tường": tới mép kệ là quay đầu
-    let follow_corners = s.body.surface.is_some() && s.platform.is_none();
+    // đứng trên mép cửa sổ thì không vòng góc sang "tường": tới mép kệ là quay đầu.
+    // Ở cả chế độ Nảy lẫn Bám, pet đang ở sàn thật đều được bò lên tường/trần (trước đây chế độ
+    // Nảy có `surface == None` nên tới góc là quay đầu, không bò lên viền được).
+    let follow_corners = s.platform.is_none();
     let changed_surface = {
         let Sim { body, walk_dir, .. } = &mut *s;
         advance_walk(body, walk_dir, step_px.abs(), b, follow_corners)
@@ -156,6 +158,32 @@ mod walk_tests {
             assert_eq!((body.x, body.y), (expected_x, expected_y));
             assert_eq!(walk_dir, expected_dir);
         }
+    }
+
+    #[test]
+    fn bounce_mode_pet_with_no_surface_still_climbs_the_wall() {
+        let bounds = Bounds { min_x: 0.0, max_x: 100.0, min_y: 0.0, floor_y: 100.0 };
+        let mut body = Body::at(99.0, 100.0, 0.0, 0.0);
+        body.settled = true; // đã nảy xong, surface = None
+        let mut walk_dir = 1.0;
+        let changed = advance_walk(&mut body, &mut walk_dir, 2.0, &bounds, true);
+        assert_eq!(changed, Some(Surface::Right));
+        assert_eq!((body.x, body.y), (100.0, 99.0));
+    }
+
+    #[test]
+    fn step_walk_climbs_in_bounce_mode_but_not_on_a_window_ledge() {
+        use crate::sim::geometry::Geo;
+        let geo = Geo { scale: 1.0, left: 0.0, top: 0.0, width: 1000.0, height: 600.0, pw: 40.0, ph: 40.0 };
+        let b = Bounds { min_x: 0.0, max_x: 960.0, min_y: 0.0, floor_y: 560.0 };
+        let mut s = Sim::new(1);
+        s.geo = Some(geo);
+        s.body = Body { x: 959.9, y: 560.0, vx: 0.0, vy: 0.0, settled: true, surface: None };
+        s.walk_dir = 1.0;
+        let mut ev = TickEvents::default();
+        step_walk(&mut s, &geo, &b, 0.05, &mut ev);
+        assert_eq!(s.body.surface, Some(Surface::Right), "phải bò lên tường phải");
+        assert_eq!(ev.walked_surface, Some("right"));
     }
 
     #[test]

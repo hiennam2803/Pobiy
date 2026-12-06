@@ -123,6 +123,7 @@ export default function WebStyleCard() {
 
     return (
         <Card
+            collapsible
             title="Dây tơ"
             desc="Chọn màu, độ dày và kiểu nét của dây tơ cho từng nhân vật."
         >

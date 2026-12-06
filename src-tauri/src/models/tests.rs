@@ -273,3 +273,134 @@ fn view_reports_paths_and_ratio() {
     assert_eq!(json["current"], 1);
     let _ = fs::remove_dir_all(&root);
 }
+
+// ---------------- 3 ô ảnh bổ sung: chào, nhảy, chóng mặt ----------------
+#[test]
+fn extra_slots_parse_and_file_names() {
+    let expected = [("wave", "wave.gif"), ("jump", "jump.gif"), ("dizzy", "dizzy.gif")];
+    assert_eq!(ExtraSlot::ALL.len(), expected.len());
+    for (key, file) in expected {
+        let slot = Slot::parse(key, None).unwrap();
+        assert!(matches!(slot, Slot::Extra(_)), "{key}");
+        assert_eq!(slot.file_name(), file);
+        assert_eq!(slot.kind(), FileKind::Gif);
+        assert!(validate_upload(slot, SEED_WALK).is_ok(), "{key} nhận GIF");
+        assert!(validate_upload(slot, SEED_IDLE_PNG).is_err(), "{key} từ chối PNG");
+    }
+    for (i, e) in ExtraSlot::ALL.iter().enumerate() {
+        assert_eq!(e.index(), i);
+        assert_eq!(ExtraSlot::from_key(e.key()), Some(*e));
+    }
+    assert!(Slot::parse("wave.gif", None).is_err());
+    assert!(Slot::parse("../wave", None).is_err());
+    assert!(Slot::parse("Wave", None).is_err());
+    // nhóm ăn / uống / gãi / vươn vai đã bỏ: không còn là ô hợp lệ
+    for gone in ["eat", "drink", "scratch", "stretch"] {
+        assert!(Slot::parse(gone, None).is_err(), "{gone} phải bị từ chối");
+    }
+    // các ô cũ không đổi
+    assert_eq!(Slot::parse("scare", None), Ok(Slot::Scare));
+    assert_eq!(Slot::Sleep.file_name(), "sleep.gif");
+}
+
+#[test]
+fn extra_scales_are_sanitised_and_old_json_reads() {
+    let mut c = ModelConfig::new(3, "x");
+    c.extra_scales.insert("jump".into(), 99.0);
+    c.extra_scales.insert("dizzy".into(), f64::NAN);
+    c.extra_scales.insert("eat".into(), 1.5); // khóa của ảnh đã bỏ: bị loại
+    c.extra_scales.insert("ghost".into(), 1.5); // khóa lạ bị bỏ
+    c.sanitize(0);
+    assert_eq!(c.extra_scales.get("jump"), Some(&SCALE_MAX));
+    assert_eq!(c.extra_scales.get("dizzy"), Some(&1.0));
+    assert!(!c.extra_scales.contains_key("eat"));
+    assert!(!c.extra_scales.contains_key("ghost"));
+
+    // models.json cũ không có extraScales vẫn đọc được
+    let old: ModelConfig = serde_json::from_str(r#"{"id": 2, "name": "Cũ", "scaleWalk": 1.5}"#).unwrap();
+    assert!(old.extra_scales.is_empty());
+    assert_eq!(old.scale_walk, 1.5);
+    let new: ModelConfig = serde_json::from_str(r#"{"id": 2, "extraScales": {"dizzy": 1.5}}"#).unwrap();
+    assert_eq!(new.extra_scale(ExtraSlot::Dizzy), 1.5);
+    assert_eq!(new.extra_scale(ExtraSlot::Wave), 1.0);
+}
+
+#[test]
+fn leftover_files_of_removed_actions_are_ignored() {
+    // Người dùng cũ còn eat.gif... trên đĩa: không hiện, không tính vào kích thước cửa sổ, không bị xóa
+    let root = temp_root("leftover");
+    let mut st = ModelStore::load(root.clone(), 5);
+    let dir = st.model_dir(1);
+    for name in ["eat", "drink", "scratch", "stretch"] {
+        fs::write(dir.join(format!("{name}.gif")), tiny_gif(&[50])).unwrap();
+    }
+    let mut c = st.models[0].clone();
+    c.extra_scales.insert("eat".into(), 3.0);
+    st.update(c).unwrap();
+    assert!(st.view(40.0).models[0].extra.is_empty());
+    assert_eq!(st.window_side(40.0), 40.0);
+    assert!(dir.join("eat.gif").is_file());
+    // động tác khi đứng yên vẫn chỉ lấy từ idle_N
+    for _ in 0..20 {
+        let a = st.next_idle().unwrap();
+        assert_eq!((a.number, a.extra.is_none()), (1, true));
+    }
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn extra_actions_via_store() {
+    let root = temp_root("extra");
+    let mut st = ModelStore::load(root.clone(), 77);
+
+    // Model chưa có ảnh bổ sung: view có map rỗng, không có lời chào
+    let v = st.view(40.0);
+    assert!(v.models[0].extra.is_empty());
+    let json = serde_json::to_value(&v).unwrap();
+    assert!(json["models"][0]["extra"].as_object().unwrap().is_empty());
+    assert!(json["models"][0]["extraScales"].as_object().unwrap().is_empty());
+    assert!(st.greet_pick().is_none());
+
+    // Chóng mặt: nhận GIF, từ chối PNG, hiện trong view dưới khóa "dizzy"
+    st.import(1, Slot::Extra(ExtraSlot::Dizzy), &tiny_gif(&[50, 50])).unwrap();
+    assert!(st.import(1, Slot::Extra(ExtraSlot::Dizzy), SEED_IDLE_PNG).is_err());
+    assert!(st.view(40.0).models[0].extra["dizzy"].ends_with("dizzy.gif"));
+
+    // Chào chỉ dùng wave/jump (chóng mặt không tính)
+    assert!(st.greet_pick().is_none());
+    st.import(1, Slot::Extra(ExtraSlot::Jump), &tiny_gif(&[20])).unwrap();
+    let g = st.greet_pick().unwrap();
+    assert_eq!((g.extra.as_deref(), g.duration_ms), (Some("jump"), 200));
+
+    // Scale của ảnh bổ sung chỉ nới cửa sổ khi ảnh có thật
+    let mut c = st.models[0].clone();
+    c.extra_scales.insert("dizzy".into(), 2.0);
+    st.update(c).unwrap();
+    assert_eq!(st.window_side(40.0), 80.0);
+    st.remove_file(1, Slot::Extra(ExtraSlot::Dizzy)).unwrap();
+    assert_eq!(st.window_side(40.0), 40.0);
+    assert!(st.view(40.0).models[0].extra.get("dizzy").is_none());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn looks_default_clamp_and_window() {
+    // File cũ không có `looks`: không xoay, không lật
+    let c: ModelConfig = serde_json::from_str(r#"{"id":1}"#).unwrap();
+    assert!(c.looks.is_empty());
+    assert_eq!(c.look("walk"), Look::default());
+
+    let mut c = ModelConfig::new(1, "x");
+    c.looks.insert("walk".into(), Look { rotation: 999.0, flip: true });
+    c.looks.insert("idle_3".into(), Look { rotation: 30.0, flip: false }); // chỉ có 2 idle: bị bỏ
+    c.looks.insert("idle_2".into(), Look { rotation: f64::NAN, flip: false }); // = mặc định: bị bỏ
+    c.looks.insert("eat".into(), Look { rotation: 10.0, flip: true }); // khóa lạ: bị bỏ
+    c.sanitize(2);
+    assert_eq!(c.look("walk"), Look { rotation: ROTATION_MAX, flip: true });
+    assert_eq!(c.looks.len(), 1);
+
+    // bội số của 90° không cần nới cửa sổ; 45° cần nới tối đa ≈ √2
+    assert!((rotation_factor(90.0) - 1.0).abs() < 1e-9);
+    assert!((rotation_factor(180.0) - 1.0).abs() < 1e-9);
+    assert!((rotation_factor(45.0) - 2f64.sqrt()).abs() < 1e-9);
+}
