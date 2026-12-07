@@ -414,6 +414,25 @@ fn walk_style_defaults_to_front_for_old_models_json() {
 }
 
 #[test]
+fn sleep_fx_style_is_sanitized() {
+    let old: ModelConfig = serde_json::from_str(r#"{"id": 2}"#).unwrap();
+    assert_eq!(old.sleep_fx_text, "Z z z");
+    assert_eq!(old.sleep_fx_color, "#ffffff");
+    let mut c: ModelConfig = serde_json::from_str(
+        r##"{"id": 2, "sleepFxText": "   ", "sleepFxColor": "rác", "sleepFxOutlineColor": "#FF5078", "sleepFxOutline": 99}"##,
+    )
+    .unwrap();
+    c.sanitize(0);
+    assert_eq!(c.sleep_fx_text, "Z z z");
+    assert_eq!(c.sleep_fx_color, "#ffffff");
+    assert_eq!(c.sleep_fx_outline_color, "#ff5078");
+    assert_eq!(c.sleep_fx_outline, SLEEP_FX_OUTLINE_MAX);
+    c.sleep_fx_text = "  zzz   ngủ   ngon ".into();
+    c.sanitize(0);
+    assert_eq!(c.sleep_fx_text, "zzz ngủ ngon");
+}
+
+#[test]
 fn sleep_fx_defaults_on_for_old_models_json_and_size_is_clamped() {
     let old: ModelConfig = serde_json::from_str(r#"{"id": 2, "name": "Cũ"}"#).unwrap();
     assert!(old.sleep_fx);

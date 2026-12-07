@@ -18,7 +18,7 @@ use crate::models::select::{pick_one, pick_weighted, IdlePicker};
 pub(crate) use files::{ExtraSlot, Slot};
 use files::{gif_duration_ms, validate_upload, GIF_FALLBACK_MS, GIF_MAX_MS, GIF_MIN_MS};
 use crate::skills::swing::style::{
-    fix_opacity, fix_thickness, normalize_hex, WebPaint, WebShape, COLOR_DEFAULT, OPACITY_DEFAULT,
+    fix_opacity, fix_thickness, normalize_hex, parse_hex, WebPaint, WebShape, COLOR_DEFAULT, OPACITY_DEFAULT,
     THICKNESS_DEFAULT,
 };
 use serde::{Deserialize, Serialize};
@@ -111,10 +111,31 @@ pub struct ModelConfig {
     pub(crate) sleep_fx: bool,
     /// Cỡ chữ hiệu ứng ngủ (1.0 = 100%), kẹp trong [SLEEP_FX_MIN, SLEEP_FX_MAX].
     pub(crate) sleep_fx_size: f64,
+    /// Chữ của hiệu ứng ngủ; các phần cách nhau bằng dấu cách bay lên lần lượt (mặc định "Z z z").
+    pub(crate) sleep_fx_text: String,
+    /// Màu chữ và màu viền ("#rrggbb").
+    pub(crate) sleep_fx_color: String,
+    pub(crate) sleep_fx_outline_color: String,
+    /// Độ dày viền (px), 0 = không viền.
+    pub(crate) sleep_fx_outline: f64,
 }
 
 pub(crate) const SLEEP_FX_MIN: f64 = 0.5;
 pub(crate) const SLEEP_FX_MAX: f64 = 2.0;
+pub(crate) const SLEEP_FX_TEXT_DEFAULT: &str = "Z z z";
+pub(crate) const SLEEP_FX_TEXT_MAX_CHARS: usize = 20;
+pub(crate) const SLEEP_FX_COLOR_DEFAULT: &str = "#ffffff";
+pub(crate) const SLEEP_FX_OUTLINE_COLOR_DEFAULT: &str = "#3b3f8f";
+pub(crate) const SLEEP_FX_OUTLINE_DEFAULT: f64 = 1.0;
+pub(crate) const SLEEP_FX_OUTLINE_MAX: f64 = 4.0;
+
+/// "#rrggbb" hợp lệ thì chuẩn hoá về chữ thường, sai thì dùng `fallback`.
+fn fix_hex_or(s: &str, fallback: &str) -> String {
+    match parse_hex(s) {
+        Some(_) => normalize_hex(s),
+        None => fallback.to_string(),
+    }
+}
 
 /// Xoay (độ, -180..180, dương = theo chiều kim đồng hồ) và lật ngang của một ảnh.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -190,6 +211,10 @@ impl Default for ModelConfig {
             side_faces_left: false,
             sleep_fx: true,
             sleep_fx_size: 1.0,
+            sleep_fx_text: SLEEP_FX_TEXT_DEFAULT.to_string(),
+            sleep_fx_color: SLEEP_FX_COLOR_DEFAULT.to_string(),
+            sleep_fx_outline_color: SLEEP_FX_OUTLINE_COLOR_DEFAULT.to_string(),
+            sleep_fx_outline: SLEEP_FX_OUTLINE_DEFAULT,
         }
     }
 }
@@ -233,6 +258,17 @@ impl ModelConfig {
             self.sleep_fx_size.clamp(SLEEP_FX_MIN, SLEEP_FX_MAX)
         } else {
             1.0
+        };
+        // chữ: gộp khoảng trắng thừa, cắt độ dài; trống thì về mặc định
+        let text = self.sleep_fx_text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let text: String = text.chars().take(SLEEP_FX_TEXT_MAX_CHARS).collect::<String>().trim().to_string();
+        self.sleep_fx_text = if text.is_empty() { SLEEP_FX_TEXT_DEFAULT.to_string() } else { text };
+        self.sleep_fx_color = fix_hex_or(&self.sleep_fx_color, SLEEP_FX_COLOR_DEFAULT);
+        self.sleep_fx_outline_color = fix_hex_or(&self.sleep_fx_outline_color, SLEEP_FX_OUTLINE_COLOR_DEFAULT);
+        self.sleep_fx_outline = if self.sleep_fx_outline.is_finite() {
+            self.sleep_fx_outline.clamp(0.0, SLEEP_FX_OUTLINE_MAX)
+        } else {
+            SLEEP_FX_OUTLINE_DEFAULT
         };
         self.idle_gif_scales.resize(idle_count, 1.0);
         for s in &mut self.idle_gif_scales {
@@ -806,6 +842,13 @@ impl ModelStore {
         let files = self.scan(id);
         files.extra[ExtraSlot::Dizzy.index()]
             .then(|| Self::gif_ms(&self.model_dir(id).join(Slot::Extra(ExtraSlot::Dizzy).file_name())))
+    }
+
+    /// Thời lượng MỘT vòng `drowsy.gif` của model hiện tại; `None` nếu model không có ảnh buồn ngủ.
+    pub(crate) fn drowsy_ms(&self) -> Option<u64> {
+        let id = self.current?;
+        let files = self.scan(id);
+        files.has_drowsy.then(|| Self::gif_ms(&self.model_dir(id).join(Slot::Drowsy.file_name())))
     }
 
     // ----- gửi sang frontend -----

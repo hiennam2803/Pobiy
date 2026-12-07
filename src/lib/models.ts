@@ -38,6 +38,11 @@ export interface ModelView {
   /** Hiệu ứng ngủ (chữ ZZZ trên đầu khi ngủ) và cỡ của nó (1 = 100%). Thiếu = bật, 100%. */
   sleepFx?: boolean;
   sleepFxSize?: number;
+  /** Chữ (các phần cách nhau bằng dấu cách), màu chữ, màu viền, độ dày viền (px; 0 = không viền). */
+  sleepFxText?: string;
+  sleepFxColor?: string;
+  sleepFxOutlineColor?: string;
+  sleepFxOutline?: number;
   /** kiểu sợi tơ của model này */
   webColor: string;
   webThickness: number;
@@ -179,6 +184,10 @@ export const toParams = (m: ModelView) => ({
   extraScales: m.extraScales,
   sleepFx: m.sleepFx ?? true,
   sleepFxSize: m.sleepFxSize ?? 1,
+  sleepFxText: m.sleepFxText ?? "Z z z",
+  sleepFxColor: m.sleepFxColor ?? "#ffffff",
+  sleepFxOutlineColor: m.sleepFxOutlineColor ?? "#3b3f8f",
+  sleepFxOutline: m.sleepFxOutline ?? 1,
 });
 
 /**

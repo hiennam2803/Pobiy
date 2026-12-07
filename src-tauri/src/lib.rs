@@ -77,6 +77,7 @@ pub fn run() {
             commands::settings::reset_skill_settings,
             commands::pet::pet_poke,
             commands::pet::pet_dizzy_ms,
+            commands::pet::pet_drowsy_ms,
             system::updater::check_for_updates,
             commands::models::list_models,
             commands::models::get_current_model,

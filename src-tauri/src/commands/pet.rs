@@ -116,6 +116,13 @@ pub fn pet_dizzy_ms(state: State<PetState>, models: State<ModelState>) -> Option
     Some(ms)
 }
 
+/// Thời lượng MỘT vòng `drowsy.gif` (ms) để frontend phát đúng vài vòng buồn ngủ rồi chuyển sang ảnh ngủ.
+/// `None` nếu model không có ảnh buồn ngủ (frontend chuyển thẳng sang ngủ). Không đụng tới trạng thái pet.
+#[tauri::command]
+pub fn pet_drowsy_ms(models: State<ModelState>) -> Option<u64> {
+    models.0.lock().unwrap().drowsy_ms()
+}
+
 #[tauri::command]
 pub fn drag_start(app: AppHandle, window: WebviewWindow, state: State<PetState>) {
     let (Ok(cur), Ok(pos)) = (window.cursor_position(), window.outer_position()) else {

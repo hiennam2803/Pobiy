@@ -1,4 +1,4 @@
-import SleepFx from "../../components/SleepFx";
+import SleepFx, { fxStyleOf } from "../../components/SleepFx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -186,6 +186,66 @@ function IdleSprite({ model }: { model: ModelView }) {
   return <Still model={model} />;
 }
 
+/** Số vòng GIF buồn ngủ phát trước khi chuyển sang ảnh ngủ. */
+const DROWSY_LOOPS = 2;
+
+/**
+ * Buồn ngủ → ngủ: phát `drowsy.gif` đúng DROWSY_LOOPS vòng (thời lượng một vòng do Rust đọc từ file GIF)
+ * rồi chuyển sang ảnh Ngủ (đóng băng sau FREEZE_MS như ngủ thường), không dừng lại ở khung hình của buồn ngủ.
+ * Model không có drowsy.gif thì vào thẳng ảnh Ngủ. `onAsleep` báo khi đã sang ảnh ngủ (để hiện chữ Z z z).
+ */
+function DrowsySprite({ model, onAsleep }: { model: ModelView; onAsleep: (asleep: boolean) => void }) {
+  const [phase, setPhase] = useState<"drowsy" | "sleep">(model.drowsy ? "drowsy" : "sleep");
+  const [drowsyUrl, setDrowsyUrl] = useState<string | null>(null);
+  const onAsleepRef = useRef(onAsleep);
+  onAsleepRef.current = onAsleep;
+  const drowsyPath = model.drowsy;
+
+  // rời khỏi buồn ngủ (được chạm...) thì xóa cờ, lần buồn ngủ sau không hiện chữ Z z z sớm
+  useEffect(() => () => onAsleepRef.current(false), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: number | undefined;
+    setDrowsyUrl(null);
+    if (!drowsyPath) {
+      setPhase("sleep");
+      onAsleepRef.current(true);
+      return;
+    }
+    setPhase("drowsy");
+    onAsleepRef.current(false);
+    (async () => {
+      const ms = await invoke<number | null>("pet_drowsy_ms").catch(() => null);
+      if (cancelled) return;
+      // URL mới mỗi lần + giải mã trước: GIF luôn bắt đầu từ frame đầu nên đếm đủ số vòng
+      const url = `${assetUrl(drowsyPath, model.rev)}&n=${++playNonce}`;
+      const img = new Image();
+      img.src = url;
+      await img.decode().catch(() => {});
+      if (cancelled) return;
+      setDrowsyUrl(url);
+      timer = window.setTimeout(
+        () => {
+          setPhase("sleep");
+          onAsleepRef.current(true);
+        },
+        (ms ?? 2000) * DROWSY_LOOPS,
+      );
+    })();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [drowsyPath, model.rev]);
+
+  if (phase === "sleep") {
+    return <FrozenAnim model={model} path={model.sleep} scale={model.scaleSleep} alt="POBIY ngủ" lookKey="sleep" />;
+  }
+  if (!drowsyUrl) return <Still model={model} />; // đang nạp: giữ ảnh đứng yên thay vì nháy trống
+  return <Pic src={drowsyUrl} percent={percentOf(model, model.scaleDrowsy)} alt="POBIY buồn ngủ" tf={tfOf(model, "drowsy")} />;
+}
+
 export default function App() {
   const [dragging, setDragging] = useState(false);
   const [surface, setSurface] = useState<Surface>(null);
@@ -194,6 +254,8 @@ export default function App() {
   // Chỉ model kiểu "mặt bên" mới lật ảnh theo đây; đứng yên thì giữ hướng cuối cùng.
   const [facing, setFacing] = useState<1 | -1>(1);
   const [model, setModel] = useState<ModelView | null>(null);
+  // Buồn ngủ đã phát đủ vòng và chuyển sang ảnh ngủ (để hiện chữ Z z z giống lúc ngủ)
+  const [drowsyAsleep, setDrowsyAsleep] = useState(false);
   const startP = useRef<Promise<unknown>>(Promise.resolve());
   // Đang bị cầm: Rust gửi "idle" lúc drag_start, ta đổi thành "scare" (nếu model có scare.gif).
   // Cầm rồi quay vòng tròn: Rust gửi "dizzy" → chóng mặt; ngừng quay thì Rust gửi lại "idle" → về sợ hãi.
@@ -502,16 +564,7 @@ export default function App() {
             lookKey="dizzy"
           />
         )}
-        {model && anim === "drowsy" && (
-          // thiếu drowsy.gif thì dùng sleep.gif; không có nữa thì AnimPic rơi về PNG đứng yên
-          <FrozenAnim
-            model={model}
-            path={model.drowsy ?? model.sleep}
-            scale={model.drowsy ? model.scaleDrowsy : model.scaleSleep}
-            alt="POBIY buồn ngủ"
-            lookKey={model.drowsy ? "drowsy" : "sleep"}
-          />
-        )}
+        {model && anim === "drowsy" && <DrowsySprite model={model} onAsleep={setDrowsyAsleep} />}
         {model && anim === "sleep" && (
           <FrozenAnim model={model} path={model.sleep} scale={model.scaleSleep} alt="POBIY ngủ" lookKey="sleep" />
         )}
@@ -520,7 +573,9 @@ export default function App() {
         )}
       </div>
       {/* Hiệu ứng ngủ nằm ngoài lớp xoay nên luôn ở góc trên bên phải cửa sổ, không xoay theo mặt bám */}
-      {model && anim === "sleep" && model.sleepFx !== false && <SleepFx size={model.sleepFxSize ?? 1} />}
+      {model && (anim === "sleep" || (anim === "drowsy" && drowsyAsleep)) && model.sleepFx !== false && (
+        <SleepFx {...fxStyleOf(model)} />
+      )}
     </div>
   );
 }
