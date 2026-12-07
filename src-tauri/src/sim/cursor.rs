@@ -14,7 +14,7 @@ use crate::sim::sleep::SleepStage;
 use crate::sim::Sim;
 use crate::skills::swing::wall::SwingLine;
 use crate::skills::SpecialSkill;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 // ---------------- Theo dõi con trỏ ----------------
 /// Vị trí (logical px) và tốc độ làm mượt của con trỏ, từ các mẫu đọc mỗi `CURSOR_POLL`.
@@ -206,7 +206,7 @@ pub(crate) struct Pull {
 impl Sim {
     /// Có cần đọc vị trí con trỏ trong vòng lặp này không (tắt hết hoặc pet ngủ/ẩn/bị cầm thì không đọc).
     pub(crate) fn wants_cursor(&self) -> bool {
-        (self.chase_enabled || self.startle_enabled)
+        (self.chase_enabled || self.startle_enabled || self.greet_enabled)
             && !self.paused
             && !self.auto_paused
             && !self.dragging
@@ -215,6 +215,68 @@ impl Sim {
 
     pub(crate) fn note_cursor(&mut self, now: Instant, x: f64, y: f64) {
         self.cursor.note(now, x, y);
+        self.note_dwell(now, x, y);
+    }
+
+    /// Con trỏ nằm trong vùng quanh nhân vật và đứng yên liên tục `DWELL_GREET_S` giây (rung tay nhẹ vẫn tính là yên)
+    /// thì hẹn một lời chào. Mỗi lần vào vùng chỉ chào tối đa một lần; ra khỏi vùng mới được chào lại.
+    fn note_dwell(&mut self, now: Instant, x: f64, y: f64) {
+        let Some(geo) = self.geo else { return };
+        let m = (geo.pw.min(geo.ph) * DWELL_MARGIN_FRAC).max(DWELL_MARGIN_MIN_PX);
+        let inside = x >= self.body.x - m && x <= self.body.x + geo.pw + m && y >= self.body.y - m && y <= self.body.y + geo.ph + m;
+        if !self.greet_enabled || !inside {
+            self.dwell_since = None;
+            self.dwell_last = None;
+            self.dwell_anchor = None;
+            self.dwell_fired = false;
+            return;
+        }
+        // mẫu bị đứt quãng (đang cầm pet, ngủ...): tính lại từ đầu
+        if self.dwell_last.is_some_and(|t| now.saturating_duration_since(t) > Duration::from_millis(400)) {
+            self.dwell_since = None;
+        }
+        self.dwell_last = Some(now);
+        // phải đứng yên: cử động quá `DWELL_STILL_PX` thì dời mốc và đếm lại 3 giây
+        let moved = self.dwell_anchor.map_or(true, |(ax, ay)| (x - ax).hypot(y - ay) > DWELL_STILL_PX);
+        if moved {
+            self.dwell_anchor = Some((x, y));
+            self.dwell_since = None;
+        }
+        if self.dwell_fired {
+            return;
+        }
+        let since = *self.dwell_since.get_or_insert(now);
+        if now.saturating_duration_since(since) >= Duration::from_secs(DWELL_GREET_S) {
+            self.dwell_since = None;
+            self.dwell_fired = true;
+            self.dwell_pending = true;
+        }
+    }
+
+    /// Người dùng đã để chuột gần đủ lâu và nhân vật rảnh để chào (không đang nghỉ giữa các phản ứng,
+    /// ngủ, bị cầm, đu tơ...)? Dùng một lần cho mỗi lượt. Chia sẻ thời gian nghỉ với các phản ứng khác.
+    pub(crate) fn dwell_due(&mut self, now: Instant) -> bool {
+        if !std::mem::take(&mut self.dwell_pending) {
+            return false;
+        }
+        if !self.greet_enabled
+            || self.dragging
+            || !self.body.settled
+            || self.swing.is_some()
+            || self.ceiling_web.is_some()
+            || self.pull.is_some()
+            || self.sleep_stage != SleepStage::Awake
+            || !self.reaction_ready(now)
+        {
+            return false;
+        }
+        // Tạm tính nghỉ ngay; runner đặt lại theo thời lượng GIF chào thật (`play_greet`).
+        self.start_reaction_cooldown(now, 0);
+        self.chase = None;
+        self.walk_dir = 0.0;
+        self.active = false;
+        self.schedule_rest(now);
+        true
     }
 
     fn pet_center(&self, geo: &Geo) -> (f64, f64) {
@@ -344,6 +406,7 @@ impl Sim {
 
     /// Dừng mọi việc đang làm, đứng yên một nhịp (frontend phát ảnh ngạc nhiên).
     pub(crate) fn startle(&mut self, now: Instant) {
+        self.dwell_fired = true; // vừa giật mình thì không chào nữa cho tới khi chuột rời vùng
         self.chase = None;
         self.walk_dir = 0.0;
         self.active = false;
@@ -1083,5 +1146,89 @@ mod tests {
     #[test]
     fn perimeter_len_is_two_sides_sum() {
         assert_eq!(perimeter_len(&bounds()), 2.0 * (960.0 + 560.0));
+    }
+}
+
+#[cfg(test)]
+mod dwell_tests {
+    use super::*;
+
+    fn sim() -> Sim {
+        let mut s = Sim::new(1);
+        s.geo = Some(Geo { scale: 1.0, left: 0.0, top: 0.0, width: 1000.0, height: 600.0, pw: 40.0, ph: 40.0 });
+        s.body = Body::at(300.0, 500.0, 0.0, 0.0);
+        s.body.settled = true;
+        s.greet_enabled = true;
+        s
+    }
+
+    /// Đưa các mẫu con trỏ đều đặn mỗi 50 ms trong `secs` giây tại (x, y); trả `true` nếu có hẹn chào.
+    fn hover(s: &mut Sim, t0: Instant, from_ms: u64, secs: f64, x: f64, y: f64) -> bool {
+        let n = (secs * 20.0) as u64;
+        for i in 0..=n {
+            s.note_cursor(t0 + Duration::from_millis(from_ms + i * 50), x, y);
+        }
+        s.dwell_pending
+    }
+
+    #[test]
+    fn staying_near_for_three_seconds_triggers_a_greeting() {
+        let mut s = sim();
+        let t0 = Instant::now();
+        assert!(!hover(&mut s, t0, 0, 2.5, 330.0, 520.0), "chưa đủ 3 giây");
+        assert!(hover(&mut s, t0, 2_550, 1.0, 330.0, 520.0));
+    }
+
+    #[test]
+    fn moving_around_near_the_pet_does_not_count_but_small_tremor_does() {
+        let mut s = sim();
+        let t0 = Instant::now();
+        // đi qua đi lại trong vùng suốt 6 giây: không chào
+        for i in 0..=120u64 {
+            let x = 290.0 + (i % 10) as f64 * 6.0; // nhích 6 px mỗi mẫu → lệch xa mốc liên tục
+            s.note_cursor(t0 + Duration::from_millis(i * 50), x, 510.0);
+        }
+        assert!(!s.dwell_pending, "cử động thì không chào");
+        // đứng gần như yên (rung 3 px) đủ 3 giây: chào
+        for i in 0..=70u64 {
+            let x = 310.0 + (i % 2) as f64 * 3.0;
+            s.note_cursor(t0 + Duration::from_millis(6_100 + i * 50), x, 510.0);
+        }
+        assert!(s.dwell_pending);
+    }
+
+    #[test]
+    fn far_cursor_or_leaving_resets_the_timer() {
+        let mut s = sim();
+        let t0 = Instant::now();
+        assert!(!hover(&mut s, t0, 0, 5.0, 700.0, 100.0), "xa nhân vật thì không chào");
+        hover(&mut s, t0, 5_000, 2.0, 310.0, 510.0);
+        s.note_cursor(t0 + Duration::from_millis(7_050), 900.0, 50.0); // rời vùng
+        assert!(!hover(&mut s, t0, 7_100, 2.0, 310.0, 510.0), "vào lại phải đợi đủ 3 giây từ đầu");
+    }
+
+    #[test]
+    fn greets_once_per_visit_and_touch_cancels() {
+        let mut s = sim();
+        let t0 = Instant::now();
+        assert!(hover(&mut s, t0, 0, 3.2, 310.0, 510.0));
+        assert!(s.dwell_due(t0 + Duration::from_millis(3_300)));
+        assert!(!hover(&mut s, t0, 3_400, 6.0, 310.0, 510.0), "đứng tiếp trong vùng không chào lại");
+        // ra rồi vào lại, nhưng bấm vào nhân vật giữa chừng thì huỷ lượt chào
+        s.note_cursor(t0 + Duration::from_millis(10_000), 900.0, 50.0);
+        hover(&mut s, t0, 10_100, 1.0, 310.0, 510.0);
+        s.note_user_touch(t0 + Duration::from_millis(11_200));
+        assert!(!hover(&mut s, t0, 11_300, 4.0, 310.0, 510.0));
+    }
+
+    #[test]
+    fn respects_the_shared_reaction_cooldown() {
+        let mut s = sim();
+        let t0 = Instant::now();
+        s.reaction_cd_min_s = 20;
+        s.reaction_cd_max_s = 20;
+        s.start_reaction_cooldown(t0, 0); // vừa phản ứng xong
+        assert!(hover(&mut s, t0, 0, 3.2, 310.0, 510.0));
+        assert!(!s.dwell_due(t0 + Duration::from_millis(3_300)), "đang nghỉ giữa các phản ứng");
     }
 }

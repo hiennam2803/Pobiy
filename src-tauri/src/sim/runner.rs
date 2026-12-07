@@ -163,11 +163,13 @@ fn publish(
 fn play_greet(app: &AppHandle, win: &WebviewWindow) {
     let action = app.state::<ModelState>().0.lock().unwrap().greet_pick();
     let Some(action) = action else { return };
-    app.state::<PetState>()
-        .0
-        .lock()
-        .unwrap()
-        .hold_for(Instant::now(), action.duration_ms);
+    {
+        let now = Instant::now();
+        let pet = app.state::<PetState>();
+        let mut s = pet.0.lock().unwrap();
+        s.hold_for(now, action.duration_ms);
+        s.start_reaction_cooldown(now, action.duration_ms); // chào cũng tính là một phản ứng: dùng chung thời gian nghỉ
+    }
     emit_greet(win, &action);
 }
 
@@ -231,6 +233,7 @@ pub(crate) fn spawn(app: AppHandle) {
             }
             if anim == Some("greet") {
                 anim = None; // "greet" không phải animation: xử lý riêng
+                emit_anim(&win, "idle"); // đang đi mà bị chào thì đứng lại trước (lời chào chỉ hiện khi idle)
                 play_greet(&app, &win);
             }
             // "pull" (vừa tới nơi và bắn tơ kéo con trỏ) và "startle" (giật mình) cũng không phải animation:

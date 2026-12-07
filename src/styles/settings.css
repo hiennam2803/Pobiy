@@ -8,8 +8,8 @@
 .settings {
   /* màu: 3 lớp tách rõ (nền sẫm hơn > thẻ trắng ấm > ô nhập trắng), điểm nhấn bão hòa */
   --ink: #17172B;
-  --paper: #FFFEFA;      /* nền trang: đào sẫm để thẻ trắng nổi lên */
-  --surface: #FFFEFA;    /* thẻ, sidebar */
+  --paper: #ffffff;      /* nền trang: đào sẫm để thẻ trắng nổi lên */
+  --surface: #ffffff;    /* thẻ, sidebar */
   --sunk: #FBE9CC;       /* ô lõm, công tắc tắt */
   --pill: #FFE2B0;       /* nền ô giá trị thanh trượt */
   --blue: #1F9BE8;

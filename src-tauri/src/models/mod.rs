@@ -106,7 +106,15 @@ pub struct ModelConfig {
     /// Chỉ dùng khi `walk_style = Side`: ảnh gốc đang nhìn sang TRÁI (false = nhìn sang phải).
     #[serde(default)]
     pub(crate) side_faces_left: bool,
+    /// Hiệu ứng ngủ: chữ "Z z z" bay lên ở góc trên bên phải nhân vật khi đang ngủ. Mặc định bật.
+    /// File `models.json` cũ không có trường này → bật (nhờ `Default` của cả struct).
+    pub(crate) sleep_fx: bool,
+    /// Cỡ chữ hiệu ứng ngủ (1.0 = 100%), kẹp trong [SLEEP_FX_MIN, SLEEP_FX_MAX].
+    pub(crate) sleep_fx_size: f64,
 }
+
+pub(crate) const SLEEP_FX_MIN: f64 = 0.5;
+pub(crate) const SLEEP_FX_MAX: f64 = 2.0;
 
 /// Xoay (độ, -180..180, dương = theo chiều kim đồng hồ) và lật ngang của một ảnh.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -134,8 +142,9 @@ pub enum WalkStyle {
 pub(crate) const ROTATION_MAX: f64 = 180.0;
 
 /// Các khóa ô ảnh cố định (ngoài `idle_N`) được phép có trong `looks`.
-const LOOK_KEYS: [&str; 11] = [
-    "idle_png", "walk", "roll", "puzzled", "angry", "scare", "drowsy", "sleep", "wave", "jump", "dizzy",
+const LOOK_KEYS: [&str; 15] = [
+    "idle_png", "walk", "roll", "puzzled", "angry", "scare", "drowsy", "sleep", "wave", "jump", "dizzy", "sk_swing",
+    "sk_jump", "sk_teleport", "sk_fly",
 ];
 
 /// Hệ số nới cửa sổ để ảnh vuông xoay `deg` độ không bị cắt góc (1 khi xoay bội số của 90°, tối đa √2).
@@ -179,6 +188,8 @@ impl Default for ModelConfig {
             looks: BTreeMap::new(),
             walk_style: WalkStyle::default(),
             side_faces_left: false,
+            sleep_fx: true,
+            sleep_fx_size: 1.0,
         }
     }
 }
@@ -218,6 +229,11 @@ impl ModelConfig {
         self.scale_scare = fix_scale(self.scale_scare);
         self.scale_drowsy = fix_scale(self.scale_drowsy);
         self.scale_sleep = fix_scale(self.scale_sleep);
+        self.sleep_fx_size = if self.sleep_fx_size.is_finite() {
+            self.sleep_fx_size.clamp(SLEEP_FX_MIN, SLEEP_FX_MAX)
+        } else {
+            1.0
+        };
         self.idle_gif_scales.resize(idle_count, 1.0);
         for s in &mut self.idle_gif_scales {
             *s = fix_scale(*s);

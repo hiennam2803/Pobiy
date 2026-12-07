@@ -274,10 +274,10 @@ fn view_reports_paths_and_ratio() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// ---------------- 3 ô ảnh bổ sung: chào, nhảy, chóng mặt ----------------
+// ---------------- 7 ô ảnh bổ sung: chào, nhảy, chóng mặt, 4 khả năng đặc biệt ----------------
 #[test]
 fn extra_slots_parse_and_file_names() {
-    let expected = [("wave", "wave.gif"), ("jump", "jump.gif"), ("dizzy", "dizzy.gif")];
+    let expected = [("wave", "wave.gif"), ("jump", "jump.gif"), ("dizzy", "dizzy.gif"), ("sk_swing", "sk_swing.gif"), ("sk_jump", "sk_jump.gif"), ("sk_teleport", "sk_teleport.gif"), ("sk_fly", "sk_fly.gif")];
     assert_eq!(ExtraSlot::ALL.len(), expected.len());
     for (key, file) in expected {
         let slot = Slot::parse(key, None).unwrap();
@@ -411,6 +411,20 @@ fn walk_style_defaults_to_front_for_old_models_json() {
     assert_eq!(old.walk_style, WalkStyle::Front);
     assert!(!old.side_faces_left);
     assert_eq!(ModelConfig::new(3, "Mới").walk_style, WalkStyle::Front);
+}
+
+#[test]
+fn sleep_fx_defaults_on_for_old_models_json_and_size_is_clamped() {
+    let old: ModelConfig = serde_json::from_str(r#"{"id": 2, "name": "Cũ"}"#).unwrap();
+    assert!(old.sleep_fx);
+    assert_eq!(old.sleep_fx_size, 1.0);
+    let mut c: ModelConfig = serde_json::from_str(r#"{"id": 2, "sleepFx": false, "sleepFxSize": 9}"#).unwrap();
+    assert!(!c.sleep_fx);
+    c.sanitize(0);
+    assert_eq!(c.sleep_fx_size, SLEEP_FX_MAX);
+    c.sleep_fx_size = f64::NAN;
+    c.sanitize(0);
+    assert_eq!(c.sleep_fx_size, 1.0);
 }
 
 #[test]

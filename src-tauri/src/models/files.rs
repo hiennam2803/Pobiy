@@ -37,7 +37,7 @@ pub(crate) fn detect_kind(bytes: &[u8]) -> Option<FileKind> {
     }
 }
 
-/// 3 ô ảnh bổ sung (không đụng tới các ô cũ). Ảnh nào thiếu thì hành động tương ứng bị bỏ qua.
+/// 7 ô ảnh bổ sung (không đụng tới các ô cũ). Ảnh nào thiếu thì hành động tương ứng bị bỏ qua.
 /// Trong `models.json` và trên frontend chúng nằm chung trong map `extra` (khóa = `key()`).
 /// (Nhóm ăn / uống / gãi / vươn vai đã bỏ: động tác khi đứng yên giờ chỉ còn `idle_N.gif`.)
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -48,11 +48,25 @@ pub(crate) enum ExtraSlot {
     Jump,
     /// Chóng mặt: người dùng cầm pet rồi quay vòng tròn (hoặc gần tròn). Thiếu thì dùng ảnh sợ hãi.
     Dizzy,
+    /// Khả năng đặc biệt, mỗi kỹ năng một ảnh riêng và luôn có sẵn: người dùng chọn kỹ năng nào thì nhân vật
+    /// tự dùng ảnh của kỹ năng đó, không phải thêm lại. (Khoá có tiền tố `sk_` để không trùng ảnh Nhảy cẫng.)
+    SkillSwing,
+    SkillJump,
+    SkillTeleport,
+    SkillFly,
 }
 
 impl ExtraSlot {
-    pub(crate) const COUNT: usize = 3;
-    pub(crate) const ALL: [ExtraSlot; Self::COUNT] = [ExtraSlot::Wave, ExtraSlot::Jump, ExtraSlot::Dizzy];
+    pub(crate) const COUNT: usize = 7;
+    pub(crate) const ALL: [ExtraSlot; Self::COUNT] = [
+        ExtraSlot::Wave,
+        ExtraSlot::Jump,
+        ExtraSlot::Dizzy,
+        ExtraSlot::SkillSwing,
+        ExtraSlot::SkillJump,
+        ExtraSlot::SkillTeleport,
+        ExtraSlot::SkillFly,
+    ];
     /// Các ô được chọn ngẫu nhiên khi chào.
     pub(crate) const GREET: [ExtraSlot; 2] = [ExtraSlot::Wave, ExtraSlot::Jump];
 
@@ -62,6 +76,10 @@ impl ExtraSlot {
             ExtraSlot::Wave => "wave",
             ExtraSlot::Jump => "jump",
             ExtraSlot::Dizzy => "dizzy",
+            ExtraSlot::SkillSwing => "sk_swing",
+            ExtraSlot::SkillJump => "sk_jump",
+            ExtraSlot::SkillTeleport => "sk_teleport",
+            ExtraSlot::SkillFly => "sk_fly",
         }
     }
 
@@ -79,6 +97,10 @@ impl ExtraSlot {
             ExtraSlot::Wave => "Chào / vẫy tay",
             ExtraSlot::Jump => "Nhảy cẫng",
             ExtraSlot::Dizzy => "Chóng mặt",
+            ExtraSlot::SkillSwing => "Đu dây",
+            ExtraSlot::SkillJump => "Nhảy",
+            ExtraSlot::SkillTeleport => "Dịch chuyển",
+            ExtraSlot::SkillFly => "Bay",
         }
     }
 }
@@ -99,13 +121,13 @@ pub(crate) enum Slot {
     Drowsy,
     /// Ngủ: ban đêm.
     Sleep,
-    /// Ô bổ sung (chào, nhảy, chóng mặt).
+    /// Ô bổ sung (chào, nhảy, chóng mặt, 4 ảnh khả năng đặc biệt).
     Extra(ExtraSlot),
 }
 
 impl Slot {
     /// `name` = idle_png | idle_gif | walk | roll | puzzled | angry | scare | drowsy | sleep
-    /// | wave | jump | dizzy; `index` chỉ cần cho idle_gif.
+    /// | wave | jump | dizzy | sk_swing | sk_jump | sk_teleport | sk_fly; `index` chỉ cần cho idle_gif.
     pub(crate) fn parse(name: &str, index: Option<u32>) -> Result<Slot, String> {
         match name {
             "idle_png" => Ok(Slot::IdlePng),

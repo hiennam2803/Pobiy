@@ -35,6 +35,9 @@ export interface ModelView {
   walkStyle: WalkStyle;
   /** chỉ dùng khi walkStyle = "side": ảnh gốc đang nhìn sang trái (false = sang phải) */
   sideFacesLeft: boolean;
+  /** Hiệu ứng ngủ (chữ ZZZ trên đầu khi ngủ) và cỡ của nó (1 = 100%). Thiếu = bật, 100%. */
+  sleepFx?: boolean;
+  sleepFxSize?: number;
   /** kiểu sợi tơ của model này */
   webColor: string;
   webThickness: number;
@@ -76,10 +79,18 @@ export interface IdleAction {
   extra?: ExtraKey;
 }
 
-/** 3 ô ảnh bổ sung (khớp `ExtraSlot` trong models/files.rs). */
-export type ExtraKey = "wave" | "jump" | "dizzy";
+/** 7 ô ảnh bổ sung (khớp `ExtraSlot` trong models/files.rs). */
+export type ExtraKey = "wave" | "jump" | "dizzy" | "sk_swing" | "sk_jump" | "sk_teleport" | "sk_fly";
 
-export const EXTRA_KEYS: ExtraKey[] = ["wave", "jump", "dizzy"];
+export const EXTRA_KEYS: ExtraKey[] = ["wave", "jump", "dizzy", "sk_swing", "sk_jump", "sk_teleport", "sk_fly"];
+
+/** Ô ảnh khả năng đặc biệt của từng kỹ năng (kỹ năng `none` không có ảnh). */
+export const SKILL_EXTRA: Record<"swing" | "jump" | "teleport" | "fly", ExtraKey> = {
+  swing: "sk_swing",
+  jump: "sk_jump",
+  teleport: "sk_teleport",
+  fly: "sk_fly",
+};
 
 export const EXTRA_LABELS: Record<ExtraKey, { label: string; hint: string }> = {
   wave: {
@@ -90,6 +101,13 @@ export const EXTRA_LABELS: Record<ExtraKey, { label: string; hint: string }> = {
     label: "Nhảy cẫng",
     hint: "Cũng dùng để chào (chọn ngẫu nhiên giữa ảnh chào và nhảy cẫng nếu có cả hai). Nếu thiếu thì bỏ qua.",
   },
+  sk_swing: {
+    label: "Đu dây",
+    hint: "Phát khi nhân vật đu tơ (bắn tơ rồi đu qua lại giữa hai tường hoặc thả dây từ trần). Nếu thiếu, nhân vật treo trên dây bằng ảnh đứng yên.",
+  },
+  sk_jump: { label: "Nhảy", hint: "Phát khi nhân vật nhảy. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
+  sk_teleport: { label: "Dịch chuyển", hint: "Phát khi nhân vật dịch chuyển. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
+  sk_fly: { label: "Bay", hint: "Phát khi nhân vật bay. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
   dizzy: {
     label: "Chóng mặt",
     hint: "Phát khi bạn cầm nhân vật rồi quay vòng tròn (hoặc gần tròn) liên tục. Nếu thiếu, dùng ảnh Sợ hãi.",
@@ -159,6 +177,8 @@ export const toParams = (m: ModelView) => ({
   webOpacity: m.webOpacity,
   webShape: m.webShape,
   extraScales: m.extraScales,
+  sleepFx: m.sleepFx ?? true,
+  sleepFxSize: m.sleepFxSize ?? 1,
 });
 
 /**

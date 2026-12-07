@@ -1,0 +1,38 @@
+/* Hiệu ứng ngủ: ba chữ Z nhỏ → to bay chéo lên phía trên bên phải, lệch nhịp nhau. */
+.sleepfx {
+  position: absolute;
+  top: 2%;
+  right: 3%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.05em;
+  font-family: "Baloo 2", "Nunito", system-ui, sans-serif;
+  font-weight: 900;
+  font-size: calc(var(--fx, 1) * clamp(10px, 22cqw, 44px));
+  line-height: 1;
+  color: #fff;
+  /* viền tối để đọc được trên mọi nền */
+  text-shadow: 1px 1px 0 #3b3f8f, -1px 1px 0 #3b3f8f, 1px -1px 0 #3b3f8f, -1px -1px 0 #3b3f8f;
+  pointer-events: none;
+  user-select: none;
+  z-index: 5;
+}
+.sleepfx span {
+  display: block;
+  opacity: 0;
+  animation: sleepfx-rise 2.6s ease-in-out infinite;
+}
+.sleepfx span:nth-child(1) { font-size: 0.6em; animation-delay: 0s; }
+.sleepfx span:nth-child(2) { font-size: 0.8em; animation-delay: 0.7s; }
+.sleepfx span:nth-child(3) { font-size: 1em; animation-delay: 1.4s; }
+@keyframes sleepfx-rise {
+  0% { opacity: 0; transform: translate(-0.3em, 0.4em) rotate(-8deg); }
+  20% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(0.25em, -0.9em) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sleepfx span { animation: none; opacity: 1; }
+}
+/* Khung xem trước trong cài đặt */
+.fx-stage { position: relative; container-type: size; overflow: hidden; }

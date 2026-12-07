@@ -100,6 +100,14 @@ pub(crate) const DIZZY_MIN_CONSISTENCY: f64 = 0.6;
 // --- Con trỏ chuột: đuổi theo, giật mình, tơ kéo con trỏ ---
 /// Chu kỳ đọc vị trí con trỏ (chỉ đọc khi cần: đang bật đuổi/giật mình và pet đang thức).
 pub(crate) const CURSOR_POLL: Duration = Duration::from_millis(50);
+// --- để chuột gần nhân vật một lúc → chào ---
+/// Con trỏ nằm trong vùng quanh nhân vật liên tục chừng này giây thì nhân vật chào.
+pub(crate) const DWELL_GREET_S: u64 = 3;
+/// Vùng quanh nhân vật = cửa sổ nhân vật nới ra mỗi phía thêm (tỉ lệ cạnh cửa sổ), tối thiểu `DWELL_MARGIN_MIN_PX`.
+pub(crate) const DWELL_MARGIN_FRAC: f64 = 0.5;
+pub(crate) const DWELL_MARGIN_MIN_PX: f64 = 16.0;
+/// Con trỏ phải ĐỨNG YÊN: lệch khỏi điểm mốc quá chừng này (px) thì tính lại 3 giây từ đầu (bỏ qua rung tay nhẹ).
+pub(crate) const DWELL_STILL_PX: f64 = 10.0;
 /// Chạy lại gần con trỏ. Mỗi lần hết thời gian nghỉ có xác suất `chase_chance`; chỉ chạy khi con trỏ
 /// ĐỨNG YÊN ít nhất `chase_still_s` giây (mặc định `CHASE_STILL_S_DEFAULT`). Con trỏ đang di chuyển thì không chạy lại gần, và đang chạy
 /// mà con trỏ động đậy lại (đứng yên chưa tới `CHASE_ABORT_STILL_S` giây) thì dừng lại.

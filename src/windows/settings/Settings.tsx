@@ -332,6 +332,7 @@ export default function Settings() {
                 <main className="content" key={page}>
                     {page === "character" && (
                         <ModelSettings
+                            skill={data.skill}
                             petSize={data.petSize}
                             petBox={`${Math.round(data.petW)}×${Math.round(data.petH)} px`}
                             onPetSize={changeSize}
@@ -379,7 +380,7 @@ export default function Settings() {
 
                                 <Card
                                     title="Chào hỏi"
-                                    desc="Vẫy tay hoặc nhảy cẫng khi mở ứng dụng, và khi bạn quay lại sau một lúc. Cần ảnh Chào / vẫy tay hoặc Nhảy cẫng ở mục Nhân vật; thiếu thì bỏ qua."
+                                    desc="Vẫy tay hoặc nhảy cẫng khi mở ứng dụng, khi bạn quay lại sau một lúc, và khi bạn để con trỏ đứng yên gần nhân vật khoảng 3 giây (dùng chung thời gian nghỉ ở mục Phản ứng). Cần ảnh Chào / vẫy tay hoặc Nhảy cẫng ở mục Nhân vật; thiếu thì bỏ qua."
                                 >
                                     <Row label="Chào hỏi">
                                         <Toggle
@@ -466,11 +467,11 @@ export default function Settings() {
                                 <Card
                                     wide
                                     title="Phản ứng"
-                                    desc="Ngạc nhiên khi bạn bấm vào, giật mình khi chuột lao tới. Mỗi phản ứng chạy một vòng ảnh rồi nghỉ một lúc. Bấm dồn dập ≥ 3 lần vẫn làm nhân vật tức giận ngay, không bị chặn."
+                                    desc="Ngạc nhiên khi bạn bấm vào, giật mình khi chuột lao tới, chào khi bạn để chuột đứng yên gần nhân vật 3 giây. Mỗi phản ứng chạy một vòng ảnh rồi nghỉ một lúc. Bấm dồn dập ≥ 3 lần vẫn làm nhân vật tức giận ngay, không bị chặn."
                                 >
                                     <Row
                                         label="Thời gian nghỉ"
-                                        hint="Một mức chung cho mọi phản ứng (ngạc nhiên, giật mình): sau mỗi lần phản ứng, nhân vật nghỉ chừng này giây mới phản ứng tiếp. Đặt 0 để không nghỉ. Mặc định 5 giây."
+                                        hint="Một mức chung cho mọi phản ứng (ngạc nhiên, giật mình, chào): sau mỗi lần phản ứng, nhân vật nghỉ chừng này giây mới phản ứng tiếp. Đặt 0 để không nghỉ. Mặc định 5 giây."
                                     >
                                         <NumberField
                                             label="Thời gian nghỉ giữa các phản ứng"

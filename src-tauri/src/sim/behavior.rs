@@ -36,6 +36,10 @@ impl Sim {
             self.chase = None;
             return None;
         }
+        // chuột nằm gần nhân vật đủ lâu → dừng lại chào
+        if self.dwell_due(now) {
+            return Some("greet");
+        }
         // chuột lao nhanh về phía pet → giật mình (dừng mọi việc, phát ảnh ngạc nhiên)
         if self.startle_due(now) {
             self.startle(now);

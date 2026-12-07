@@ -103,6 +103,12 @@ pub(crate) struct Sim {
     pub(crate) rng: u64,
     /// Vị trí đứng yên gần nhất (x, y) để nhớ qua lần mở app sau; `None` = chưa có.
     pub(crate) last_pos: Option<(f64, f64)>,
+    // --- để chuột gần nhân vật một lúc → chào ---
+    pub(crate) dwell_since: Option<Instant>,
+    pub(crate) dwell_last: Option<Instant>,
+    pub(crate) dwell_anchor: Option<(f64, f64)>,
+    pub(crate) dwell_fired: bool,
+    pub(crate) dwell_pending: bool,
 }
 
 pub(crate) struct PetState(pub(crate) Mutex<Sim>);
@@ -176,6 +182,11 @@ impl Sim {
             next_change: Instant::now(),
             rng: seed,
             last_pos: None,
+            dwell_since: None,
+            dwell_last: None,
+            dwell_anchor: None,
+            dwell_fired: false,
+            dwell_pending: false,
         }
     }
 

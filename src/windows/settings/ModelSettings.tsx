@@ -1,3 +1,5 @@
+import SleepFx from "../../components/SleepFx";
+import type { SkillChoice } from "../../lib/settingsTypes";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -6,6 +8,7 @@ import {
     chanceOf,
     displayModelName,
     EXTRA_LABELS,
+    SKILL_EXTRA,
     formatPercent,
     lookOf,
     lookTransform,
@@ -220,12 +223,14 @@ function Section({ title, desc, children }: { title: string; desc?: string; chil
 }
 
 interface ModelSettingsProps {
+    /** Kỹ năng đặc biệt đang chọn: quyết định tên của ô ảnh "Khả năng đặc biệt" (none thì ẩn). */
+    skill: SkillChoice;
     petSize: number;
     petBox: string;
     onPetSize: (size: number, commit: boolean) => void;
 }
 
-export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSettingsProps) {
+export default function ModelSettings({ skill, petSize, petBox, onPetSize }: ModelSettingsProps) {
     const [data, setData] = useState<ModelsView | null>(null);
     const [sel, setSel] = useState<number | null>(null);
     const [error, setError] = useState("");
@@ -575,6 +580,21 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                     </Section>
 
                     <Section
+                        title="Khả năng đặc biệt"
+                        desc="Mỗi kỹ năng đặc biệt có sẵn một ảnh riêng. Bạn chọn kỹ năng nào ở mục Kỹ năng thì nhân vật tự dùng ảnh của kỹ năng đó, không cần thêm lại."
+                    >
+                        <div className="mgrid">
+                            {(["swing", "jump", "teleport", "fly"] as const).map((s) => (
+                                <SlotCard
+                                    key={s}
+                                    {...extraProps(model, SKILL_EXTRA[s])}
+                                    badge={skill === s ? "Đang dùng" : undefined}
+                                />
+                            ))}
+                        </div>
+                    </Section>
+
+                    <Section
                         title="Động tác khi đứng yên"
                         desc="Đứng yên đủ lâu thì chọn ngẫu nhiên một ảnh động, phát một lượt rồi về ảnh PNG. Xóa một ảnh thì các ảnh còn lại tự đánh số lại."
                     >
@@ -707,6 +727,51 @@ export default function ModelSettings({ petSize, petBox, onPetSize }: ModelSetti
                                 kind="gif"
                                 {...slotProps(model, "sleep", model.sleep, "scaleSleep")}
                             />
+                            <div className={`mslot${model.sleepFx === false ? " empty" : ""}`}>
+                                <div className="mdrop fx-stage" style={{ cursor: "default" }}>
+                                    {model.sleep && (
+                                        <img src={url(model, model.sleep) ?? undefined} alt="" draggable={false} />
+                                    )}
+                                    {model.sleepFx !== false && <SleepFx size={model.sleepFxSize ?? 1} />}
+                                </div>
+                                <div className="minfo">
+                                    <div className="minfo-top">
+                                        <b>
+                                            Hiệu ứng ngủ
+                                            <span
+                                                className="row-q"
+                                                title="Chữ Z z z bay lên ở góc trên bên phải nhân vật khi đang ngủ. Không cần thêm ảnh."
+                                                aria-label="Chữ Z z z bay lên ở góc trên bên phải nhân vật khi đang ngủ. Không cần thêm ảnh."
+                                                role="img"
+                                                tabIndex={0}
+                                            >
+                                                ?
+                                            </span>
+                                        </b>
+                                    </div>
+                                    <div className="mrow">
+                                        <span className="mrow-label">Hiện</span>
+                                        <Toggle
+                                            label="Hiện hiệu ứng ngủ"
+                                            checked={model.sleepFx !== false}
+                                            onChange={(sleepFx) => patch(model, { sleepFx }, true)}
+                                        />
+                                    </div>
+                                    <div className="mrow">
+                                        <span className="mrow-label">Cỡ</span>
+                                        <Slider
+                                            label="Cỡ hiệu ứng ngủ"
+                                            min={50}
+                                            max={200}
+                                            step={5}
+                                            unit="%"
+                                            value={Math.round((model.sleepFxSize ?? 1) * 100)}
+                                            disabled={model.sleepFx === false}
+                                            onChange={(v, commit) => patch(model, { sleepFxSize: v / 100 }, commit)}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </Section>
                 </>

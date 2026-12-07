@@ -1,3 +1,4 @@
+import SleepFx from "../../components/SleepFx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -445,7 +446,7 @@ export default function App() {
         style={{
           // `rotate` (xoay theo mặt bám) và `scale` (lật theo hướng nhìn, chỉ model "mặt bên") là hai thuộc tính
           // riêng: lật trong hệ trục sprite rồi mới xoay, và chỉ `rotate` có transition nên lật là tức thì.
-          rotate: `${anim === "swing" ? 180 : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg`,
+          rotate: `${anim === "swing" ? (model?.extra?.sk_swing ? 0 : 180) : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg`,
           scale: `${facingFlip(model, facing)} 1`,
         }}
       >
@@ -463,9 +464,24 @@ export default function App() {
             tf={tfOf(model, reaction.kind)}
           />
         )}
-        {model && (anim === "walk" || anim === "swing") && (
-          // đi bộ và đu tơ dùng chung GIF đi; chưa có thì đứng yên bằng PNG
+        {model && anim === "walk" && (
+          // chưa có GIF đi thì đứng yên bằng PNG
           <AnimPic model={model} path={model.walk} scale={model.scaleWalk} alt="POBIY" lookKey="walk" />
+        )}
+        {model && anim === "swing" && (
+          // đu tơ: dùng ảnh khả năng đặc biệt của Đu dây (sk_swing) và giữ nguyên tư thế người vẽ;
+          // chưa có thì để ảnh đứng yên (lật ngược) chứ không phát ảnh đi bộ khi đang treo trên dây
+          model.extra?.sk_swing ? (
+            <AnimPic
+              model={model}
+              path={model.extra.sk_swing}
+              scale={model.extraScales?.sk_swing ?? 1}
+              alt="POBIY đu tơ"
+              lookKey="sk_swing"
+            />
+          ) : (
+            <IdleSprite model={model} />
+          )
         )}
         {model && anim === "roll" && (
           <AnimPic model={model} path={model.roll} scale={model.scaleRoll} alt="POBIY" lookKey="roll" />
@@ -503,6 +519,8 @@ export default function App() {
           <AnimPic model={model} path={model.angry} scale={model.scaleAngry} alt="POBIY tức giận" lookKey="angry" />
         )}
       </div>
+      {/* Hiệu ứng ngủ nằm ngoài lớp xoay nên luôn ở góc trên bên phải cửa sổ, không xoay theo mặt bám */}
+      {model && anim === "sleep" && model.sleepFx !== false && <SleepFx size={model.sleepFxSize ?? 1} />}
     </div>
   );
 }

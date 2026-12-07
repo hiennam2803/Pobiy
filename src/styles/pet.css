@@ -13,6 +13,8 @@ body,
 }
 
 .pet {
+  position: relative;
+  container-type: size; /* để hiệu ứng ngủ đổi cỡ chữ theo cạnh cửa sổ (cqw) */
   width: 100%;
   height: 100%;
   cursor: grab;

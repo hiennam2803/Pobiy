@@ -61,6 +61,8 @@ impl Sim {
     /// (lâu không chạm, hoặc pet đang ngủ) để hẹn một lời chào. Đổi cài đặt / hiện lại pet (`wake`)
     /// vẫn chỉ gọi `touch`, không chào.
     pub(crate) fn note_user_touch(&mut self, now: Instant) {
+        self.dwell_fired = true; // bấm / cầm pet = không cần chào kiểu "để chuột gần" nữa
+        self.dwell_pending = false;
         let away = now.saturating_duration_since(self.last_touch);
         let was_sleeping = self.sleep_stage != SleepStage::Awake;
         if self.greet_enabled && should_greet(away, was_sleeping, self.greet_away_min) {
