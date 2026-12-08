@@ -1,6 +1,5 @@
 //! System tray: menu Cài đặt / Ẩn-Hiện / Kiểm tra cập nhật / Thoát.
 
-use crate::commands::models::reroll_current;
 use crate::commands::settings::open_settings_window;
 use crate::common::events::emit_anim;
 use crate::skills::swing::overlay::hide_swing_overlay;
@@ -30,7 +29,6 @@ fn toggle_pet(app: &AppHandle, item: &MenuItem<tauri::Wry>) {
         hide_swing_overlay(app);
         let _ = item.set_text("Hiện POBIY");
     } else {
-        reroll_current(app); // mỗi lần hiện lại: random có trọng số model mới
         let _ = w.show();
         let _ = w.set_shadow(false);
         #[cfg(windows)]

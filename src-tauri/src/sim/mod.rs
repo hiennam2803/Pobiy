@@ -74,6 +74,7 @@ pub(crate) struct Sim {
     pub(crate) greet_enabled: bool,
     pub(crate) greet_away_min: u16,        // phút không chạm → chào khi quay lại (0 = tắt)
     pub(crate) greet_at: Option<Instant>,  // đang chờ chào: sớm nhất lúc này (None = không chờ)
+    pub(crate) wake_pending: bool,         // vừa tỉnh dậy sau khi ngủ: phát ảnh Thức dậy trước, rồi mới chào
     // --- con trỏ chuột: đuổi theo, giật mình, tơ kéo con trỏ ---
     pub(crate) chase_enabled: bool,
     pub(crate) chase_chance: u8,       // % mỗi lần hết thời gian nghỉ
@@ -156,6 +157,7 @@ impl Sim {
             greet_enabled: true,
             greet_away_min: GREET_AWAY_MIN_DEFAULT,
             greet_at: None,
+            wake_pending: false,
             chase_enabled: true,
             chase_chance: CHASE_CHANCE_DEFAULT,
             chase_min_s: CHASE_MIN_S_DEFAULT,

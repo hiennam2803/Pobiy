@@ -1,4 +1,4 @@
-//! Chọn ngẫu nhiên cho mô hình nhân vật: model có trọng số và động tác đứng yên (`idle_N.gif`).
+//! Chọn ngẫu nhiên động tác đứng yên (`idle_N.gif`) của nhân vật.
 //! Toàn bộ là hàm thuần (số ngẫu nhiên `r` truyền vào) nên test được bằng `cargo test`.
 
 /// Đưa số ngẫu nhiên về đoạn [0, 1) để không bao giờ chỉ ra ngoài mảng.
@@ -13,35 +13,6 @@ fn unit(r: f64) -> f64 {
 /// Chỉ số trong `0..len` ứng với số ngẫu nhiên `r` (len >= 1).
 fn index_from(r: f64, len: usize) -> usize {
     ((unit(r) * len as f64) as usize).min(len.saturating_sub(1))
-}
-
-/// Chọn một model theo trọng số. `items` là `(id, trọng số)` của các model HỢP LỆ.
-///
-/// - Rỗng → `None`; chỉ có 1 model → chọn luôn (không random).
-/// - Model trọng số 0 không bao giờ được chọn, trừ khi tất cả đều 0 → chọn đều.
-pub(crate) fn pick_weighted(items: &[(u32, u32)], r: f64) -> Option<u32> {
-    match items.len() {
-        0 => return None,
-        1 => return Some(items[0].0),
-        _ => {}
-    }
-    let total: u64 = items.iter().map(|&(_, w)| u64::from(w)).sum();
-    if total == 0 {
-        return Some(items[index_from(r, items.len())].0);
-    }
-    let mut target = unit(r) * total as f64;
-    for &(id, w) in items {
-        if w == 0 {
-            continue;
-        }
-        let w = f64::from(w);
-        if target < w {
-            return Some(id);
-        }
-        target -= w;
-    }
-    // Sai số làm tròn số thực: lấy model cuối cùng có trọng số > 0.
-    items.iter().rev().find(|&&(_, w)| w > 0).map(|&(id, _)| id)
 }
 
 /// Chọn động tác kế tiếp (chỉ số 0-based của `idle_{i+1}.gif`), random đều và không lặp liền kề.
@@ -130,59 +101,6 @@ mod tests {
                 .wrapping_add(1_442_695_040_888_963_407);
             (x >> 11) as f64 / (1u64 << 53) as f64
         }
-    }
-
-    #[test]
-    fn weighted_empty_and_single() {
-        assert_eq!(pick_weighted(&[], 0.5), None);
-        // chỉ có 1 model hợp lệ → chọn luôn, kể cả trọng số 0
-        assert_eq!(pick_weighted(&[(7, 0)], 0.9), Some(7));
-        assert_eq!(pick_weighted(&[(3, 5)], 0.1), Some(3));
-    }
-
-    #[test]
-    fn weighted_zero_weight_never_chosen() {
-        let items = [(1, 0), (2, 5), (3, 0)];
-        for i in 0..1000 {
-            let r = i as f64 / 1000.0;
-            assert_eq!(pick_weighted(&items, r), Some(2));
-        }
-        assert_eq!(pick_weighted(&items, 1.0), Some(2));
-        assert_eq!(pick_weighted(&items, f64::NAN), Some(2));
-    }
-
-    #[test]
-    fn weighted_boundaries() {
-        let items = [(1, 1), (2, 3)];
-        assert_eq!(pick_weighted(&items, 0.0), Some(1));
-        assert_eq!(pick_weighted(&items, 0.24), Some(1));
-        assert_eq!(pick_weighted(&items, 0.25), Some(2));
-        assert_eq!(pick_weighted(&items, 0.999), Some(2));
-        assert_eq!(pick_weighted(&items, 5.0), Some(2)); // r ngoài khoảng vẫn an toàn
-    }
-
-    #[test]
-    fn weighted_all_zero_is_uniform() {
-        let items = [(1, 0), (2, 0), (3, 0)];
-        assert_eq!(pick_weighted(&items, 0.0), Some(1));
-        assert_eq!(pick_weighted(&items, 0.5), Some(2));
-        assert_eq!(pick_weighted(&items, 0.99), Some(3));
-    }
-
-    #[test]
-    fn weighted_follows_ratio() {
-        let items = [(1, 1), (2, 3)];
-        let mut next = lcg(42);
-        let (mut a, mut b) = (0u32, 0u32);
-        for _ in 0..20_000 {
-            match pick_weighted(&items, next()) {
-                Some(1) => a += 1,
-                Some(2) => b += 1,
-                other => panic!("kết quả lạ: {other:?}"),
-            }
-        }
-        let share = f64::from(a) / f64::from(a + b);
-        assert!((share - 0.25).abs() < 0.02, "tỉ lệ model 1 = {share}");
     }
 
     #[test]

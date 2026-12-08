@@ -158,9 +158,35 @@ fn publish(
 }
 
 /// Phát lời chào nếu model hiện tại có ảnh chào (`wave`/`jump`); không có thì bỏ qua, không đổi gì.
-/// Giữ pet đứng yên đúng một vòng GIF để lúc đang chào không bị đi mất.
+/// Vừa tỉnh dậy sau khi ngủ thì phát ảnh Thức dậy (`wake`) trước, rồi hẹn lời chào ngẫu nhiên ngay sau khi nó xong.
+/// Model không có ảnh Thức dậy thì bỏ qua bước đó. Giữ pet đứng yên đúng một vòng GIF để không bị đi mất.
 /// Hai khoá (models, pet) lấy lần lượt, không bao giờ giữ cùng lúc.
 fn play_greet(app: &AppHandle, win: &WebviewWindow) {
+    let (wake, greet_on) = {
+        let pet = app.state::<PetState>();
+        let mut s = pet.0.lock().unwrap();
+        (std::mem::take(&mut s.wake_pending), s.greet_enabled)
+    };
+    if wake {
+        let action = app.state::<ModelState>().0.lock().unwrap().wake_pick();
+        if let Some(action) = action {
+            {
+                let now = Instant::now();
+                let pet = app.state::<PetState>();
+                let mut s = pet.0.lock().unwrap();
+                s.hold_for(now, action.duration_ms);
+                if s.greet_enabled {
+                    // lời chào ngẫu nhiên nối ngay sau khi ảnh Thức dậy xong
+                    s.greet_at = Some(now + Duration::from_millis(action.duration_ms.saturating_add(ACTION_HOLD_EXTRA_MS)));
+                }
+            }
+            emit_greet(win, &action);
+            return;
+        }
+    }
+    if !greet_on {
+        return;
+    }
     let action = app.state::<ModelState>().0.lock().unwrap().greet_pick();
     let Some(action) = action else { return };
     {

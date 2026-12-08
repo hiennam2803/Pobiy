@@ -178,6 +178,7 @@ export default function SkillsPage({
     const chaseCard = (
             <Card
                 title="Chạy theo con trỏ chuột"
+                wide
                 desc="Khi con trỏ đứng yên đủ lâu (chỉnh trong Nâng cao), nhân vật bò theo sàn, tường, trần tới gần con trỏ rồi dừng. Con trỏ đang di chuyển thì nhân vật không chạy lại."
             >
                 <Row

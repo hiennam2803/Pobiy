@@ -1,26 +1,27 @@
-import SleepFx, { fxStyleOf } from "../../components/SleepFx";
+import { SleepFxLayer, fxStyleOf, SLEEP_FX_OFFSET_MAX } from "../../components/SleepFx";
 import type { SkillChoice } from "../../lib/settingsTypes";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
     assetUrl,
-    chanceOf,
     displayModelName,
     EXTRA_LABELS,
     SKILL_EXTRA,
-    formatPercent,
     lookOf,
     lookTransform,
+    percentOf,
+    SURFACE_ROTATION,
     toParams,
     type ExtraKey,
     type Look,
     type ModelView,
     type ModelsView,
     type SlotKind,
+    type SurfaceName,
     type WalkStyle,
 } from "../../lib/models";
-import { Card, CardGrid, ChoiceCards, ColorField, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "../../components/ui";
+import { Card, ChoiceCards, ColorField, Icon, NumberField, PageHeader, Row, Slider, TextField, Toggle } from "../../components/ui";
 
 const SCALE_MIN_PCT = 50;
 const SCALE_MAX_PCT = 300;
@@ -64,7 +65,7 @@ function SlotCard({ label, hint, badge, kind, src, scale, look, onFile, onRemove
                 className={`mdrop${over ? " over" : ""}`}
                 role="button"
                 tabIndex={0}
-                title={`Kéo ảnh vào đây hoặc bấm để chọn ảnh ${kind.toUpperCase()}`}
+                title={kind === "png" ? "Kéo ảnh vào đây hoặc bấm để chọn ảnh PNG" : "Kéo ảnh vào đây hoặc bấm để chọn ảnh GIF hoặc PNG"}
                 onClick={() => input.current?.click()}
                 onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -88,7 +89,7 @@ function SlotCard({ label, hint, badge, kind, src, scale, look, onFile, onRemove
                 ) : (
                     <span>
                         <Icon name="plus" size={20} />
-                        {kind.toUpperCase()}
+                        {kind === "png" ? "PNG" : "GIF/PNG"}
                     </span>
                 )}
             </div>
@@ -162,12 +163,240 @@ function SlotCard({ label, hint, badge, kind, src, scale, look, onFile, onRemove
                 ref={input}
                 type="file"
                 hidden
-                accept={kind === "png" ? ".png,image/png" : ".gif,image/gif"}
+                accept={kind === "png" ? ".png,image/png" : ".gif,.png,image/gif,image/png"}
                 onChange={(e) => {
                     take(e.target.files);
                     e.target.value = ""; // cho phép chọn lại đúng file đó
                 }}
             />
+        </div>
+    );
+}
+
+const SURFACE_OPTIONS: { key: SurfaceName; label: string }[] = [
+    { key: "floor", label: "Sàn" },
+    { key: "left", label: "Trái" },
+    { key: "ceiling", label: "Trần" },
+    { key: "right", label: "Phải" },
+];
+
+const FX_DEFAULT_PATCH: Partial<ModelView> = {
+    sleepFxSize: 1,
+    sleepFxText: "Z z z",
+    sleepFxColor: "#ffffff",
+    sleepFxOutlineColor: "#3b3f8f",
+    sleepFxOutline: 1,
+    sleepFxX: 0,
+    sleepFxY: 0,
+};
+
+const clampOffset = (v: number) => Math.max(-SLEEP_FX_OFFSET_MAX, Math.min(SLEEP_FX_OFFSET_MAX, Math.round(v * 2) / 2));
+
+interface FxCardProps {
+    model: ModelView;
+    /** ảnh Ngủ (hoặc ảnh đứng yên nếu chưa có) để xem trước */
+    src: string | null;
+    look: Look;
+    onChange: (change: Partial<ModelView>, commit: boolean) => void;
+}
+
+/**
+ * Thẻ "Hiệu ứng ngủ" — cùng khung `.mslot` với các ô ảnh khác (gọn khi thu, bấm “Tùy chỉnh” để mở rộng).
+ * Bản xem trước dựng y hệt cửa sổ nhân vật (cùng `percentOf`, cùng lớp xoay theo mặt bám) nên chữ hiện ở đâu
+ * ở đây thì ngoài màn hình cũng ở đúng chỗ đó; có thể chọn xem trên sàn/tường/trần và kéo chữ để đặt vị trí.
+ */
+function FxCard({ model, src, look, onChange }: FxCardProps) {
+    const [more, setMore] = useState(false);
+    const [surface, setSurface] = useState<SurfaceName>("floor");
+    const stageRef = useRef<HTMLDivElement>(null);
+    const on = model.sleepFx !== false;
+    const percent = percentOf(model, model.scaleSleep);
+    const rotation = SURFACE_ROTATION[surface];
+    const x = model.sleepFxX ?? 0;
+    const y = model.sleepFxY ?? 0;
+
+    /** Kéo chữ trong ô xem trước: đổi độ lệch màn hình sang hệ trục nhân vật (ngược phép xoay của mặt đang xem). */
+    const grab = (e: ReactPointerEvent<HTMLDivElement>) => {
+        const stage = stageRef.current;
+        if (!stage || !on) return;
+        e.preventDefault();
+        const boxPx = (stage.getBoundingClientRect().width * percent) / 100;
+        if (boxPx <= 0) return;
+        const sx = e.clientX;
+        const sy = e.clientY;
+        const rad = (rotation * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const at = (ev: PointerEvent): Partial<ModelView> => {
+            const dx = ev.clientX - sx;
+            const dy = ev.clientY - sy;
+            const lx = dx * cos + dy * sin;
+            const ly = -dx * sin + dy * cos;
+            return { sleepFxX: clampOffset(x + (lx / boxPx) * 100), sleepFxY: clampOffset(y - (ly / boxPx) * 100) };
+        };
+        const move = (ev: PointerEvent) => onChange(at(ev), false);
+        const stop = () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+            window.removeEventListener("pointercancel", up);
+        };
+        const up = (ev: PointerEvent) => {
+            stop();
+            onChange(at(ev), true);
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+        window.addEventListener("pointercancel", up);
+    };
+
+    return (
+        <div className={`mslot fxslot${more ? " more" : ""}${on ? "" : " off"}`}>
+            <div className="fxleft">
+                <div className="fx-stage" ref={stageRef} title={more ? "Kéo chữ để đặt vị trí" : undefined}>
+                    {src && (
+                        <div className="fxp-sprite" style={{ rotate: `${rotation}deg` }}>
+                            <img
+                                src={src}
+                                alt=""
+                                draggable={false}
+                                style={{ width: `${percent}%`, height: `${percent}%`, transform: lookTransform(look) }}
+                            />
+                        </div>
+                    )}
+                    {on && (
+                        <SleepFxLayer
+                            percent={percent}
+                            rotation={rotation}
+                            onGrab={more ? grab : undefined}
+                            {...fxStyleOf(model)}
+                        />
+                    )}
+                </div>
+                {more && (
+                    <div className="fxsurfaces" role="group" aria-label="Xem trước khi nhân vật bám vào">
+                        {SURFACE_OPTIONS.map((o) => (
+                            <button
+                                key={o.key}
+                                type="button"
+                                className={`btn mflip${surface === o.key ? " on" : ""}`}
+                                aria-pressed={surface === o.key}
+                                onClick={() => setSurface(o.key)}
+                            >
+                                {o.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+            <div className="minfo">
+                <div className="minfo-top">
+                    <b>
+                        Hiệu ứng ngủ
+                        <span
+                            className="row-q"
+                            title="Chữ bay lên trên đầu nhân vật khi đang ngủ, đi theo nhân vật lên tường và trần. Không cần thêm ảnh."
+                            aria-label="Chữ bay lên trên đầu nhân vật khi đang ngủ, đi theo nhân vật lên tường và trần. Không cần thêm ảnh."
+                            role="img"
+                            tabIndex={0}
+                        >
+                            ?
+                        </span>
+                    </b>
+                    <Toggle label="Hiện hiệu ứng ngủ" checked={on} onChange={(sleepFx) => onChange({ sleepFx }, true)} />
+                </div>
+                <div className="mbtns">
+                    <button type="button" className="link" aria-expanded={more} onClick={() => setMore((o) => !o)}>
+                        {more ? "Thu gọn" : "Chữ · cỡ · màu · vị trí"}
+                    </button>
+                </div>
+                {more && (
+                    <div className="fxfields" aria-disabled={!on}>
+                        <div className="mrow">
+                            <span className="mrow-label fx">Chữ</span>
+                            <TextField
+                                label="Chữ của hiệu ứng ngủ"
+                                value={model.sleepFxText ?? "Z z z"}
+                                maxLength={20}
+                                onCommit={(sleepFxText) => onChange({ sleepFxText }, true)}
+                            />
+                        </div>
+                        <p className="fxhelp">Cách nhau bằng dấu cách để bay lần lượt</p>
+                        <div className="mrow">
+                            <span className="mrow-label fx">Cỡ</span>
+                            <Slider
+                                label="Cỡ hiệu ứng ngủ"
+                                min={50}
+                                max={200}
+                                step={5}
+                                unit="%"
+                                value={Math.round((model.sleepFxSize ?? 1) * 100)}
+                                onChange={(v, commit) => onChange({ sleepFxSize: v / 100 }, commit)}
+                            />
+                        </div>
+                        <div className="mrow">
+                            <span className="mrow-label fx">Ngang</span>
+                            <Slider
+                                label="Vị trí ngang của hiệu ứng ngủ"
+                                min={-SLEEP_FX_OFFSET_MAX}
+                                max={SLEEP_FX_OFFSET_MAX}
+                                step={1}
+                                unit="%"
+                                value={Math.round(x)}
+                                onChange={(v, commit) => onChange({ sleepFxX: v }, commit)}
+                            />
+                        </div>
+                        <div className="mrow">
+                            <span className="mrow-label fx">Dọc</span>
+                            <Slider
+                                label="Vị trí dọc của hiệu ứng ngủ"
+                                min={-SLEEP_FX_OFFSET_MAX}
+                                max={SLEEP_FX_OFFSET_MAX}
+                                step={1}
+                                unit="%"
+                                value={Math.round(y)}
+                                onChange={(v, commit) => onChange({ sleepFxY: v }, commit)}
+                            />
+                        </div>
+                        <p className="fxhelp">Hoặc kéo chữ trong ô xem trước. Vị trí xoay theo nhân vật khi bám tường, trần.</p>
+                        <div className="mrow">
+                            <span className="mrow-label fx">Màu chữ</span>
+                            <ColorField
+                                label="Màu chữ hiệu ứng ngủ"
+                                value={model.sleepFxColor ?? "#ffffff"}
+                                swatches={FX_SWATCHES}
+                                onChange={(sleepFxColor, commit) => onChange({ sleepFxColor }, commit)}
+                            />
+                        </div>
+                        <div className="mrow">
+                            <span className="mrow-label fx">Màu viền</span>
+                            <ColorField
+                                label="Màu viền hiệu ứng ngủ"
+                                value={model.sleepFxOutlineColor ?? "#3b3f8f"}
+                                swatches={FX_SWATCHES}
+                                onChange={(sleepFxOutlineColor, commit) => onChange({ sleepFxOutlineColor }, commit)}
+                            />
+                        </div>
+                        <div className="mrow">
+                            <span className="mrow-label fx">Dày viền</span>
+                            <Slider
+                                label="Độ dày viền hiệu ứng ngủ"
+                                min={0}
+                                max={4}
+                                step={0.5}
+                                unit="px"
+                                value={model.sleepFxOutline ?? 1}
+                                onChange={(v, commit) => onChange({ sleepFxOutline: v }, commit)}
+                            />
+                        </div>
+                        <div className="mrow">
+                            <span className="mrow-label fx" />
+                            <button type="button" className="btn mflip" onClick={() => onChange(FX_DEFAULT_PATCH, true)}>
+                                Đặt về mặc định
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }
@@ -196,13 +425,13 @@ function AddIdle({ onFile }: { onFile: (file: File) => void }) {
                     take(e.dataTransfer.files);
                 }}
             >
-                <Icon name="plus" size={16} /> Thêm ảnh động khi đứng yên
+                <Icon name="plus" size={16} /> Thêm ảnh động (GIF) hoặc ảnh tĩnh (PNG) khi đứng yên
             </button>
             <input
                 ref={input}
                 type="file"
                 hidden
-                accept=".gif,image/gif"
+                accept=".gif,.png,image/gif,image/png"
                 onChange={(e) => {
                     take(e.target.files);
                     e.target.value = "";
@@ -350,7 +579,6 @@ export default function ModelSettings({ skill, petSize, petBox, onPetSize }: Mod
 
     const url = (m: ModelView, path: string | null) => (path ? assetUrl(path, m.rev) : null);
 
-    const chance = model ? chanceOf(data.models, model.id) : null;
     const nextIdle = model ? model.idleGifs.length + 1 : 1;
     const hasIdle = !!model && model.idleGifs.length > 0;
 
@@ -426,7 +654,8 @@ export default function ModelSettings({ skill, petSize, petBox, onPetSize }: Mod
                         </p>
                     )}
 
-                    <CardGrid>
+                    <div className="cgrid cgrid-cols">
+                    <div className="ccol">
                     <Card title="Hồ sơ">
                         <Row label="Tên hiển thị">
                             <TextField
@@ -475,6 +704,33 @@ export default function ModelSettings({ skill, petSize, petBox, onPetSize }: Mod
                         </Row>
                     </Card>
 
+                    <Card title="Kích thước" desc="Đổi kích thước nhân vật và ảnh của nhân vật này.">
+                        <Row label="Kích thước nhân vật" hint={`Kích thước hiện tại: ${petBox}. Áp dụng cho mọi nhân vật.`}>
+                            <Slider
+                                label="Kích thước nhân vật"
+                                min={24}
+                                max={200}
+                                step={2}
+                                unit="px"
+                                value={petSize}
+                                onChange={onPetSize}
+                            />
+                        </Row>
+                        <Row label="Kích thước ảnh chung" hint="Áp dụng cho tất cả ảnh của nhân vật này.">
+                            <Slider
+                                label="Kích thước ảnh chung"
+                                min={SCALE_MIN_PCT}
+                                max={SCALE_MAX_PCT}
+                                step={1}
+                                unit="%"
+                                value={Math.round(model.scale * 100)}
+                                onChange={(v, commit) => patch(model, { scale: v / 100 }, commit)}
+                            />
+                        </Row>
+                    </Card>
+
+                    </div>
+                    <div className="ccol">
                     <Card
                         title="Kiểu đi bộ"
                         desc="Với ảnh nhìn nghiêng, chọn “Mặt bên” để nhân vật tự quay đầu theo hướng đi, không đi lùi."
@@ -501,57 +757,8 @@ export default function ModelSettings({ skill, petSize, petBox, onPetSize }: Mod
                             </Row>
                         )}
                     </Card>
-
-                    <Card
-                        title="Cơ hội xuất hiện"
-                        desc="Chọn ngẫu nhiên khi khởi động hoặc khi bấm “Hiện POBIY” ở biểu tượng cạnh đồng hồ. Ưu tiên càng cao càng dễ xuất hiện."
-                    >
-                        <Row
-                            label="Mức ưu tiên"
-                            hint={
-                                chance === null
-                                    ? "Thêm ảnh PNG đứng yên trước để sử dụng nhân vật này."
-                                    : "Đặt về 0 để không chọn nhân vật này. Nếu tất cả đều bằng 0, các nhân vật có ảnh PNG đứng yên có cơ hội như nhau."
-                            }
-                        >
-                            <span className="inline">
-                                <NumberField
-                                    label="Mức ưu tiên"
-                                    min={0}
-                                    max={10000}
-                                    value={model.weight}
-                                    onCommit={(weight) => patch(model, { weight }, true)}
-                                />
-                                <b className="chance">{chance === null ? "—" : formatPercent(chance)}</b>
-                            </span>
-                        </Row>
-                    </Card>
-
-                    <Card title="Kích thước" desc="Đổi kích thước nhân vật và ảnh của nhân vật này.">
-                        <Row label="Kích thước nhân vật" hint={`Kích thước hiện tại: ${petBox}. Áp dụng cho mọi nhân vật.`}>
-                            <Slider
-                                label="Kích thước nhân vật"
-                                min={24}
-                                max={200}
-                                step={2}
-                                unit="px"
-                                value={petSize}
-                                onChange={onPetSize}
-                            />
-                        </Row>
-                        <Row label="Kích thước ảnh chung" hint="Áp dụng cho tất cả ảnh của nhân vật này.">
-                            <Slider
-                                label="Kích thước ảnh chung"
-                                min={SCALE_MIN_PCT}
-                                max={SCALE_MAX_PCT}
-                                step={1}
-                                unit="%"
-                                value={Math.round(model.scale * 100)}
-                                onChange={(v, commit) => patch(model, { scale: v / 100 }, commit)}
-                            />
-                        </Row>
-                    </Card>
-                    </CardGrid>
+                    </div>
+                    </div>
 
                     <Section
                         title="Hình cơ bản"
@@ -713,7 +920,7 @@ export default function ModelSettings({ skill, petSize, petBox, onPetSize }: Mod
 
                     <Section
                         title="Giấc ngủ"
-                        desc="Phát khi lâu không ai chạm hoặc vào ban đêm. Bật/tắt ở Hành vi."
+                        desc="Phát khi lâu không ai chạm hoặc vào ban đêm. Khi tỉnh dậy: Ngủ → Thức dậy → chào ngẫu nhiên. Bật/tắt ở Hành vi."
                     >
                         <div className="mgrid">
                             <SlotCard
@@ -728,112 +935,13 @@ export default function ModelSettings({ skill, petSize, petBox, onPetSize }: Mod
                                 kind="gif"
                                 {...slotProps(model, "sleep", model.sleep, "scaleSleep")}
                             />
-                        </div>
-                        <div className={`fxcard${model.sleepFx === false ? " off" : ""}`}>
-                            <div className="fx-stage fxpreview">
-                                {(model.sleep || model.idlePng) && (
-                                    <img src={url(model, model.sleep ?? model.idlePng) ?? undefined} alt="" draggable={false} />
-                                )}
-                                {model.sleepFx !== false && <SleepFx {...fxStyleOf(model)} />}
-                            </div>
-                            <div className="fxbody">
-                                <div className="fxhead">
-                                    <b>
-                                        Hiệu ứng ngủ
-                                        <span
-                                            className="row-q"
-                                            title="Chữ bay lên ở góc trên bên phải nhân vật khi đang ngủ. Không cần thêm ảnh."
-                                            aria-label="Chữ bay lên ở góc trên bên phải nhân vật khi đang ngủ. Không cần thêm ảnh."
-                                            role="img"
-                                            tabIndex={0}
-                                        >
-                                            ?
-                                        </span>
-                                    </b>
-                                    <div className="fxhead-actions">
-                                        <button
-                                            type="button"
-                                            className="btn mflip"
-                                            disabled={model.sleepFx === false}
-                                            onClick={() =>
-                                                patch(
-                                                    model,
-                                                    {
-                                                        sleepFxSize: 1,
-                                                        sleepFxText: "Z z z",
-                                                        sleepFxColor: "#ffffff",
-                                                        sleepFxOutlineColor: "#3b3f8f",
-                                                        sleepFxOutline: 1,
-                                                    },
-                                                    true,
-                                                )
-                                            }
-                                        >
-                                            Mặc định
-                                        </button>
-                                        <span className="mrow-label">Hiện</span>
-                                        <Toggle
-                                            label="Hiện hiệu ứng ngủ"
-                                            checked={model.sleepFx !== false}
-                                            onChange={(sleepFx) => patch(model, { sleepFx }, true)}
-                                        />
-                                    </div>
-                                </div>
-                                <div className="fxgrid" aria-disabled={model.sleepFx === false}>
-                                    <div className="fxfield">
-                                        <span className="fxlabel">Chữ</span>
-                                        <TextField
-                                            label="Chữ của hiệu ứng ngủ"
-                                            value={model.sleepFxText ?? "Z z z"}
-                                            maxLength={20}
-                                            onCommit={(sleepFxText) => patch(model, { sleepFxText }, true)}
-                                        />
-                                        <span className="fxhelp">Cách nhau bằng dấu cách để bay lần lượt</span>
-                                    </div>
-                                    <div className="fxfield">
-                                        <span className="fxlabel">Cỡ</span>
-                                        <Slider
-                                            label="Cỡ hiệu ứng ngủ"
-                                            min={50}
-                                            max={200}
-                                            step={5}
-                                            unit="%"
-                                            value={Math.round((model.sleepFxSize ?? 1) * 100)}
-                                            onChange={(v, commit) => patch(model, { sleepFxSize: v / 100 }, commit)}
-                                        />
-                                    </div>
-                                    <div className="fxfield">
-                                        <span className="fxlabel">Màu chữ</span>
-                                        <ColorField
-                                            label="Màu chữ hiệu ứng ngủ"
-                                            value={model.sleepFxColor ?? "#ffffff"}
-                                            swatches={FX_SWATCHES}
-                                            onChange={(sleepFxColor, commit) => patch(model, { sleepFxColor }, commit)}
-                                        />
-                                    </div>
-                                    <div className="fxfield">
-                                        <span className="fxlabel">Màu viền</span>
-                                        <ColorField
-                                            label="Màu viền hiệu ứng ngủ"
-                                            value={model.sleepFxOutlineColor ?? "#3b3f8f"}
-                                            swatches={FX_SWATCHES}
-                                            onChange={(sleepFxOutlineColor, commit) => patch(model, { sleepFxOutlineColor }, commit)}
-                                        />
-                                    </div>
-                                    <div className="fxfield">
-                                        <span className="fxlabel">Dày viền</span>
-                                        <Slider
-                                            label="Độ dày viền hiệu ứng ngủ"
-                                            min={0}
-                                            max={4}
-                                            step={0.5}
-                                            unit="px"
-                                            value={model.sleepFxOutline ?? 1}
-                                            onChange={(v, commit) => patch(model, { sleepFxOutline: v }, commit)}
-                                        />
-                                    </div>
-                                </div>
-                            </div>
+                            <SlotCard {...extraProps(model, "wake")} />
+                            <FxCard
+                                model={model}
+                                src={url(model, model.sleep ?? model.idlePng)}
+                                look={lookOf(model, model.sleep ? "sleep" : "idle_png")}
+                                onChange={(change, commit) => patch(model, change, commit)}
+                            />
                         </div>
                     </Section>
                 </>

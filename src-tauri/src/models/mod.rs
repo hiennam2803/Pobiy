@@ -7,14 +7,14 @@
 //! Module này không đụng tới cửa sổ; chỉ `init` dùng `AppHandle` để tìm thư mục cấu hình.
 //!
 //! - `files`  loại file, ô ảnh (`Slot`), kiểm tra file thả vào, thời lượng GIF
-//! - `select` chọn model có trọng số, chọn động tác đứng yên
+//! - `select` chọn động tác đứng yên
 //! - `tests`  unit test của cả module
 
 mod files;
 pub(crate) mod select;
 
 use crate::common::config::SIZE_MIN;
-use crate::models::select::{pick_one, pick_weighted, IdlePicker};
+use crate::models::select::{pick_one, IdlePicker};
 pub(crate) use files::{ExtraSlot, Slot};
 use files::{gif_duration_ms, validate_upload, GIF_FALLBACK_MS, GIF_MAX_MS, GIF_MIN_MS};
 use crate::skills::swing::style::{
@@ -36,7 +36,6 @@ pub(crate) const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
 /// Scale cho phép: 50% – 300%.
 pub(crate) const SCALE_MIN: f64 = 0.5;
 pub(crate) const SCALE_MAX: f64 = 3.0;
-pub(crate) const WEIGHT_MAX: u32 = 10_000;
 /// Khoảng chờ giữa hai lần làm động tác (giây).
 pub(crate) const WAIT_MIN_S: f64 = 0.5;
 pub(crate) const WAIT_MAX_S: f64 = 600.0;
@@ -66,8 +65,6 @@ const SEED_SCARE: &[u8] = include_bytes!("../../../public/scare.gif");
 pub struct ModelConfig {
     pub(crate) id: u32,
     pub(crate) name: String,
-    /// Trọng số xuất hiện (tỉ lệ % = trọng số / tổng của các model hợp lệ).
-    pub(crate) weight: u32,
     /// Scale chung của model; scale cuối = cỡ gốc × scale model × scale animation.
     pub(crate) scale: f64,
     /// Scale riêng: PNG đứng yên (cũng là hình dự phòng) và từng animation.
@@ -118,6 +115,11 @@ pub struct ModelConfig {
     pub(crate) sleep_fx_outline_color: String,
     /// Độ dày viền (px), 0 = không viền.
     pub(crate) sleep_fx_outline: f64,
+    /// Dịch vị trí hiệu ứng ngủ so với góc trên bên phải của ảnh nhân vật, tính bằng % cạnh ảnh,
+    /// theo hệ trục của nhân vật (xoay cùng mặt bám): X dương = sang phải, Y dương = lên trên.
+    /// Kẹp trong [-SLEEP_FX_OFFSET_MAX, SLEEP_FX_OFFSET_MAX]; File `models.json` cũ không có → 0.
+    pub(crate) sleep_fx_x: f64,
+    pub(crate) sleep_fx_y: f64,
 }
 
 pub(crate) const SLEEP_FX_MIN: f64 = 0.5;
@@ -128,6 +130,7 @@ pub(crate) const SLEEP_FX_COLOR_DEFAULT: &str = "#ffffff";
 pub(crate) const SLEEP_FX_OUTLINE_COLOR_DEFAULT: &str = "#3b3f8f";
 pub(crate) const SLEEP_FX_OUTLINE_DEFAULT: f64 = 1.0;
 pub(crate) const SLEEP_FX_OUTLINE_MAX: f64 = 4.0;
+pub(crate) const SLEEP_FX_OFFSET_MAX: f64 = 100.0;
 
 /// "#rrggbb" hợp lệ thì chuẩn hoá về chữ thường, sai thì dùng `fallback`.
 fn fix_hex_or(s: &str, fallback: &str) -> String {
@@ -187,7 +190,6 @@ impl Default for ModelConfig {
         ModelConfig {
             id: 0,
             name: String::new(),
-            weight: 1,
             scale: 1.0,
             scale_idle: 1.0,
             scale_walk: 1.0,
@@ -215,6 +217,8 @@ impl Default for ModelConfig {
             sleep_fx_color: SLEEP_FX_COLOR_DEFAULT.to_string(),
             sleep_fx_outline_color: SLEEP_FX_OUTLINE_COLOR_DEFAULT.to_string(),
             sleep_fx_outline: SLEEP_FX_OUTLINE_DEFAULT,
+            sleep_fx_x: 0.0,
+            sleep_fx_y: 0.0,
         }
     }
 }
@@ -224,6 +228,14 @@ fn fix_scale(v: f64) -> f64 {
         v.clamp(SCALE_MIN, SCALE_MAX)
     } else {
         1.0
+    }
+}
+
+fn fix_offset(v: f64) -> f64 {
+    if v.is_finite() {
+        v.clamp(-SLEEP_FX_OFFSET_MAX, SLEEP_FX_OFFSET_MAX)
+    } else {
+        0.0
     }
 }
 
@@ -244,7 +256,6 @@ impl ModelConfig {
     fn sanitize(&mut self, idle_count: usize) {
         let name: String = self.name.trim().chars().take(NAME_MAX_CHARS).collect();
         self.name = if name.is_empty() { format!("Model {}", self.id) } else { name };
-        self.weight = self.weight.min(WEIGHT_MAX);
         self.scale = fix_scale(self.scale);
         self.scale_idle = fix_scale(self.scale_idle);
         self.scale_walk = fix_scale(self.scale_walk);
@@ -270,6 +281,8 @@ impl ModelConfig {
         } else {
             SLEEP_FX_OUTLINE_DEFAULT
         };
+        self.sleep_fx_x = fix_offset(self.sleep_fx_x);
+        self.sleep_fx_y = fix_offset(self.sleep_fx_y);
         self.idle_gif_scales.resize(idle_count, 1.0);
         for s in &mut self.idle_gif_scales {
             *s = fix_scale(*s);
@@ -317,6 +330,8 @@ impl ModelConfig {
 #[serde(default)]
 struct ModelsFile {
     models: Vec<ModelConfig>,
+    /// Nhân vật đang dùng (chọn bằng “Dùng ngay”); nhớ qua các lần mở app. Thiếu/không hợp lệ → model đầu tiên hợp lệ.
+    current: Option<u32>,
 }
 
 /// Những file thật sự có trên đĩa của một model.
@@ -466,6 +481,7 @@ impl ModelStore {
                 }
             }
         }
+        let saved_current = file.current;
         for m in file.models {
             if m.id != 0 && !store.models.iter().any(|x| x.id == m.id) {
                 store.models.push(m);
@@ -482,8 +498,9 @@ impl ModelStore {
             let count = store.scan(store.models[i].id).idle_count;
             store.models[i].sanitize(count);
         }
+        store.current = saved_current;
+        store.ensure_current();
         store.save();
-        store.choose_current();
         store
     }
 
@@ -500,7 +517,7 @@ impl ModelStore {
     }
 
     pub(crate) fn save(&self) {
-        let file = ModelsFile { models: self.models.clone() };
+        let file = ModelsFile { models: self.models.clone(), current: self.current };
         if let Ok(text) = serde_json::to_string_pretty(&file) {
             let _ = fs::write(self.json_path(), text);
         }
@@ -606,12 +623,8 @@ impl ModelStore {
         self.model_dir(id).join(Slot::IdlePng.file_name()).is_file()
     }
 
-    fn valid_pairs(&self) -> Vec<(u32, u32)> {
-        self.models
-            .iter()
-            .filter(|m| self.is_valid(m.id))
-            .map(|m| (m.id, m.weight))
-            .collect()
+    fn valid_ids(&self) -> Vec<u32> {
+        self.models.iter().filter(|m| self.is_valid(m.id)).map(|m| m.id).collect()
     }
 
     fn current_model(&self) -> Option<&ModelConfig> {
@@ -624,18 +637,12 @@ impl ModelStore {
     }
 
     // ----- chọn model hiện tại -----
-    /// Random có trọng số trong các model hợp lệ (mở app, "Hiện POBIY" từ tray).
-    pub(crate) fn choose_current(&mut self) {
-        let pairs = self.valid_pairs();
-        let r = self.rnd();
-        self.current = pick_weighted(&pairs, r);
-    }
-
-    /// Model hiện tại bị xóa/mất PNG thì chọn lại.
+    /// Model hiện tại bị xóa/mất PNG (hoặc chưa có) thì dùng model hợp lệ đầu tiên, ưu tiên model mặc định.
     pub(crate) fn ensure_current(&mut self) {
         let ok = self.current.is_some_and(|id| self.require(id).is_ok() && self.is_valid(id));
         if !ok {
-            self.choose_current();
+            let ids = self.valid_ids();
+            self.current = ids.iter().copied().find(|&id| id == DEFAULT_MODEL_ID).or_else(|| ids.first().copied());
         }
     }
 
@@ -679,7 +686,7 @@ impl ModelStore {
         if self.models.len() <= 1 {
             return Err("Không thể xóa model cuối cùng.".into());
         }
-        if self.is_valid(id) && self.valid_pairs().len() <= 1 {
+        if self.is_valid(id) && self.valid_ids().len() <= 1 {
             return Err("Cần giữ lại ít nhất một model hợp lệ (có PNG đứng yên).".into());
         }
         let _ = fs::remove_dir_all(self.model_dir(id));
@@ -753,7 +760,7 @@ impl ModelStore {
                 }
             }
             _ => {
-                if slot == Slot::IdlePng && self.is_valid(id) && self.valid_pairs().len() <= 1 {
+                if slot == Slot::IdlePng && self.is_valid(id) && self.valid_ids().len() <= 1 {
                     return Err(
                         "Đây là model hợp lệ duy nhất: cần giữ PNG đứng yên (hãy thay bằng ảnh khác thay vì xóa)."
                             .into(),
@@ -771,7 +778,7 @@ impl ModelStore {
         Ok(())
     }
 
-    /// Cập nhật thông số (tên, trọng số, scale, khoảng chờ, túi xáo...). Chưa ghi đĩa: gọi `save`.
+    /// Cập nhật thông số (tên, scale, khoảng chờ, túi xáo...). Chưa ghi đĩa: gọi `save`.
     pub(crate) fn update(&mut self, mut incoming: ModelConfig) -> Result<(), String> {
         self.require(incoming.id)?;
         let count = self.scan(incoming.id).idle_count;
@@ -834,6 +841,13 @@ impl ModelStore {
         let r = self.rnd();
         let slot = *avail.get(pick_one(avail.len(), r)?)?;
         Some(self.extra_action(id, slot))
+    }
+
+    /// Ảnh Thức dậy của model hiện tại kèm thời lượng một vòng; `None` nếu model không có (bỏ qua bước thức dậy).
+    pub(crate) fn wake_pick(&self) -> Option<IdleAction> {
+        let id = self.current?;
+        let files = self.scan(id);
+        files.extra[ExtraSlot::Wake.index()].then(|| self.extra_action(id, ExtraSlot::Wake))
     }
 
     /// Thời lượng MỘT vòng `dizzy.gif` của model hiện tại; `None` nếu model không có ảnh chóng mặt.

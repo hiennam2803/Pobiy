@@ -1,21 +1,46 @@
 /* Hiệu ứng ngủ: các chữ nhỏ → to bay chéo lên phía trên bên phải, lệch nhịp nhau.
-   Màu chữ, màu viền, độ dày viền do cài đặt của model quyết định (biến --fx-*). */
+   Màu chữ, màu viền, độ dày viền, vị trí do cài đặt của model quyết định (biến --fx-*).
+   Cấu trúc: .sleepfx-rot (xoay/lật như .sprite) > .sleepfx-box (trùng khung ảnh) > .sleepfx (chữ, xoay ngược lại cho thẳng). */
+.sleepfx-rot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  /* như .sprite: không transition, đổi mặt bám là đổi vị trí ngay */
+  transition: none;
+}
+.sleepfx-box {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  container-type: size; /* cỡ chữ tính theo cạnh ảnh nhân vật (cqw) nên to/nhỏ theo nhân vật */
+}
 .sleepfx {
   position: absolute;
-  top: 2%;
-  right: 3%;
+  /* góc trên bên phải ảnh, cộng dịch của người dùng: X+ sang phải, Y+ lên trên (% cạnh ảnh) */
+  top: calc(2% - var(--fx-y, 0) * 1%);
+  right: calc(3% - var(--fx-x, 0) * 1%);
   display: flex;
   align-items: flex-end;
   gap: 0.12em;
   font-family: "Baloo 2", "Nunito", system-ui, sans-serif;
   font-weight: 900;
-  font-size: calc(var(--fx, 1) * clamp(10px, 22cqw, 44px));
+  font-size: max(8px, calc(var(--fx, 1) * 20cqw));
   line-height: 1;
   color: var(--fx-color, #fff);
   pointer-events: none;
   user-select: none;
-  z-index: 5;
 }
+.sleepfx.grab {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  outline: 1.5px dashed rgba(59, 63, 143, .55);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.sleepfx.grab:active { cursor: grabbing; }
 .sleepfx span {
   display: block;
   white-space: nowrap;
@@ -34,5 +59,3 @@
 @media (prefers-reduced-motion: reduce) {
   .sleepfx span { animation: none; opacity: 1; }
 }
-/* Khung xem trước trong cài đặt */
-.fx-stage { position: relative; container-type: size; overflow: hidden; }

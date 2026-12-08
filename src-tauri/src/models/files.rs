@@ -15,15 +15,6 @@ pub(crate) enum FileKind {
     Gif,
 }
 
-impl FileKind {
-    fn name(self) -> &'static str {
-        match self {
-            FileKind::Png => "PNG",
-            FileKind::Gif => "GIF",
-        }
-    }
-}
-
 const PNG_MAGIC: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
 /// Nhận diện loại file bằng magic bytes (không tin phần mở rộng).
@@ -54,10 +45,13 @@ pub(crate) enum ExtraSlot {
     SkillJump,
     SkillTeleport,
     SkillFly,
+    /// Thức dậy: phát một vòng khi nhân vật tỉnh dậy sau khi ngủ (bị chạm hoặc hết đêm), rồi mới chào.
+    /// Không nằm trong `GREET` nên không bao giờ bị chọn ngẫu nhiên như một lời chào.
+    Wake,
 }
 
 impl ExtraSlot {
-    pub(crate) const COUNT: usize = 7;
+    pub(crate) const COUNT: usize = 8;
     pub(crate) const ALL: [ExtraSlot; Self::COUNT] = [
         ExtraSlot::Wave,
         ExtraSlot::Jump,
@@ -66,6 +60,7 @@ impl ExtraSlot {
         ExtraSlot::SkillJump,
         ExtraSlot::SkillTeleport,
         ExtraSlot::SkillFly,
+        ExtraSlot::Wake,
     ];
     /// Các ô được chọn ngẫu nhiên khi chào.
     pub(crate) const GREET: [ExtraSlot; 2] = [ExtraSlot::Wave, ExtraSlot::Jump];
@@ -80,6 +75,7 @@ impl ExtraSlot {
             ExtraSlot::SkillJump => "sk_jump",
             ExtraSlot::SkillTeleport => "sk_teleport",
             ExtraSlot::SkillFly => "sk_fly",
+            ExtraSlot::Wake => "wake",
         }
     }
 
@@ -101,6 +97,7 @@ impl ExtraSlot {
             ExtraSlot::SkillJump => "Nhảy",
             ExtraSlot::SkillTeleport => "Dịch chuyển",
             ExtraSlot::SkillFly => "Bay",
+            ExtraSlot::Wake => "Thức dậy",
         }
     }
 }
@@ -187,6 +184,8 @@ impl Slot {
 }
 
 /// Kiểm tra file người dùng thả vào: dung lượng + magic bytes khớp với ô.
+/// Ô `idle.png` chỉ nhận PNG; mọi ô ảnh động (tên `.gif`) nhận cả GIF lẫn PNG (PNG = ảnh tĩnh, vẫn lưu dưới
+/// tên `.gif`; trình duyệt nhận đúng định dạng theo nội dung, thời lượng PNG dùng `GIF_FALLBACK_MS`).
 pub(crate) fn validate_upload(slot: Slot, bytes: &[u8]) -> Result<(), String> {
     if bytes.is_empty() {
         return Err("File rỗng.".into());
@@ -198,19 +197,16 @@ pub(crate) fn validate_upload(slot: Slot, bytes: &[u8]) -> Result<(), String> {
             MAX_FILE_BYTES / 1_048_576
         ));
     }
-    match detect_kind(bytes) {
-        None => Err(format!(
-            "Ô «{}» chỉ nhận file {}, nhưng file này không phải PNG hay GIF hợp lệ.",
-            slot.label(),
-            slot.kind().name()
+    match (detect_kind(bytes), slot.kind()) {
+        (None, FileKind::Png) => Err(format!("Ô «{}» chỉ nhận file PNG, nhưng file này không phải PNG hợp lệ.", slot.label())),
+        (None, FileKind::Gif) => Err(format!(
+            "Ô «{}» chỉ nhận file GIF hoặc PNG, nhưng file này không phải GIF hay PNG hợp lệ.",
+            slot.label()
         )),
-        Some(kind) if kind != slot.kind() => Err(format!(
-            "Ô «{}» chỉ nhận file {}, nhưng bạn đã chọn file {}.",
-            slot.label(),
-            slot.kind().name(),
-            kind.name()
-        )),
-        Some(_) => Ok(()),
+        (Some(FileKind::Gif), FileKind::Png) => {
+            Err(format!("Ô «{}» chỉ nhận file PNG, nhưng bạn đã chọn file GIF.", slot.label()))
+        }
+        (Some(_), _) => Ok(()),
     }
 }
 

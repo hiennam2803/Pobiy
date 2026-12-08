@@ -40,15 +40,6 @@ fn after_change(app: &AppHandle) {
     let _ = app.emit("models-changed", current);
 }
 
-/// Chọn lại model theo trọng số (gọi khi bấm "Hiện POBIY" từ tray).
-pub(crate) fn reroll_current(app: &AppHandle) {
-    {
-        let models = app.state::<ModelState>();
-        models.0.lock().unwrap().choose_current();
-    }
-    after_change(app);
-}
-
 #[tauri::command]
 pub fn list_models(app: AppHandle) -> ModelsView {
     view_of(&app)
@@ -156,7 +147,9 @@ pub fn update_model(app: AppHandle, params: ModelConfig, commit: bool) -> Result
 pub fn set_current_model(app: AppHandle, id: u32) -> Result<ModelsView, String> {
     {
         let models = app.state::<ModelState>();
-        models.0.lock().unwrap().set_current(id)?;
+        let mut st = models.0.lock().unwrap();
+        st.set_current(id)?;
+        st.save(); // nhớ nhân vật đang dùng cho lần mở sau
     }
     after_change(&app);
     Ok(view_of(&app))

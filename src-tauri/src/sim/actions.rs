@@ -23,6 +23,9 @@ pub(crate) fn greet_expired(now: Instant, at: Instant) -> bool {
     now > at + Duration::from_secs(GREET_EXPIRE_S)
 }
 
+/// Chờ một nhịp ngắn sau khi tỉnh rồi mới phát ảnh Thức dậy (cho ảnh ngủ kịp chuyển sang đứng yên).
+const WAKE_DELAY_MS: u64 = 400;
+
 impl Sim {
     /// Pet có đang ở trạng thái cho phép tự chạy một hành động (chào, động tác đứng yên) không.
     pub(crate) fn can_play_action(&self) -> bool {
@@ -68,7 +71,17 @@ impl Sim {
         if self.greet_enabled && should_greet(away, was_sleeping, self.greet_away_min) {
             self.greet_at = Some(now + Duration::from_millis(GREET_TOUCH_DELAY_MS));
         }
+        // đang buồn ngủ hay ngủ (giao diện đã chuyển sang ảnh Ngủ sau vài vòng buồn ngủ) đều phát ảnh Thức dậy
+        if was_sleeping {
+            self.queue_wake(now);
+        }
         self.touch(now);
+    }
+
+    /// Vừa tỉnh dậy sau khi buồn ngủ / ngủ: hẹn phát ảnh Thức dậy (rồi tới lời chào nếu đang bật), cùng đường với lời chào.
+    pub(crate) fn queue_wake(&mut self, now: Instant) {
+        self.wake_pending = true;
+        self.greet_at = Some(now + Duration::from_millis(WAKE_DELAY_MS));
     }
 
     /// Hẹn chào khi vừa mở app.
@@ -82,8 +95,9 @@ impl Sim {
     /// Chưa đứng yên được thì giữ lời hẹn (tới hạn `GREET_EXPIRE_S` thì bỏ).
     pub(crate) fn greet_due(&mut self, now: Instant) -> bool {
         let Some(at) = self.greet_at else { return false };
-        if !self.greet_enabled || greet_expired(now, at) {
+        if (!self.greet_enabled && !self.wake_pending) || greet_expired(now, at) {
             self.greet_at = None;
+            self.wake_pending = false;
             return false;
         }
         if now < at || !self.can_play_action() {
@@ -144,6 +158,26 @@ mod tests {
         assert!(off.greet_at.is_none());
         off.schedule_launch_greet(now);
         assert!(off.greet_at.is_none());
+    }
+
+    #[test]
+    fn waking_from_drowsy_or_sleep_queues_wake_even_when_greeting_is_off() {
+        let now = Instant::now();
+        let mut s = standing_sim();
+        s.greet_enabled = false;
+        s.sleep_stage = SleepStage::Asleep;
+        s.note_user_touch(now);
+        assert!(s.wake_pending);
+        assert!(s.greet_at.is_some());
+        // buồn ngủ cũng có bước thức dậy (giao diện đã hiện ảnh Ngủ sau vài vòng buồn ngủ)
+        let mut d = standing_sim();
+        d.sleep_stage = SleepStage::Drowsy;
+        d.note_user_touch(now);
+        assert!(d.wake_pending);
+        // đang thức thì không
+        let mut a = standing_sim();
+        a.note_user_touch(now);
+        assert!(!a.wake_pending);
     }
 
     #[test]

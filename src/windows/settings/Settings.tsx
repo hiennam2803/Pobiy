@@ -54,9 +54,16 @@ function WindowTitleBar() {
                 })
                 .catch(logError("Không đọc được trạng thái cửa sổ"));
         };
+        // Kéo giãn cửa sổ bắn rất nhiều sự kiện resize; mỗi lần hỏi Rust một lượt sẽ làm giao diện giật,
+        // nên chỉ hỏi một lần sau khi ngừng kéo.
+        let timer: number | undefined;
+        const syncLater = () => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(syncMaximized, 150);
+        };
 
         syncMaximized();
-        win.onResized(syncMaximized)
+        win.onResized(syncLater)
             .then((stop) => {
                 if (disposed) stop();
                 else unlisten = stop;
@@ -65,6 +72,7 @@ function WindowTitleBar() {
 
         return () => {
             disposed = true;
+            window.clearTimeout(timer);
             unlisten?.();
         };
     }, []);
@@ -123,6 +131,24 @@ function WindowTitleBar() {
 }
 
 export default function Settings() {
+    // Đang kéo giãn cửa sổ: gắn class `resizing` lên <html> để CSS tạm dừng animation/transition (GIF, chữ Z...)
+    // cho trình duyệt chỉ lo dàn lại bố cục; ngừng kéo 150ms thì gỡ class. Chỉ đổi class, không render lại React.
+    useEffect(() => {
+        const root = document.documentElement;
+        let timer: number | undefined;
+        const onResize = () => {
+            root.classList.add("resizing");
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => root.classList.remove("resizing"), 150);
+        };
+        window.addEventListener("resize", onResize);
+        return () => {
+            window.removeEventListener("resize", onResize);
+            window.clearTimeout(timer);
+            root.classList.remove("resizing");
+        };
+    }, []);
+
     const [page, setPage] = useState<PageId>("character");
     const [data, setData] = useState<View | null>(null);
     const [loadError, setLoadError] = useState("");
@@ -343,7 +369,8 @@ export default function Settings() {
                         <>
                             <PageHeader icon="move" title="Hành vi" desc="Cách nhân vật di chuyển, nghỉ ngơi và phản ứng." />
 
-                            <CardGrid>
+                            <div className="cgrid cgrid-cols">
+                                <div className="ccol">
                                 <Card title="Di chuyển">
                                     <span className="sub">Cách di chuyển</span>
                                     <ChoiceCards<Mode>
@@ -368,41 +395,6 @@ export default function Settings() {
                                     />
                                     <Row label="Đậu trên cửa sổ" hint="Nhân vật có thể đậu trên mép cửa sổ sau khi rơi hoặc đu dây tơ.">
                                         <Toggle label="Đậu trên cửa sổ" checked={data.windowPerch} onChange={setWindowPerch} />
-                                    </Row>
-                                </Card>
-
-                                <Card
-                                    title="Vùng hoạt động"
-                                    desc="Kéo các cạnh khung xanh để chọn khu vực nhân vật được đi. Có hiệu lực ngay."
-                                >
-                                    <AreaEditor data={data} setInsets={(insets) => update({ insets })} />
-                                </Card>
-
-                                <Card
-                                    title="Chào hỏi"
-                                    desc="Vẫy tay hoặc nhảy cẫng khi mở ứng dụng, khi bạn quay lại sau một lúc, và khi bạn để con trỏ đứng yên gần nhân vật khoảng 3 giây (dùng chung thời gian nghỉ ở mục Phản ứng). Cần ảnh Chào / vẫy tay hoặc Nhảy cẫng ở mục Nhân vật; thiếu thì bỏ qua."
-                                >
-                                    <Row label="Chào hỏi">
-                                        <Toggle
-                                            label="Chào hỏi"
-                                            checked={data.greetEnabled}
-                                            onChange={(v) => changeGreet({ greetEnabled: v })}
-                                        />
-                                    </Row>
-                                    <Row
-                                        label="Chào khi quay lại sau"
-                                        hint="Đặt 0 để chỉ chào khi mở ứng dụng."
-                                        disabled={!data.greetEnabled}
-                                    >
-                                        <NumberField
-                                            label="Số phút không chạm"
-                                            min={0}
-                                            max={600}
-                                            suffix="phút"
-                                            value={data.greetAwayMin}
-                                            disabled={!data.greetEnabled}
-                                            onCommit={(v) => changeGreet({ greetAwayMin: v })}
-                                        />
                                     </Row>
                                 </Card>
 
@@ -461,7 +453,44 @@ export default function Settings() {
                                         </span>
                                     </Row>
                                 </Card>
-                            </CardGrid>
+                                </div>
+                                <div className="ccol">
+                                <Card
+                                    title="Vùng hoạt động"
+                                    desc="Kéo các cạnh khung xanh để chọn khu vực nhân vật được đi. Có hiệu lực ngay."
+                                >
+                                    <AreaEditor data={data} setInsets={(insets) => update({ insets })} />
+                                </Card>
+
+                                <Card
+                                    title="Chào hỏi"
+                                    desc="Vẫy tay hoặc nhảy cẫng khi mở ứng dụng, khi bạn quay lại sau một lúc, và khi bạn để con trỏ đứng yên gần nhân vật khoảng 3 giây (dùng chung thời gian nghỉ ở mục Phản ứng). Cần ảnh Chào / vẫy tay hoặc Nhảy cẫng ở mục Nhân vật; thiếu thì bỏ qua."
+                                >
+                                    <Row label="Chào hỏi">
+                                        <Toggle
+                                            label="Chào hỏi"
+                                            checked={data.greetEnabled}
+                                            onChange={(v) => changeGreet({ greetEnabled: v })}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Chào khi quay lại sau"
+                                        hint="Đặt 0 để chỉ chào khi mở ứng dụng."
+                                        disabled={!data.greetEnabled}
+                                    >
+                                        <NumberField
+                                            label="Số phút không chạm"
+                                            min={0}
+                                            max={600}
+                                            suffix="phút"
+                                            value={data.greetAwayMin}
+                                            disabled={!data.greetEnabled}
+                                            onCommit={(v) => changeGreet({ greetAwayMin: v })}
+                                        />
+                                    </Row>
+                                </Card>
+                                </div>
+                            </div>
 
                             <Advanced>
                                 <Card

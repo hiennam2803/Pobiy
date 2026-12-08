@@ -15,7 +15,6 @@ export type WalkStyle = "front" | "side";
 export interface ModelView {
   id: number;
   name: string;
-  weight: number;
   scale: number;
   scaleIdle: number;
   scaleWalk: number;
@@ -43,6 +42,9 @@ export interface ModelView {
   sleepFxColor?: string;
   sleepFxOutlineColor?: string;
   sleepFxOutline?: number;
+  /** Dịch vị trí so với góc trên bên phải ảnh nhân vật (% cạnh ảnh, theo hệ trục nhân vật: X+ = phải, Y+ = lên). Thiếu = 0. */
+  sleepFxX?: number;
+  sleepFxY?: number;
   /** kiểu sợi tơ của model này */
   webColor: string;
   webThickness: number;
@@ -84,10 +86,10 @@ export interface IdleAction {
   extra?: ExtraKey;
 }
 
-/** 7 ô ảnh bổ sung (khớp `ExtraSlot` trong models/files.rs). */
-export type ExtraKey = "wave" | "jump" | "dizzy" | "sk_swing" | "sk_jump" | "sk_teleport" | "sk_fly";
+/** 8 ô ảnh bổ sung (khớp `ExtraSlot` trong models/files.rs). */
+export type ExtraKey = "wave" | "jump" | "dizzy" | "sk_swing" | "sk_jump" | "sk_teleport" | "sk_fly" | "wake";
 
-export const EXTRA_KEYS: ExtraKey[] = ["wave", "jump", "dizzy", "sk_swing", "sk_jump", "sk_teleport", "sk_fly"];
+export const EXTRA_KEYS: ExtraKey[] = ["wave", "jump", "dizzy", "sk_swing", "sk_jump", "sk_teleport", "sk_fly", "wake"];
 
 /** Ô ảnh khả năng đặc biệt của từng kỹ năng (kỹ năng `none` không có ảnh). */
 export const SKILL_EXTRA: Record<"swing" | "jump" | "teleport" | "fly", ExtraKey> = {
@@ -113,6 +115,10 @@ export const EXTRA_LABELS: Record<ExtraKey, { label: string; hint: string }> = {
   sk_jump: { label: "Nhảy", hint: "Phát khi nhân vật nhảy. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
   sk_teleport: { label: "Dịch chuyển", hint: "Phát khi nhân vật dịch chuyển. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
   sk_fly: { label: "Bay", hint: "Phát khi nhân vật bay. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
+  wake: {
+    label: "Thức dậy",
+    hint: "Phát một vòng khi nhân vật tỉnh dậy sau khi ngủ (bị bấm hoặc hết đêm), rồi mới tới lời chào (vẫy tay hoặc nhảy cẫng, chọn ngẫu nhiên). Nếu thiếu thì bỏ qua, chào luôn.",
+  },
   dizzy: {
     label: "Chóng mặt",
     hint: "Phát khi bạn cầm nhân vật rồi quay vòng tròn (hoặc gần tròn) liên tục. Nếu thiếu, dùng ảnh Sợ hãi.",
@@ -156,11 +162,26 @@ export const facingFlip = (
   return facing === natural ? 1 : -1;
 };
 
+/**
+ * Cạnh ảnh theo % cạnh cửa sổ: scale cuối = cỡ gốc × scale model × scale animation; cửa sổ đã nới theo
+ * scale lớn nhất (windowRatio) nên ảnh lớn nhất vừa khít. Dùng chung cho cửa sổ nhân vật và bản xem trước.
+ */
+export const percentOf = (m: Pick<ModelView, "scale" | "windowRatio">, animScale: number): number =>
+  Math.min(100, (100 * m.scale * animScale) / m.windowRatio);
+
+/** Góc xoay hình theo mặt đang bám (chân luôn hướng vào mặt bám). */
+export type SurfaceName = "floor" | "left" | "right" | "ceiling";
+export const SURFACE_ROTATION: Record<SurfaceName, number> = {
+  floor: 0,
+  left: 90,
+  right: -90,
+  ceiling: 180,
+};
+
 /** Phần thông số gửi lên Rust (`ModelConfig`). */
 export const toParams = (m: ModelView) => ({
   id: m.id,
   name: m.name,
-  weight: m.weight,
   scale: m.scale,
   scaleIdle: m.scaleIdle,
   scaleWalk: m.scaleWalk,
@@ -188,21 +209,10 @@ export const toParams = (m: ModelView) => ({
   sleepFxColor: m.sleepFxColor ?? "#ffffff",
   sleepFxOutlineColor: m.sleepFxOutlineColor ?? "#3b3f8f",
   sleepFxOutline: m.sleepFxOutline ?? 1,
+  sleepFxX: m.sleepFxX ?? 0,
+  sleepFxY: m.sleepFxY ?? 0,
 });
 
-/**
- * Tỉ lệ xuất hiện (%) = trọng số / tổng trọng số của các model hợp lệ.
- * Tất cả đều 0 thì chia đều. Model không hợp lệ → null (không bao giờ được chọn).
- */
-export function chanceOf(models: ModelView[], id: number): number | null {
-  const valid = models.filter((m) => m.valid);
-  const me = valid.find((m) => m.id === id);
-  if (!me) return null;
-  const total = valid.reduce((sum, m) => sum + m.weight, 0);
-  return total === 0 ? 100 / valid.length : (me.weight / total) * 100;
-}
-
-export const formatPercent = (v: number) => `${Number.isInteger(v) ? v : v.toFixed(1)}%`;
 
 export const displayModelName = (model: Pick<ModelView, "id" | "name">) => {
   const name = model.name.trim();

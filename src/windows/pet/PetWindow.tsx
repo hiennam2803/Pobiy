@@ -1,8 +1,17 @@
-import SleepFx, { fxStyleOf } from "../../components/SleepFx";
+import { SleepFxLayer, fxStyleOf } from "../../components/SleepFx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { assetUrl, facingFlip, lookOf, lookTransform, type IdleAction, type ModelView } from "../../lib/models";
+import {
+  assetUrl,
+  facingFlip,
+  lookOf,
+  lookTransform,
+  percentOf,
+  SURFACE_ROTATION,
+  type IdleAction,
+  type ModelView,
+} from "../../lib/models";
 
 // Physics + hành vi + di chuyển cửa sổ chạy hoàn toàn trong Rust (src-tauri/src/lib.rs).
 // Frontend chỉ: hiển thị animation của model đang chọn (PNG/GIF do người chơi thả vào, xem
@@ -11,26 +20,10 @@ import { assetUrl, facingFlip, lookOf, lookTransform, type IdleAction, type Mode
 type Surface = "floor" | "left" | "right" | "ceiling" | null;
 type Anim = "idle" | "roll" | "walk" | "swing" | "puzzled" | "angry" | "scare" | "dizzy" | "drowsy" | "sleep";
 
-// Góc xoay hình theo mặt đang bám (chân luôn hướng vào mặt bám)
-const SURFACE_ROTATION: Record<NonNullable<Surface>, number> = {
-  floor: 0,
-  left: 90,
-  right: -90,
-  ceiling: 180,
-};
-
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 // Mỗi lần chạy GIF idle dùng URL mới để GIF luôn bắt đầu từ frame đầu và chạy đúng 1 vòng.
 let playNonce = 0;
-
-/**
- * Chiều rộng/cao của ảnh theo % cạnh cửa sổ:
- * scale cuối = cỡ gốc × scale model × scale animation; cửa sổ đã nới theo scale lớn nhất
- * (windowRatio) nên ảnh lớn nhất vừa khít, không bị cắt.
- */
-const percentOf = (m: ModelView, animScale: number) =>
-  Math.min(100, (100 * m.scale * animScale) / m.windowRatio);
 
 /** CSS transform xoay/lật riêng của ảnh `key` ("idle_png", "walk", "wave", "idle_2"...). */
 const tfOf = (m: ModelView, key: string) => lookTransform(lookOf(m, key));
@@ -439,7 +432,8 @@ export default function App() {
     const angry = c.n >= 3;
     if (angry) c.n = 0;
     const kind = angry ? "angry" : "puzzled";
-    if (!m || !(angry ? m.angry : m.puzzled)) return; // model không có GIF này thì thôi
+    if (!m) return;
+    // Luôn báo Rust cả khi model không có GIF phản ứng: bấm vào pet đang ngủ vẫn phải đánh thức nó.
     // Rust trả thời lượng một vòng GIF; trả null = đang nghỉ giữa các phản ứng (hoặc đang bận) → không phát.
     invoke<number | null>("pet_poke", { angry })
       .then((ms) => {
@@ -572,9 +566,15 @@ export default function App() {
           <AnimPic model={model} path={model.angry} scale={model.scaleAngry} alt="POBIY tức giận" lookKey="angry" />
         )}
       </div>
-      {/* Hiệu ứng ngủ nằm ngoài lớp xoay nên luôn ở góc trên bên phải cửa sổ, không xoay theo mặt bám */}
+      {/* Hiệu ứng ngủ bám theo ảnh ngủ: xoay/lật cùng mặt bám như nhân vật (chữ vẫn thẳng đứng), nên luôn nằm
+          đúng chỗ trên đầu dù đang ở sàn, tường hay trần; vị trí người dùng chỉnh cũng đi theo nhân vật. */}
       {model && (anim === "sleep" || (anim === "drowsy" && drowsyAsleep)) && model.sleepFx !== false && (
-        <SleepFx {...fxStyleOf(model)} />
+        <SleepFxLayer
+          percent={percentOf(model, model.scaleSleep)}
+          rotation={SURFACE_ROTATION[surface ?? "floor"]}
+          flip={facingFlip(model, facing)}
+          {...fxStyleOf(model)}
+        />
       )}
     </div>
   );

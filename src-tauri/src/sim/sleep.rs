@@ -72,6 +72,16 @@ impl Sim {
         Some(stage.anim())
     }
 
+    /// Chuyển sang tỉnh. Nếu vừa buồn ngủ / ngủ thì hẹn phát ảnh Thức dậy.
+    fn wake_up(&mut self, now: Instant) -> Option<&'static str> {
+        let was_sleeping = self.sleep_stage != SleepStage::Awake;
+        let anim = self.set_stage(SleepStage::Awake);
+        if was_sleeping {
+            self.queue_wake(now);
+        }
+        anim
+    }
+
     /// Đánh giá lại trạng thái ngủ (mỗi nửa giây). Trả về animation cần đổi nếu trạng thái vừa đổi.
     pub(crate) fn sleep_tick(&mut self, now: Instant) -> Option<&'static str> {
         if now < self.sleep_checked_at + Duration::from_millis(500) {
@@ -80,7 +90,7 @@ impl Sim {
         self.sleep_checked_at = now;
 
         if !self.sleep_enabled {
-            return self.set_stage(SleepStage::Awake); // tắt tính năng giữa chừng → tỉnh dậy
+            return self.wake_up(now); // tắt tính năng giữa chừng → tỉnh dậy
         }
         let night = self.night_sleep
             && is_night(Local::now().hour() as u8, self.night_start, self.night_end);
@@ -97,7 +107,8 @@ impl Sim {
             return self.set_stage(target);
         }
         if target < self.sleep_stage {
-            return self.set_stage(target); // hết đêm / được chạm → tỉnh (hoặc bớt ngủ)
+            // hết đêm / được chạm → tỉnh (hoặc bớt ngủ)
+            return if target == SleepStage::Awake { self.wake_up(now) } else { self.set_stage(target) };
         }
         None
     }

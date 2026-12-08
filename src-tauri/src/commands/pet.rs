@@ -2,6 +2,7 @@
 
 use crate::common::config::*;
 use crate::common::events::{emit_anim, emit_surface};
+use crate::sim::sleep::SleepStage;
 use crate::sim::geometry::{apply_size, geometry, put};
 use crate::models::ModelState;
 use crate::skills::swing::overlay::hide_swing_overlay;
@@ -68,6 +69,7 @@ pub fn pet_ready(
 
 /// Người dùng bấm (không kéo) vào pet: dừng đi lại để phản ứng. Trả thời lượng MỘT vòng GIF phản ứng (ms)
 /// để frontend phát đúng một vòng rồi dừng; pet nghỉ đúng chừng đó trước khi hành vi tự động chạy tiếp.
+/// Đang ngủ / buồn ngủ thì bấm chỉ đánh thức (trả `None`, không giật mình).
 /// Trả `None` nếu không nên phản ứng: model không có GIF đó, đang cầm, đang đu tơ/thả dây, đang rơi, hoặc
 /// (chỉ với ngạc nhiên) đang trong thời gian nghỉ giữa các phản ứng. Tức giận (`angry`, bấm dồn dập)
 /// không bị thời gian nghỉ chặn; phản ứng nào phát ra cũng bắt đầu lại thời gian nghỉ.
@@ -79,25 +81,41 @@ pub fn pet_poke(
     models: State<ModelState>,
     angry: bool,
 ) -> Option<u64> {
-    let duration_ms = models.0.lock().unwrap().reaction_ms(angry)?;
+    let duration = models.0.lock().unwrap().reaction_ms(angry);
+    let mut woke = false;
+    let mut played = None;
     {
         let mut s = state.0.lock().unwrap();
         let now = Instant::now();
-        s.note_user_touch(now); // bấm vào pet = có người chạm: đánh thức nếu đang ngủ (và chào nếu vừa quay lại)
-        if s.dragging || s.swing.is_some() || s.ceiling_web.is_some() || !s.body.settled {
-            return None;
+        let was_sleeping = s.sleep_stage != SleepStage::Awake;
+        // bấm vào pet = có người chạm: đánh thức nếu đang ngủ (và chào nếu vừa quay lại). Làm trước cả việc xét
+        // ảnh phản ứng, để model thiếu ảnh Ngạc nhiên vẫn được đánh thức khi bấm.
+        s.note_user_touch(now);
+        if was_sleeping {
+            // đang ngủ / buồn ngủ: bấm chỉ để đánh thức (rồi tới ảnh Thức dậy và lời chào), không giật mình
+            s.walk_dir = 0.0;
+            s.active = false;
+            s.schedule_rest(now);
+            woke = true;
+        } else if let Some(duration_ms) = duration {
+            if s.dragging || s.swing.is_some() || s.ceiling_web.is_some() || !s.body.settled {
+                return None;
+            }
+            if !angry && !s.reaction_ready(now) {
+                return None; // đang nghỉ giữa các phản ứng
+            }
+            s.walk_dir = 0.0;
+            s.active = false;
+            s.schedule_rest(now);
+            s.hold_for(now, duration_ms);
+            s.start_reaction_cooldown(now, duration_ms);
+            played = Some(duration_ms);
         }
-        if !angry && !s.reaction_ready(now) {
-            return None; // đang nghỉ giữa các phản ứng
-        }
-        s.walk_dir = 0.0;
-        s.active = false;
-        s.schedule_rest(now);
-        s.hold_for(now, duration_ms);
-        s.start_reaction_cooldown(now, duration_ms);
     }
-    emit_anim(&window, "idle");
-    Some(duration_ms)
+    if woke || played.is_some() {
+        emit_anim(&window, "idle");
+    }
+    played
 }
 
 /// Vừa lăn xong và đứng yên: frontend phát ảnh Chóng mặt một vòng rồi mới về idle.

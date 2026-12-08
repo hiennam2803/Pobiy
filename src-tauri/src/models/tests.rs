@@ -37,8 +37,8 @@ fn upload_validation_reports_clear_errors() {
 
     let e = validate_upload(Slot::IdlePng, SEED_WALK).unwrap_err();
     assert!(e.contains("chỉ nhận file PNG") && e.contains("file GIF"), "{e}");
-    let e = validate_upload(Slot::Roll, SEED_IDLE_PNG).unwrap_err();
-    assert!(e.contains("chỉ nhận file GIF") && e.contains("file PNG"), "{e}");
+    // ô ảnh động nhận cả PNG (ảnh tĩnh)
+    assert!(validate_upload(Slot::Roll, SEED_IDLE_PNG).is_ok());
     assert!(validate_upload(Slot::Roll, b"khong phai anh").is_err());
     assert!(validate_upload(Slot::Roll, b"").is_err());
 
@@ -87,7 +87,6 @@ fn real_gifs_have_a_duration() {
 #[test]
 fn sanitize_clamps_values() {
     let mut c = ModelConfig::new(5, "   ");
-    c.weight = 999_999;
     c.scale = 99.0;
     c.scale_walk = f64::NAN;
     c.scale_roll = 0.0;
@@ -96,7 +95,6 @@ fn sanitize_clamps_values() {
     c.idle_wait_max_s = 5.0;
     c.sanitize(2);
     assert_eq!(c.name, "Model 5");
-    assert_eq!(c.weight, WEIGHT_MAX);
     assert_eq!(c.scale, SCALE_MAX);
     assert_eq!(c.scale_walk, 1.0);
     assert_eq!(c.scale_roll, SCALE_MIN);
@@ -109,7 +107,6 @@ fn sanitize_clamps_values() {
 fn missing_fields_in_json_use_defaults() {
     let c: ModelConfig = serde_json::from_str(r#"{"id": 2, "name": "Bé Hai"}"#).unwrap();
     assert_eq!(c.id, 2);
-    assert_eq!(c.weight, 1);
     assert_eq!(c.scale, 1.0);
     assert_eq!(c.idle_wait_min_s, WAIT_DEFAULT_MIN_S);
     assert_eq!(c.idle_wait_max_s, WAIT_DEFAULT_MAX_S);
@@ -200,12 +197,31 @@ fn store_lifecycle() {
     assert_eq!(st.current, Some(1)); // model hiện tại bị xóa → chọn lại
     assert!(st.delete_model(1).is_err());
 
-    // models.json đọc lại được
+    // nhân vật đang dùng được nhớ trong models.json
+    st.set_current(1).unwrap();
     st.save();
     let again = ModelStore::load(root.clone(), 999);
     assert_eq!(again.models.len(), 1);
     assert_eq!(again.models[0].id, 1);
 
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn current_model_is_remembered_across_restarts() {
+    let root = temp_root("remember");
+    let mut st = ModelStore::load(root.clone(), 5);
+    let id = st.add_model().unwrap();
+    st.import(id, Slot::IdlePng, SEED_IDLE_PNG).unwrap();
+    st.set_current(id).unwrap();
+    st.save();
+    let again = ModelStore::load(root.clone(), 6);
+    assert_eq!(again.current, Some(id));
+
+    // file cũ còn trường `weight` và chưa có `current` vẫn đọc được, dùng model mặc định
+    fs::write(root.join("models.json"), r#"{"models":[{"id":1,"weight":50},{"id":2,"weight":0}]}"#).unwrap();
+    let old = ModelStore::load(root.clone(), 7);
+    assert_eq!(old.current, Some(1));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -274,10 +290,10 @@ fn view_reports_paths_and_ratio() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// ---------------- 7 ô ảnh bổ sung: chào, nhảy, chóng mặt, 4 khả năng đặc biệt ----------------
+// ---------------- 8 ô ảnh bổ sung: chào, nhảy, chóng mặt, 4 khả năng đặc biệt, thức dậy ----------------
 #[test]
 fn extra_slots_parse_and_file_names() {
-    let expected = [("wave", "wave.gif"), ("jump", "jump.gif"), ("dizzy", "dizzy.gif"), ("sk_swing", "sk_swing.gif"), ("sk_jump", "sk_jump.gif"), ("sk_teleport", "sk_teleport.gif"), ("sk_fly", "sk_fly.gif")];
+    let expected = [("wave", "wave.gif"), ("jump", "jump.gif"), ("dizzy", "dizzy.gif"), ("sk_swing", "sk_swing.gif"), ("sk_jump", "sk_jump.gif"), ("sk_teleport", "sk_teleport.gif"), ("sk_fly", "sk_fly.gif"), ("wake", "wake.gif")];
     assert_eq!(ExtraSlot::ALL.len(), expected.len());
     for (key, file) in expected {
         let slot = Slot::parse(key, None).unwrap();
@@ -285,7 +301,7 @@ fn extra_slots_parse_and_file_names() {
         assert_eq!(slot.file_name(), file);
         assert_eq!(slot.kind(), FileKind::Gif);
         assert!(validate_upload(slot, SEED_WALK).is_ok(), "{key} nhận GIF");
-        assert!(validate_upload(slot, SEED_IDLE_PNG).is_err(), "{key} từ chối PNG");
+        assert!(validate_upload(slot, SEED_IDLE_PNG).is_ok(), "{key} nhận cả PNG");
     }
     for (i, e) in ExtraSlot::ALL.iter().enumerate() {
         assert_eq!(e.index(), i);
@@ -301,6 +317,20 @@ fn extra_slots_parse_and_file_names() {
     // các ô cũ không đổi
     assert_eq!(Slot::parse("scare", None), Ok(Slot::Scare));
     assert_eq!(Slot::Sleep.file_name(), "sleep.gif");
+}
+
+#[test]
+fn wake_is_not_a_greeting_and_is_picked_only_when_present() {
+    assert!(!ExtraSlot::GREET.contains(&ExtraSlot::Wake));
+    let root = temp_root("wake");
+    let mut st = ModelStore::load(root.clone(), 12);
+    assert!(st.wake_pick().is_none());
+    st.import(1, Slot::Extra(ExtraSlot::Wake), &tiny_gif(&[50, 50])).unwrap();
+    let a = st.wake_pick().unwrap();
+    assert_eq!(a.extra.as_deref(), Some("wake"));
+    // có ảnh Thức dậy mà không có ảnh chào → lời chào vẫn bỏ qua, không lấy nhầm ảnh Thức dậy
+    assert!(st.greet_pick().is_none());
+    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -444,6 +474,20 @@ fn sleep_fx_defaults_on_for_old_models_json_and_size_is_clamped() {
     c.sleep_fx_size = f64::NAN;
     c.sanitize(0);
     assert_eq!(c.sleep_fx_size, 1.0);
+}
+
+#[test]
+fn sleep_fx_offset_defaults_to_zero_and_is_clamped() {
+    let old: ModelConfig = serde_json::from_str(r#"{"id": 2}"#).unwrap();
+    assert_eq!(old.sleep_fx_x, 0.0);
+    assert_eq!(old.sleep_fx_y, 0.0);
+    let mut c: ModelConfig = serde_json::from_str(r#"{"id": 2, "sleepFxX": 999, "sleepFxY": -999}"#).unwrap();
+    c.sanitize(0);
+    assert_eq!(c.sleep_fx_x, SLEEP_FX_OFFSET_MAX);
+    assert_eq!(c.sleep_fx_y, -SLEEP_FX_OFFSET_MAX);
+    c.sleep_fx_x = f64::NAN;
+    c.sanitize(0);
+    assert_eq!(c.sleep_fx_x, 0.0);
 }
 
 #[test]
