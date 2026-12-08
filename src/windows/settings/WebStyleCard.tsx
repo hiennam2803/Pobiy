@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { displayModelName, toParams, type ModelView, type ModelsView } from "../../lib/models";
 import { Card, ChoiceCards, ColorField, Row, Slider } from "../../components/ui";
+import { SwingAnchorCard } from "./SkillFxCard";
 import { webPath, OPACITY_MAX, OPACITY_MIN, THICKNESS_MAX, THICKNESS_MIN, WEB_SHAPES, WEB_SWATCHES, type WebShape } from "../../lib/webStyle";
 
 // ----- Xem trước sợi tơ -----
@@ -201,6 +202,10 @@ export default function WebStyleCard() {
                 />
             </Row>
             </div>
+            </div>
+            {/* chỉ đu dây mới có sợi tơ nên điểm neo nằm ở đây, ngay dưới phần chỉnh tơ */}
+            <div className="web-anchor">
+                <SwingAnchorCard model={model} onChange={patch} />
             </div>
         </Card>
     );

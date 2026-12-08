@@ -98,6 +98,7 @@ pub(crate) struct Sim {
     pub(crate) paused: bool,  // pet đang ẩn trong tray
     pub(crate) walk_dir: f64, // 0 = đứng yên, ±1 = hướng dọc theo mặt đang bám
     pub(crate) facing_sent: f64, // hướng nhìn (±1, theo hệ trục của sprite) đã báo cho frontend lần gần nhất
+    pub(crate) swing_dir_sent: f64, // hướng đu (±1, theo màn hình) đã báo lần gần nhất; 0 = đu mới, chưa biết
     pub(crate) swing: Option<WebSwing>,
     pub(crate) ceiling_web: Option<CeilingWeb>,
     pub(crate) next_change: Instant, // thời điểm đổi hành vi kế tiếp
@@ -179,6 +180,7 @@ impl Sim {
             paused: false,
             walk_dir: 0.0,
             facing_sent: 1.0,
+            swing_dir_sent: 0.0,
             swing: None,
             ceiling_web: None,
             next_change: Instant::now(),

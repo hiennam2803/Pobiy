@@ -523,3 +523,41 @@ fn default_model_puzzled_scale_and_reaction_duration() {
     assert_eq!(again.models[0].scale_puzzled, 1.0);
     let _ = fs::remove_dir_all(&root);
 }
+#[test]
+fn swing_anchor_defaults_to_zero_for_old_models_json() {
+    let old: ModelConfig = serde_json::from_str(r#"{"id": 2, "name": "Cũ"}"#).unwrap();
+    assert_eq!((old.swing_anchor_x, old.swing_anchor_y), (0.0, 0.0));
+}
+
+#[test]
+fn swing_anchor_offset_is_clamped() {
+    let mut c: ModelConfig =
+        serde_json::from_str(r#"{"id": 2, "swingAnchorX": 999, "swingAnchorY": -999}"#).unwrap();
+    c.sanitize(0);
+    assert_eq!(c.swing_anchor_x, SKILL_FX_OFFSET_MAX);
+    assert_eq!(c.swing_anchor_y, -SKILL_FX_OFFSET_MAX);
+    c.swing_anchor_x = f64::NAN;
+    c.swing_anchor_y = f64::INFINITY;
+    c.sanitize(0);
+    assert_eq!((c.swing_anchor_x, c.swing_anchor_y), (0.0, 0.0));
+}
+
+#[test]
+fn swing_anchor_is_scaled_by_the_visible_image_and_follows_the_style() {
+    let root = temp_root("swing_anchor");
+    let mut st = ModelStore::load(root.clone(), 5);
+    // chưa chỉnh gì: không dời, chính diện
+    assert_eq!(st.swing_anchor(), WebAnchor::default());
+
+    st.models[0].swing_anchor_x = 50.0;
+    st.models[0].swing_anchor_y = -20.0;
+    let a = st.swing_anchor();
+    assert!(a.x > 0.0 && a.x <= 0.5, "{a:?}");
+    assert!((a.y / a.x + 0.4).abs() < 1e-9, "tỉ lệ X:Y giữ nguyên sau khi nhân cỡ ảnh: {a:?}");
+    assert!(!a.forward);
+
+    // góc nhìn dùng chung: chọn "mặt bên" (cùng thiết lập với đi bộ) thì dời ngang theo hướng nhìn
+    st.models[0].walk_style = WalkStyle::Side;
+    assert!(st.swing_anchor().forward);
+    let _ = fs::remove_dir_all(root);
+}

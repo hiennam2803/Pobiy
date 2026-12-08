@@ -445,6 +445,14 @@
 .settings .mrow-label.fx { width: 58px; }
 .settings .fxfields .textfield { flex: 1; width: auto; min-width: 100px; max-width: 200px; }
 .settings .fxhelp { margin: -2px 0 0 66px; font-size: 11px; font-weight: 500; line-height: 1.4; color: var(--muted); }
+/* Tùy chỉnh điểm neo sợi tơ của đu dây: lớp vẽ tơ + chấm kéo nằm đè lên ô xem trước (cùng hệ trục với cửa sổ nhân vật) */
+.settings .fx-web { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.settings .fx-handle { fill: var(--lime); stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: all; cursor: grab; }
+.settings .fx-handle:active { cursor: grabbing; }
+.settings .fxdirs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 150px; }
+.settings .fxdirs .mflip { height: 24px; padding: 0; font-size: 11px; }
+.settings .fxhelp-flush { margin: 0; }
+.settings .web-anchor { margin-top: 12px; }
 .settings .mflip { height: 26px; padding: 0 10px; font-size: 12px; }
 .settings .mflip.on { background: var(--lime); }
 .settings .madd { height: 30px; }

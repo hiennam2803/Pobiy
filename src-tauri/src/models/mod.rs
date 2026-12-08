@@ -17,6 +17,7 @@ use crate::common::config::SIZE_MIN;
 use crate::models::select::{pick_one, IdlePicker};
 pub(crate) use files::{ExtraSlot, Slot};
 use files::{gif_duration_ms, validate_upload, GIF_FALLBACK_MS, GIF_MAX_MS, GIF_MIN_MS};
+use crate::skills::swing::anchor::WebAnchor;
 use crate::skills::swing::style::{
     fix_opacity, fix_thickness, normalize_hex, parse_hex, WebPaint, WebShape, COLOR_DEFAULT, OPACITY_DEFAULT,
     THICKNESS_DEFAULT,
@@ -97,12 +98,17 @@ pub struct ModelConfig {
     /// Thưa: khóa thiếu = không xoay, không lật. File `models.json` cũ không có trường này vẫn đọc được.
     #[serde(default)]
     pub(crate) looks: BTreeMap<String, Look>,
-    /// Kiểu đi bộ: chính diện (mặc định) hoặc mặt bên. File `models.json` cũ không có trường này → chính diện.
+    /// Góc nhìn dùng chung (đi bộ, đu dây, kỹ năng khác): chính diện (mặc định) hoặc mặt bên. File `models.json` cũ không có trường này → chính diện.
     #[serde(default)]
     pub(crate) walk_style: WalkStyle,
     /// Chỉ dùng khi `walk_style = Side`: ảnh gốc đang nhìn sang TRÁI (false = nhìn sang phải).
     #[serde(default)]
     pub(crate) side_faces_left: bool,
+    /// Điểm sợi tơ dính vào nhân vật khi đu dây, dời so với chỗ mặc định (giữa ngang, cao ~43% cửa sổ), tính bằng %
+    /// cạnh ảnh đu dây: X dương = sang phải (góc nhìn "mặt bên" thì = về phía nhân vật nhìn), Y dương = lên trên.
+    /// Kẹp trong [-SKILL_FX_OFFSET_MAX, SKILL_FX_OFFSET_MAX]; File cũ không có → 0 (đúng chỗ cũ).
+    pub(crate) swing_anchor_x: f64,
+    pub(crate) swing_anchor_y: f64,
     /// Hiệu ứng ngủ: chữ "Z z z" bay lên ở góc trên bên phải nhân vật khi đang ngủ. Mặc định bật.
     /// File `models.json` cũ không có trường này → bật (nhờ `Default` của cả struct).
     pub(crate) sleep_fx: bool,
@@ -148,7 +154,7 @@ pub struct Look {
     pub(crate) flip: bool,
 }
 
-/// Kiểu đi bộ của một model.
+/// Góc nhìn của một model (dùng chung cho đi bộ, đu dây và mọi khả năng đặc biệt; tên cũ "kiểu đi bộ").
 /// - `Front` (mặc định): ảnh nhìn chính diện, trái/phải như nhau nên không lật theo hướng đi.
 /// - `Side`: ảnh nhìn nghiêng (mặt bên); cả sprite được lật ngang theo hướng đi để không bị đi lùi.
 ///
@@ -161,6 +167,9 @@ pub enum WalkStyle {
     #[serde(other)]
     Front,
 }
+
+/// Giới hạn dời của hiệu ứng khả năng đặc biệt (% cạnh ảnh).
+pub(crate) const SKILL_FX_OFFSET_MAX: f64 = 100.0;
 
 /// Giới hạn góc xoay (độ).
 pub(crate) const ROTATION_MAX: f64 = 180.0;
@@ -211,6 +220,8 @@ impl Default for ModelConfig {
             looks: BTreeMap::new(),
             walk_style: WalkStyle::default(),
             side_faces_left: false,
+            swing_anchor_x: 0.0,
+            swing_anchor_y: 0.0,
             sleep_fx: true,
             sleep_fx_size: 1.0,
             sleep_fx_text: SLEEP_FX_TEXT_DEFAULT.to_string(),
@@ -234,6 +245,14 @@ fn fix_scale(v: f64) -> f64 {
 fn fix_offset(v: f64) -> f64 {
     if v.is_finite() {
         v.clamp(-SLEEP_FX_OFFSET_MAX, SLEEP_FX_OFFSET_MAX)
+    } else {
+        0.0
+    }
+}
+
+fn fix_skill_offset(v: f64) -> f64 {
+    if v.is_finite() {
+        v.clamp(-SKILL_FX_OFFSET_MAX, SKILL_FX_OFFSET_MAX)
     } else {
         0.0
     }
@@ -283,6 +302,8 @@ impl ModelConfig {
         };
         self.sleep_fx_x = fix_offset(self.sleep_fx_x);
         self.sleep_fx_y = fix_offset(self.sleep_fx_y);
+        self.swing_anchor_x = fix_skill_offset(self.swing_anchor_x);
+        self.swing_anchor_y = fix_skill_offset(self.swing_anchor_y);
         self.idle_gif_scales.resize(idle_count, 1.0);
         for s in &mut self.idle_gif_scales {
             *s = fix_scale(*s);
@@ -634,6 +655,26 @@ impl ModelStore {
     /// Kiểu sợi tơ của model đang dùng (mặc định nếu chưa có model nào).
     pub(crate) fn web_paint(&self) -> WebPaint {
         self.current_model().map(ModelConfig::web_paint).unwrap_or_default()
+    }
+
+    /// Điểm sợi tơ dính vào nhân vật của model đang dùng, đã đổi sang phần cạnh cửa sổ pet: nhân với cỡ ảnh đu dây
+    /// đang hiện (cùng công thức `percentOf` ở frontend) nên bản xem trước trong Cài đặt khớp với ngoài màn hình.
+    /// Có đọc thư mục model → chỉ gọi mỗi lần bắt đầu đu, không gọi mỗi khung hình.
+    pub(crate) fn swing_anchor(&self) -> WebAnchor {
+        let Some(c) = self.current_model() else { return WebAnchor::default() };
+        let forward = c.walk_style == WalkStyle::Side; // góc nhìn dùng chung: mặt bên thì dời ngang theo hướng nhìn
+        if c.swing_anchor_x == 0.0 && c.swing_anchor_y == 0.0 {
+            return WebAnchor { x: 0.0, y: 0.0, forward };
+        }
+        let files = self.scan(c.id);
+        let ratio = max_total_scale(c, &files).max(0.01);
+        let anim_scale = if files.extra[ExtraSlot::SkillSwing.index()] {
+            c.extra_scale(ExtraSlot::SkillSwing)
+        } else {
+            c.scale_idle // chưa có ảnh đu dây thì đang hiện PNG đứng yên (lật ngược)
+        };
+        let side = (c.scale * anim_scale / ratio).min(1.0);
+        WebAnchor { x: c.swing_anchor_x / 100.0 * side, y: c.swing_anchor_y / 100.0 * side, forward }
     }
 
     // ----- chọn model hiện tại -----

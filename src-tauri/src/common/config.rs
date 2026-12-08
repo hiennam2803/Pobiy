@@ -66,6 +66,8 @@ pub(crate) const CEILING_DROP_MAX_FRACTION: f64 = 1.0 / 3.0;
 /// Độ dài thả dây tối thiểu (tỉ lệ chiều cao màn hình) để dây không bị quá ngắn.
 /// Mỗi lần thả, độ dài được random trong khoảng [MIN, MAX].
 pub(crate) const CEILING_DROP_MIN_FRACTION: f64 = 0.1;
+/// Vận tốc ngang tối thiểu (px/s) để coi là đang đu về một hướng (lật ảnh "mặt bên"); chậm hơn thì giữ hướng cũ.
+pub(crate) const SWING_DIR_MIN_SPEED: f64 = 30.0;
 
 // --- Chào hỏi (mở app / quay lại) ---
 /// Bấm/kéo pet sau ít nhất chừng này phút không chạm thì pet chào (0 = tắt chào khi quay lại).

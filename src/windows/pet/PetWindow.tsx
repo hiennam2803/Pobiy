@@ -9,6 +9,8 @@ import {
   lookTransform,
   percentOf,
   SURFACE_ROTATION,
+  swingFacing,
+  swingRotation,
   type IdleAction,
   type ModelView,
 } from "../../lib/models";
@@ -246,6 +248,9 @@ export default function App() {
   // Hướng nhìn khi đi bộ (+1 phải / -1 trái, theo hệ trục sprite; Rust gửi qua "pet-facing").
   // Chỉ model kiểu "mặt bên" mới lật ảnh theo đây; đứng yên thì giữ hướng cuối cùng.
   const [facing, setFacing] = useState<1 | -1>(1);
+  // Hướng đu dây trên MÀN HÌNH (+1 phải / -1 trái; Rust gửi qua "pet-swing-dir" theo vận tốc ngang).
+  // Chỉ model có góc nhìn "mặt bên" mới lật ảnh theo đây (cùng thiết lập với đi bộ); dây thả thẳng từ trần thì giữ hướng nhìn lúc bắt đầu.
+  const [swingDir, setSwingDir] = useState<1 | -1>(1);
   const [model, setModel] = useState<ModelView | null>(null);
   // Buồn ngủ đã phát đủ vòng và chuyển sang ảnh ngủ (để hiện chữ Z z z giống lúc ngủ)
   const [drowsyAsleep, setDrowsyAsleep] = useState(false);
@@ -363,6 +368,7 @@ export default function App() {
       const u4 = await listen<IdleAction>("pet-greet", (e) => void greetRef.current(e.payload));
       const u5 = await listen<number>("pet-startle", (e) => startleRef.current(e.payload));
       const u6 = await listen<number>("pet-facing", (e) => setFacing(e.payload < 0 ? -1 : 1));
+      const u7 = await listen<number>("pet-swing-dir", (e) => setSwingDir(e.payload < 0 ? -1 : 1));
       if (cancelled) {
         u1();
         u2();
@@ -370,9 +376,10 @@ export default function App() {
         u4();
         u5();
         u6();
+        u7();
         return;
       }
-      unlistens.push(u1, u2, u3, u4, u5, u6);
+      unlistens.push(u1, u2, u3, u4, u5, u6, u7);
       await loadModel();
       await invoke("pet_ready").catch((e) => console.error("pet_ready lỗi", e));
     })();
@@ -500,10 +507,11 @@ export default function App() {
       <div
         className={`sprite${anim === "puzzled" || anim === "angry" ? " breaking" : ""}`}
         style={{
-          // `rotate` (xoay theo mặt bám) và `scale` (lật theo hướng nhìn, chỉ model "mặt bên") là hai thuộc tính
+          // `rotate` (xoay theo mặt bám) và `scale` (lật theo hướng nhìn, chỉ kiểu "mặt bên") là hai thuộc tính
           // riêng: lật trong hệ trục sprite rồi mới xoay, và chỉ `rotate` có transition nên lật là tức thì.
-          rotate: `${anim === "swing" ? (model?.extra?.sk_swing ? 0 : 180) : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg`,
-          scale: `${facingFlip(model, facing)} 1`,
+          // Cùng một góc nhìn cho mọi hành động; đang đu dây thì lật theo hướng đu, còn lại theo hướng đi.
+          rotate: `${anim === "swing" ? swingRotation(model) : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg`,
+          scale: `${anim === "swing" ? facingFlip(model, swingFacing(model, swingDir)) : facingFlip(model, facing)} 1`,
         }}
       >
         {model && anim === "idle" && !reaction && greeting && (

@@ -9,7 +9,7 @@ export interface Look {
   flip: boolean;
 }
 
-/** Kiểu đi bộ (khớp `WalkStyle` bên Rust): chính diện hoặc nhìn nghiêng (mặt bên). */
+/** Góc nhìn (khớp `WalkStyle` bên Rust), dùng chung cho đi bộ, đu dây và mọi khả năng đặc biệt: chính diện hoặc nhìn nghiêng (mặt bên). */
 export type WalkStyle = "front" | "side";
 
 export interface ModelView {
@@ -30,10 +30,16 @@ export interface ModelView {
   shuffle: boolean;
   /** xoay/lật riêng từng ảnh; khóa = tên ô ảnh ("idle_png", "walk", "wave", "idle_1"...), thiếu = mặc định */
   looks: Record<string, Look>;
-  /** kiểu đi bộ: "front" = chính diện (không lật theo hướng đi), "side" = mặt bên (lật theo hướng đi) */
+  /** góc nhìn: "front" = chính diện (không lật theo hướng di chuyển), "side" = mặt bên (lật theo hướng đi / đu) */
   walkStyle: WalkStyle;
   /** chỉ dùng khi walkStyle = "side": ảnh gốc đang nhìn sang trái (false = sang phải) */
   sideFacesLeft: boolean;
+  /**
+   * Điểm sợi tơ dính vào nhân vật khi đu dây, dời so với chỗ mặc định (% cạnh ảnh đu dây): X dương = sang phải
+   * (góc nhìn "mặt bên": về phía nhân vật nhìn), Y dương = lên trên. Thiếu = 0.
+   */
+  swingAnchorX?: number;
+  swingAnchorY?: number;
   /** Hiệu ứng ngủ (chữ ZZZ trên đầu khi ngủ) và cỡ của nó (1 = 100%). Thiếu = bật, 100%. */
   sleepFx?: boolean;
   sleepFxSize?: number;
@@ -162,6 +168,13 @@ export const facingFlip = (
   return facing === natural ? 1 : -1;
 };
 
+/** Góc xoay sprite khi đu dây: có ảnh đu dây riêng thì giữ nguyên tư thế người vẽ, chưa có thì ảnh đứng yên lật ngược. */
+export const swingRotation = (m: Pick<ModelView, "extra"> | null | undefined): 0 | 180 => (m?.extra?.sk_swing ? 0 : 180);
+
+/** Hướng đu trên MÀN HÌNH (+1 phải / -1 trái) → hướng theo hệ trục sprite để đưa vào `facingFlip`. */
+export const swingFacing = (m: Pick<ModelView, "extra"> | null | undefined, dir: 1 | -1): 1 | -1 =>
+  swingRotation(m) === 180 ? (dir === 1 ? -1 : 1) : dir;
+
 /**
  * Cạnh ảnh theo % cạnh cửa sổ: scale cuối = cỡ gốc × scale model × scale animation; cửa sổ đã nới theo
  * scale lớn nhất (windowRatio) nên ảnh lớn nhất vừa khít. Dùng chung cho cửa sổ nhân vật và bản xem trước.
@@ -198,6 +211,8 @@ export const toParams = (m: ModelView) => ({
   looks: m.looks,
   walkStyle: m.walkStyle ?? "front",
   sideFacesLeft: m.sideFacesLeft ?? false,
+  swingAnchorX: m.swingAnchorX ?? 0,
+  swingAnchorY: m.swingAnchorY ?? 0,
   webColor: m.webColor,
   webThickness: m.webThickness,
   webOpacity: m.webOpacity,

@@ -9,6 +9,12 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 pub(crate) struct TickEvents {
     pub(crate) settled_surface: Option<Option<&'static str>>,
     pub(crate) swing_line: Option<SwingLine>,
+    /// Hướng đu (±1, theo màn hình) khi đầu tơ phía nhân vật là chính nhân vật (đu/thả dây); `None` với tơ kéo con trỏ.
+    pub(crate) swing_dir_now: Option<f64>,
+    /// Dây thả thẳng từ trần: điểm neo phải dời cả hai đầu để dây vẫn thẳng đứng.
+    pub(crate) swing_hanging: bool,
+    /// Hướng đu vừa đổi (chỉ có khi vừa đổi) để báo frontend lật ảnh.
+    pub(crate) swing_dir_changed: Option<f64>,
     pub(crate) swing_finished: bool,
     pub(crate) swing_attached: bool,
     pub(crate) ceiling_web_finished: bool,
@@ -38,6 +44,12 @@ pub(crate) fn emit_anim(w: &WebviewWindow, a: &str) {
 /// cả mặt bám). Frontend chỉ lật ảnh theo đó với model có kiểu đi bộ “mặt bên”.
 pub(crate) fn emit_facing(w: &WebviewWindow, facing: f64) {
     let _ = w.emit("pet-facing", facing);
+}
+
+/// Hướng đu dây: +1 = đang đu sang phải, -1 = sang trái (theo màn hình). Frontend lật ảnh theo đó với
+/// kỹ năng có kiểu “mặt bên”.
+pub(crate) fn emit_swing_dir(w: &WebviewWindow, dir: f64) {
+    let _ = w.emit("pet-swing-dir", dir);
 }
 
 /// Phát lời chào: frontend chạy ảnh bổ sung `action.extra` đúng một vòng (`action.duration_ms`).

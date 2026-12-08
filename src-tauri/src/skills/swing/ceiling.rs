@@ -19,6 +19,8 @@ pub(crate) struct CeilingWeb {
     pub(crate) travel_time: Duration,
     pub(crate) hang_time: Duration,
     pub(crate) breaks: bool,
+    /// Hướng nhìn lúc thả dây (±1, theo màn hình): hướng nhân vật đang nhìn trên trần trước đó. Dây rơi thẳng đứng nên không có hướng riêng.
+    pub(crate) dir: f64,
 }
 
 /// Độ dài thả dây ngẫu nhiên: tối đa 1/3 chiều cao màn hình (và không vượt quá sàn),
@@ -55,9 +57,12 @@ impl Sim {
             travel_time,
             hang_time,
             breaks,
+            // trên trần sprite xoay 180° nên hướng nhìn theo hệ trục sprite ngược với hướng trên màn hình
+            dir: if self.facing_sent > 0.0 { -1.0 } else { 1.0 },
         });
         self.body.settled = false;
         self.walk_dir = 0.0;
+        self.swing_dir_sent = 0.0;
         self.active = true;
         self.last_tick = now;
         true
@@ -93,6 +98,12 @@ pub(crate) fn step_ceiling_web(
     s.body.vx = 0.0;
     s.body.vy = 0.0;
     s.body.settled = false;
+    ev.swing_hanging = true;
+    if s.swing_dir_sent == 0.0 {
+        s.note_swing_dir(web.dir * SWING_DIR_MIN_SPEED, ev); // chỉ lần đầu: báo hướng nhìn lúc thả dây
+    } else {
+        s.note_swing_dir(0.0, ev);
+    }
     ev.swing_line = Some(SwingLine {
         anchor_x: web.anchor_x - geo.left,
         anchor_y: web.anchor_y - geo.top,

@@ -5,7 +5,7 @@ use crate::skills::swing::ceiling::step_ceiling_web;
 use crate::common::config::*;
 use crate::common::perf;
 use crate::common::events::{
-    emit_anim, emit_facing, emit_greet, emit_startle, emit_surface, TickEvents,
+    emit_anim, emit_facing, emit_greet, emit_startle, emit_surface, emit_swing_dir, TickEvents,
 };
 use crate::sim::geometry::{put, Geo};
 use crate::skills::swing::overlay::{hide_swing_overlay, setup_swing_overlay};
@@ -13,6 +13,7 @@ use crate::models::ModelState;
 use crate::sim::physics::{clamp, step, Bounds};
 use crate::sim::{PetState, Sim};
 use crate::skills::walk::step_walk;
+use crate::skills::swing::anchor::WebAnchor;
 use crate::skills::swing::wall::step_swing;
 #[cfg(windows)]
 use crate::skills::swing::native_overlay;
@@ -141,6 +142,9 @@ fn publish(
             emit_anim(win, animation);
         }
     }
+    if let Some(dir) = ev.swing_dir_changed {
+        emit_swing_dir(win, dir);
+    }
     if let Some(facing) = ev.facing {
         emit_facing(win, facing);
     }
@@ -222,6 +226,8 @@ pub(crate) fn spawn(app: AppHandle) {
         let mut last_pos: Option<(i32, i32)> = None;
         // Lần vẽ tơ gần nhất: giới hạn theo FPS của tơ.
         let mut last_web: Option<Instant> = None;
+        // Điểm tơ dính vào nhân vật của model đang dùng; đọc MỘT lần mỗi khi bắt đầu đu (đọc đĩa để biết cỡ ảnh).
+        let mut web_anchor = WebAnchor::default();
         // Lần đọc con trỏ gần nhất (chỉ đọc khi đang bật đuổi/giật mình và pet thức).
         let mut last_cursor: Option<Instant> = None;
 
@@ -272,6 +278,7 @@ pub(crate) fn spawn(app: AppHandle) {
             let swing_started = pull_started || anim == Some("swing");
             if swing_started {
                 last_web = None; // dây mới: vẽ ngay khung đầu tiên
+                web_anchor = app.state::<ModelState>().0.lock().unwrap().swing_anchor();
             }
             if let Some(a) = anim {
                 emit_anim(&win, a);
@@ -296,7 +303,7 @@ pub(crate) fn spawn(app: AppHandle) {
 
             let mut ev = TickEvents::default();
             let mut walking = false;
-            let (scale, x, y) = {
+            let (scale, x, y, geo_now) = {
                 let mut s = state.0.lock().unwrap();
                 let Some(geo) = s.geo else {
                     drop(s);
@@ -327,7 +334,7 @@ pub(crate) fn spawn(app: AppHandle) {
                 } else {
                     step_physics(&mut s, &b, now, dt, &mut ev);
                 }
-                (geo.scale, s.body.x, s.body.y)
+                (geo.scale, s.body.x, s.body.y, geo)
             };
 
             // Tơ kéo con trỏ: đặt con trỏ thật (ngoài khoá) theo vị trí tick này tính ra.
@@ -367,6 +374,14 @@ pub(crate) fn spawn(app: AppHandle) {
                 || ev.flung
             {
                 last_web = None;
+            }
+            // Đầu tơ phía nhân vật dời theo điểm neo người dùng chỉnh (chỉ khi đầu đó là chính nhân vật, không phải tơ kéo con trỏ).
+            if let (Some(dir), Some(line)) = (ev.swing_dir_now, ev.swing_line.as_mut()) {
+                *line = if ev.swing_hanging {
+                    web_anchor.apply_hanging(*line, dir, &geo_now)
+                } else {
+                    web_anchor.apply(*line, dir, &geo_now)
+                };
             }
             publish(&app, &win, scale, swing_started, draw_web, ev);
 

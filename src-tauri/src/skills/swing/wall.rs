@@ -94,6 +94,7 @@ impl Sim {
         });
         self.body.settled = false;
         self.walk_dir = 0.0;
+        self.swing_dir_sent = 0.0; // đu mới: hướng sẽ biết ngay từ tick đầu
         self.active = true;
         self.last_tick = now;
         true
@@ -169,6 +170,7 @@ impl Sim {
         });
         self.body.settled = false;
         self.walk_dir = 0.0;
+        self.swing_dir_sent = 0.0;
         self.active = true;
         self.last_tick = now;
         true
@@ -286,6 +288,8 @@ pub(crate) fn step_swing(
         SwingStep::Tethered => s.swing = Some(swing),
     }
 
+    // vận tốc ngang của tâm pet (px/s): dương = đang đu sang phải
+    s.note_swing_dir(swing.length * swing.angle.cos() * swing.angular_velocity, ev);
     ev.swing_line = Some(SwingLine {
         // Clip both ends to the work area so the web cannot be drawn
         // through the taskbar or beyond either side of the monitor.

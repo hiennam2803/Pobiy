@@ -732,22 +732,22 @@ export default function ModelSettings({ skill, petSize, petBox, onPetSize }: Mod
                     </div>
                     <div className="ccol">
                     <Card
-                        title="Kiểu đi bộ"
-                        desc="Với ảnh nhìn nghiêng, chọn “Mặt bên” để nhân vật tự quay đầu theo hướng đi, không đi lùi."
+                        title="Góc nhìn"
+                        desc="Áp dụng cho cả đi bộ, đu dây và các khả năng đặc biệt. Với ảnh nhìn nghiêng, chọn “Mặt bên” để nhân vật tự quay mặt theo hướng di chuyển, không đi lùi."
                     >
                         <ChoiceCards<WalkStyle>
-                            label="Kiểu đi bộ"
+                            label="Góc nhìn"
                             value={model.walkStyle ?? "front"}
                             onChange={(walkStyle) => patch(model, { walkStyle }, true)}
                             options={[
-                                { value: "front", title: "Chính diện", desc: "Nhìn thẳng ra màn hình, không lật theo hướng đi" },
-                                { value: "side", title: "Mặt bên", desc: "Nhìn nghiêng, tự lật ảnh theo hướng đi" },
+                                { value: "front", title: "Chính diện", desc: "Nhìn thẳng ra màn hình, không lật theo hướng di chuyển" },
+                                { value: "side", title: "Mặt bên", desc: "Nhìn nghiêng, tự lật ảnh theo hướng di chuyển" },
                             ]}
                         />
                         {model.walkStyle === "side" && (
                             <Row
                                 label="Ảnh gốc quay mặt sang trái"
-                                hint="Bật nếu ảnh của bạn đang nhìn sang trái; tắt nếu ảnh nhìn sang phải."
+                                hint="Áp dụng cho mọi ảnh. Bật nếu ảnh của bạn đang nhìn sang trái; tắt nếu ảnh nhìn sang phải."
                             >
                                 <Toggle
                                     label="Ảnh gốc quay mặt sang trái"
