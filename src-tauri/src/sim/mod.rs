@@ -51,6 +51,7 @@ pub(crate) struct Sim {
     pub(crate) activity_level: ActivityLevel,
     pub(crate) web_swing_enabled: bool,
     pub(crate) web_swing_chance: u8,
+    pub(crate) fly_chance: u8,                // % mỗi lần hết giờ nghỉ cất cánh (kỹ năng Bay)
     pub(crate) ceiling_web_enabled: bool,
     pub(crate) ceiling_web_chance: u8,
     pub(crate) ceiling_web_break_chance: u8,
@@ -147,6 +148,7 @@ impl Sim {
             activity_level: ActivityLevel::High,
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
+            fly_chance: FLY_CHANCE_DEFAULT,
             ceiling_web_enabled: true,
             ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
             ceiling_web_break_chance: 10,

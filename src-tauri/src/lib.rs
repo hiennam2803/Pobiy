@@ -63,6 +63,7 @@ pub fn run() {
             commands::settings::set_skill,
             commands::settings::set_activity_level,
             commands::settings::set_web_swing_settings,
+            commands::settings::set_fly_settings,
             commands::settings::set_ceiling_web_settings,
             commands::settings::set_ceiling_edge_swing_settings,
             commands::settings::set_fps,
@@ -105,6 +106,7 @@ pub fn run() {
                 s.activity_level = saved.activity_level;
                 s.web_swing_enabled = saved.web_swing_enabled;
                 s.web_swing_chance = saved.web_swing_chance.min(100);
+                s.fly_chance = saved.fly_chance.min(100);
                 s.ceiling_web_enabled = saved.ceiling_web_enabled;
                 s.ceiling_web_chance = saved.ceiling_web_chance.min(100);
                 s.ceiling_web_break_chance = saved.ceiling_web_break_chance.min(100);

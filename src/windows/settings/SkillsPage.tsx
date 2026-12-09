@@ -127,6 +127,7 @@ function ResetSkillsCard({ onReset }: { onReset: () => void }) {
 // ===== Trang Kỹ năng =====
 export interface SkillHandlers {
     setSkill: (skill: SkillChoice) => void;
+    setFly: (chance: number, commit: boolean) => void;
     setWebSwing: (enabled: boolean, chance: number, commit: boolean) => void;
     setCeilingWeb: (enabled: boolean, chance: number, breakChance: number, commit: boolean) => void;
     setCeilingEdge: (enabled: boolean, chance: number, commit: boolean) => void;
@@ -271,6 +272,29 @@ export default function SkillsPage({
                             <p>Nhân vật chỉ đi bộ, không có kỹ năng bổ sung.</p>
                         </div>
                     </Card>
+                )}
+
+                {skill.id === "fly" && (
+                    <CardGrid>
+                        <Card
+                            title="Bay vòng cung"
+                            desc="Mỗi lần nhân vật nghỉ xong, nó có thể cất cánh từ mặt đang đứng, bay vòng cung sang một cạnh khác của màn hình (sàn, tường, trần) rồi đáp xuống."
+                        >
+                            <Row
+                                label="Khả năng bay"
+                                hint="Xác suất cất cánh mỗi lần nhân vật nghỉ xong. 0% là không bao giờ bay, 100% là nghỉ xong là bay."
+                            >
+                                <Slider
+                                    label="Khả năng bay"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.flyChance}
+                                    onChange={(v, c) => h.setFly(v, c)}
+                                />
+                            </Row>
+                        </Card>
+                    </CardGrid>
                 )}
 
                 {skill.id === "swing" && (

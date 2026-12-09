@@ -52,6 +52,7 @@ pub struct SettingsView {
     activity_level: ActivityLevel,
     web_swing_enabled: bool,
     web_swing_chance: u8,
+    fly_chance: u8,
     ceiling_web_enabled: bool,
     ceiling_web_chance: u8,
     ceiling_web_break_chance: u8,
@@ -102,6 +103,7 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         activity_level: s.activity_level,
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,
+        fly_chance: s.fly_chance,
         ceiling_web_enabled: s.ceiling_web_enabled,
         ceiling_web_chance: s.ceiling_web_chance,
         ceiling_web_break_chance: s.ceiling_web_break_chance,
@@ -242,6 +244,7 @@ pub fn reset_skill_settings(app: AppHandle, state: State<PetState>) {
     let mut s = state.0.lock().unwrap();
     s.web_swing_enabled = d.web_swing_enabled;
     s.web_swing_chance = d.web_swing_chance;
+    s.fly_chance = d.fly_chance;
     s.ceiling_web_enabled = d.ceiling_web_enabled;
     s.ceiling_web_chance = d.ceiling_web_chance;
     s.ceiling_web_break_chance = d.ceiling_web_break_chance;
@@ -383,6 +386,17 @@ pub fn set_web_swing_settings(
     let mut s = state.0.lock().unwrap();
     s.web_swing_enabled = enabled;
     s.web_swing_chance = chance.min(100);
+    if commit {
+        save(&app, &s);
+    }
+}
+
+/// Khả năng cất cánh của kỹ năng Bay: % mỗi lần nhân vật nghỉ xong (0 = không bao giờ bay).
+/// `commit = false` khi đang kéo thanh trượt (chỉ đổi trong bộ nhớ), `true` khi thả mới lưu.
+#[tauri::command]
+pub fn set_fly_settings(app: AppHandle, state: State<PetState>, chance: u8, commit: bool) {
+    let mut s = state.0.lock().unwrap();
+    s.fly_chance = chance.min(100);
     if commit {
         save(&app, &s);
     }

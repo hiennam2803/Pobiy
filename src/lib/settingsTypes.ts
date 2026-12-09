@@ -29,6 +29,8 @@ export interface View {
     activityLevel: ActivityLevel;
     webSwingEnabled: boolean;
     webSwingChance: number;
+    /** Khả năng cất cánh của kỹ năng Bay (% mỗi lần nhân vật nghỉ xong). */
+    flyChance: number;
     ceilingWebEnabled: boolean;
     ceilingWebChance: number;
     ceilingWebBreakChance: number;

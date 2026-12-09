@@ -82,7 +82,7 @@ impl Sim {
         }
         // kỹ năng Bay: cất cánh từ mặt đang đứng, bay vòng cung sang một cạnh khác
         if self.skill == SpecialSkill::Fly
-            && self.rnd() * 100.0 < FLY_CHANCE_PERCENT
+            && self.rnd() * 100.0 < f64::from(self.fly_chance)
             && self.try_start_fly(now)
         {
             return Some("fly");

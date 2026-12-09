@@ -79,7 +79,7 @@ pub(crate) const GREET_START_DELAY_MS: u64 = 800;
 pub(crate) const GREET_TOUCH_DELAY_MS: u64 = 2_000;
 
 // ---- Bay (kỹ năng Bay): từ cạnh màn hình này sang cạnh khác theo một vòng cung nhẹ ----
-pub(crate) const FLY_CHANCE_PERCENT: f64 = 40.0; // % mỗi lần hết giờ nghỉ (khi kỹ năng là Bay)
+pub(crate) const FLY_CHANCE_DEFAULT: u8 = 40; // % mỗi lần hết giờ nghỉ (khi kỹ năng là Bay); chỉnh được trong Cài đặt → Kỹ năng
 pub(crate) const FLY_SPEED_PER_SIZE: f64 = 5.0; // tốc độ trung bình = cỡ pet × hệ số này (px/s)
 pub(crate) const FLY_MIN_S: f64 = 1.2; // chuyến bay ngắn nhất / dài nhất (giây)
 pub(crate) const FLY_MAX_S: f64 = 5.0;

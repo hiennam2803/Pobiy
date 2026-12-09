@@ -121,6 +121,7 @@ pub(crate) struct Saved {
     pub(crate) activity_level: ActivityLevel,
     pub(crate) web_swing_enabled: bool,
     pub(crate) web_swing_chance: u8,
+    pub(crate) fly_chance: u8,
     pub(crate) ceiling_web_enabled: bool,
     pub(crate) ceiling_web_chance: u8,
     pub(crate) ceiling_web_break_chance: u8,
@@ -174,6 +175,7 @@ impl Default for Saved {
             activity_level: ActivityLevel::High,
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
+            fly_chance: FLY_CHANCE_DEFAULT,
             ceiling_web_enabled: true,
             ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
             ceiling_web_break_chance: 10,
@@ -234,6 +236,7 @@ pub(crate) fn save(app: &AppHandle, s: &Sim) {
         activity_level: s.activity_level,
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,
+        fly_chance: s.fly_chance,
         ceiling_web_enabled: s.ceiling_web_enabled,
         ceiling_web_chance: s.ceiling_web_chance,
         ceiling_web_break_chance: s.ceiling_web_break_chance,
@@ -285,6 +288,8 @@ mod tests {
         assert_eq!(s.sleep_idle_min, 20);
         assert!(s.greet_enabled);
         assert_eq!(s.greet_away_min, GREET_AWAY_MIN_DEFAULT);
+        assert_eq!(s.fly_chance, FLY_CHANCE_DEFAULT);
+        assert_eq!(FLY_CHANCE_DEFAULT, 40, "mặc định giữ như trước khi có thanh chỉnh");
         assert!(!s.minimize_enabled, "bấm nút thu nhỏ mặc định tắt");
         assert_eq!(s.minimize_chance, MINIMIZE_CHANCE_DEFAULT);
         assert_eq!(s.minimize_cd_s, MINIMIZE_CD_S_DEFAULT);

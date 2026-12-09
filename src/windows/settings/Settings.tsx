@@ -201,6 +201,11 @@ export default function Settings() {
         void invoke("set_activity_level", { activityLevel }).catch(logError("Không đổi được mức hoạt động"));
     };
 
+    const setFly = (chance: number, commit: boolean) => {
+        update({ flyChance: chance });
+        invoke("set_fly_settings", { chance, commit }).catch(logError("Không lưu được cài đặt bay"));
+    };
+
     const setWebSwing = (enabled: boolean, chance: number, commit: boolean) => {
         update({ webSwingEnabled: enabled, webSwingChance: chance });
         invoke("set_web_swing_settings", { enabled, chance, commit }).catch(
@@ -580,7 +585,7 @@ export default function Settings() {
                     {page === "skills" && (
                         <SkillsPage
                             data={data}
-                            h={{ setSkill, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
+                            h={{ setSkill, setFly, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
                         />
                     )}
 
