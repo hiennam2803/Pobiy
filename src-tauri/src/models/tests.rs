@@ -290,10 +290,10 @@ fn view_reports_paths_and_ratio() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// ---------------- 8 ô ảnh bổ sung: chào, nhảy, chóng mặt, 4 khả năng đặc biệt, thức dậy ----------------
+// ---------------- 7 ô ảnh bổ sung: chào, nhảy cẫng, chóng mặt, 3 khả năng đặc biệt (đu dây, dịch chuyển, bay), thức dậy ----------------
 #[test]
 fn extra_slots_parse_and_file_names() {
-    let expected = [("wave", "wave.gif"), ("jump", "jump.gif"), ("dizzy", "dizzy.gif"), ("sk_swing", "sk_swing.gif"), ("sk_jump", "sk_jump.gif"), ("sk_teleport", "sk_teleport.gif"), ("sk_fly", "sk_fly.gif"), ("wake", "wake.gif")];
+    let expected = [("wave", "wave.gif"), ("jump", "jump.gif"), ("dizzy", "dizzy.gif"), ("sk_swing", "sk_swing.gif"), ("sk_teleport", "sk_teleport.gif"), ("sk_fly", "sk_fly.gif"), ("wake", "wake.gif")];
     assert_eq!(ExtraSlot::ALL.len(), expected.len());
     for (key, file) in expected {
         let slot = Slot::parse(key, None).unwrap();

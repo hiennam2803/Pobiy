@@ -3,7 +3,7 @@
 //! - `walk`      đi bộ dọc sàn–tường–trần
 //! - `swing`     đu tơ: `wall` (đu giữa hai tường, co dây lên trần), `ceiling` (thả dây từ trần),
 //!               `overlay` / `native_overlay` (vẽ sợi tơ)
-//! - `planned`   nhảy / dịch chuyển / bay (chưa làm)
+//! - `planned`   dịch chuyển / bay (chưa làm)
 
 use serde::{Deserialize, Serialize};
 
@@ -13,11 +13,13 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SpecialSkill {
     None,
-    #[default]
-    Swing,
-    Jump,
     Teleport,
     Fly,
+    /// Kỹ năng mặc định. Đứng cuối + `serde(other)`: giá trị lạ trong `settings.json` (ví dụ `"jump"` của bản cũ,
+    /// kỹ năng Nhảy đã bị gỡ) được đọc thành Đu tơ thay vì làm hỏng cả file cài đặt.
+    #[default]
+    #[serde(other)]
+    Swing,
 }
 
 pub(crate) mod planned;
@@ -33,5 +35,8 @@ mod tests {
         assert_eq!(SpecialSkill::default(), SpecialSkill::Swing);
         assert_eq!(serde_json::to_string(&SpecialSkill::Teleport).unwrap(), "\"teleport\"");
         assert_eq!(serde_json::from_str::<SpecialSkill>("\"none\"").unwrap(), SpecialSkill::None);
+        // kỹ năng Nhảy đã gỡ: file cài đặt cũ còn "jump" vẫn đọc được, rơi về Đu tơ
+        assert_eq!(serde_json::from_str::<SpecialSkill>("\"jump\"").unwrap(), SpecialSkill::Swing);
+        assert_eq!(serde_json::to_string(&SpecialSkill::Swing).unwrap(), "\"swing\"");
     }
 }

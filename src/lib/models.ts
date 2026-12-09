@@ -93,14 +93,13 @@ export interface IdleAction {
 }
 
 /** 8 ô ảnh bổ sung (khớp `ExtraSlot` trong models/files.rs). */
-export type ExtraKey = "wave" | "jump" | "dizzy" | "sk_swing" | "sk_jump" | "sk_teleport" | "sk_fly" | "wake";
+export type ExtraKey = "wave" | "jump" | "dizzy" | "sk_swing" | "sk_teleport" | "sk_fly" | "wake";
 
-export const EXTRA_KEYS: ExtraKey[] = ["wave", "jump", "dizzy", "sk_swing", "sk_jump", "sk_teleport", "sk_fly", "wake"];
+export const EXTRA_KEYS: ExtraKey[] = ["wave", "jump", "dizzy", "sk_swing", "sk_teleport", "sk_fly", "wake"];
 
 /** Ô ảnh khả năng đặc biệt của từng kỹ năng (kỹ năng `none` không có ảnh). */
-export const SKILL_EXTRA: Record<"swing" | "jump" | "teleport" | "fly", ExtraKey> = {
+export const SKILL_EXTRA: Record<"swing" | "teleport" | "fly", ExtraKey> = {
   swing: "sk_swing",
-  jump: "sk_jump",
   teleport: "sk_teleport",
   fly: "sk_fly",
 };
@@ -118,7 +117,6 @@ export const EXTRA_LABELS: Record<ExtraKey, { label: string; hint: string }> = {
     label: "Đu dây",
     hint: "Phát khi nhân vật đu tơ (bắn tơ rồi đu qua lại giữa hai tường hoặc thả dây từ trần). Nếu thiếu, nhân vật treo trên dây bằng ảnh đứng yên.",
   },
-  sk_jump: { label: "Nhảy", hint: "Phát khi nhân vật nhảy. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
   sk_teleport: { label: "Dịch chuyển", hint: "Phát khi nhân vật dịch chuyển. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
   sk_fly: { label: "Bay", hint: "Phát khi nhân vật bay. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
   wake: {

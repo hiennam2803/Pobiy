@@ -140,6 +140,10 @@ pub(crate) struct Saved {
     // `extra_idle_*` của nhóm ăn/uống/gãi/vươn vai đã bỏ) được serde bỏ qua ---
     pub(crate) greet_enabled: bool,
     pub(crate) greet_away_min: u16,
+    // --- chạy tới nút thu nhỏ (–) của ứng dụng đang phóng to rồi bấm (mặc định tắt) ---
+    pub(crate) minimize_enabled: bool,
+    pub(crate) minimize_chance: u8,
+    pub(crate) minimize_cd_s: u16,
     // --- con trỏ chuột ---
     pub(crate) chase_enabled: bool,
     pub(crate) chase_chance: u8,
@@ -186,6 +190,9 @@ impl Default for Saved {
             night_end: NIGHT_END_DEFAULT,
             greet_enabled: true,
             greet_away_min: GREET_AWAY_MIN_DEFAULT,
+            minimize_enabled: false,
+            minimize_chance: MINIMIZE_CHANCE_DEFAULT,
+            minimize_cd_s: MINIMIZE_CD_S_DEFAULT,
             chase_enabled: true,
             chase_chance: CHASE_CHANCE_DEFAULT,
             chase_min_s: CHASE_MIN_S_DEFAULT,
@@ -243,6 +250,9 @@ pub(crate) fn save(app: &AppHandle, s: &Sim) {
         night_end: s.night_end,
         greet_enabled: s.greet_enabled,
         greet_away_min: s.greet_away_min,
+        minimize_enabled: s.minimize_enabled,
+        minimize_chance: s.minimize_chance,
+        minimize_cd_s: s.minimize_cd_s,
         chase_enabled: s.chase_enabled,
         chase_chance: s.chase_chance,
         chase_min_s: s.chase_min_s,
@@ -275,6 +285,11 @@ mod tests {
         assert_eq!(s.sleep_idle_min, 20);
         assert!(s.greet_enabled);
         assert_eq!(s.greet_away_min, GREET_AWAY_MIN_DEFAULT);
+        assert!(!s.minimize_enabled, "bấm nút thu nhỏ mặc định tắt");
+        assert_eq!(s.minimize_chance, MINIMIZE_CHANCE_DEFAULT);
+        assert_eq!(s.minimize_cd_s, MINIMIZE_CD_S_DEFAULT);
+        assert_eq!(MINIMIZE_CD_S_DEFAULT, 480, "mặc định hồi 8 phút");
+        assert_eq!(MINIMIZE_CHANCE_DEFAULT, 5, "mặc định 5%");
         let empty: Saved = serde_json::from_str("{}").unwrap();
         assert!(empty.greet_enabled);
         // nghỉ giữa các phản ứng: file cũ thiếu trường thì lấy 5 giây

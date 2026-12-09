@@ -220,6 +220,19 @@ fn play_startle(app: &AppHandle, win: &WebviewWindow) {
     emit_startle(win, ms);
 }
 
+/// Vừa tới nút thu nhỏ: phát ảnh Nhảy cẫng như một cú "bấm" (nếu model có) và kéo dài thời gian bấm cho ảnh chạy
+/// trọn một vòng; không có ảnh thì chỉ đứng yên một nhịp rồi thu nhỏ. Hai khoá (models, pet) lấy lần lượt.
+fn play_press(app: &AppHandle, win: &WebviewWindow) {
+    let action = app.state::<ModelState>().0.lock().unwrap().jump_pick();
+    let Some(action) = action else { return };
+    {
+        let now = Instant::now();
+        let pet = app.state::<PetState>();
+        pet.0.lock().unwrap().extend_press(now, action.duration_ms);
+    }
+    emit_greet(win, &action);
+}
+
 pub(crate) fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
         // Vị trí cửa sổ lần đặt gần nhất (px vật lý): không gọi `set_position` khi không đổi.
@@ -272,7 +285,8 @@ pub(crate) fn spawn(app: AppHandle) {
             // pet đứng yên (idle), tơ do overlay vẽ, ảnh ngạc nhiên do frontend phát khi nhận "pet-startle".
             let pull_started = anim == Some("pull");
             let startled = anim == Some("startle");
-            if pull_started || startled {
+            let pressed = anim == Some("press"); // vừa tới nút thu nhỏ: đứng yên và "bấm"
+            if pull_started || startled || pressed {
                 anim = Some("idle");
             }
             let swing_started = pull_started || anim == Some("swing");
@@ -285,6 +299,9 @@ pub(crate) fn spawn(app: AppHandle) {
             }
             if startled {
                 play_startle(&app, &win);
+            }
+            if pressed {
+                play_press(&app, &win);
             }
             if !active {
                 // đang nghỉ: nếu đã đứng ở chỗ mới thì ghi nhớ (hiếm khi xảy ra, nên không tốn)

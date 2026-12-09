@@ -138,7 +138,7 @@ impl Sim {
 
 /// Một tick đi bộ: tiến theo `walk_dir`, báo lại nếu vừa vòng qua góc sang mặt khác.
 pub(crate) fn step_walk(s: &mut Sim, geo: &Geo, b: &Bounds, dt: f64, ev: &mut TickEvents) {
-    let step_px = s.walk_dir * geo.pw * WALK_SPEED_PER_SIZE * dt.min(s.cfg.max_dt);
+    let step_px = s.walk_dir * geo.pw * WALK_SPEED_PER_SIZE * s.walk_speed_mult * dt.min(s.cfg.max_dt);
     // đứng trên mép cửa sổ thì không vòng góc sang "tường": tới mép kệ là quay đầu.
     // Ở cả chế độ Nảy lẫn Bám, pet đang ở sàn thật đều được bò lên tường/trần (trước đây chế độ
     // Nảy có `surface == None` nên tới góc là quay đầu, không bò lên viền được).

@@ -175,9 +175,9 @@ pub(crate) const SKILL_FX_OFFSET_MAX: f64 = 100.0;
 pub(crate) const ROTATION_MAX: f64 = 180.0;
 
 /// Các khóa ô ảnh cố định (ngoài `idle_N`) được phép có trong `looks`.
-const LOOK_KEYS: [&str; 15] = [
+const LOOK_KEYS: [&str; 14] = [
     "idle_png", "walk", "roll", "puzzled", "angry", "scare", "drowsy", "sleep", "wave", "jump", "dizzy", "sk_swing",
-    "sk_jump", "sk_teleport", "sk_fly",
+    "sk_teleport", "sk_fly",
 ];
 
 /// Hệ số nới cửa sổ để ảnh vuông xoay `deg` độ không bị cắt góc (1 khi xoay bội số của 90°, tối đa √2).
@@ -889,6 +889,14 @@ impl ModelStore {
         let id = self.current?;
         let files = self.scan(id);
         files.extra[ExtraSlot::Wake.index()].then(|| self.extra_action(id, ExtraSlot::Wake))
+    }
+
+    /// Ảnh Nhảy cẫng của model hiện tại kèm thời lượng một vòng (dùng làm động tác "bấm" nút thu nhỏ);
+    /// `None` nếu model không có.
+    pub(crate) fn jump_pick(&self) -> Option<IdleAction> {
+        let id = self.current?;
+        let files = self.scan(id);
+        files.extra[ExtraSlot::Jump.index()].then(|| self.extra_action(id, ExtraSlot::Jump))
     }
 
     /// Thời lượng MỘT vòng `dizzy.gif` của model hiện tại; `None` nếu model không có ảnh chóng mặt.

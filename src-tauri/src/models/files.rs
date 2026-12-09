@@ -42,7 +42,6 @@ pub(crate) enum ExtraSlot {
     /// Khả năng đặc biệt, mỗi kỹ năng một ảnh riêng và luôn có sẵn: người dùng chọn kỹ năng nào thì nhân vật
     /// tự dùng ảnh của kỹ năng đó, không phải thêm lại. (Khoá có tiền tố `sk_` để không trùng ảnh Nhảy cẫng.)
     SkillSwing,
-    SkillJump,
     SkillTeleport,
     SkillFly,
     /// Thức dậy: phát một vòng khi nhân vật tỉnh dậy sau khi ngủ (bị chạm hoặc hết đêm), rồi mới chào.
@@ -51,13 +50,12 @@ pub(crate) enum ExtraSlot {
 }
 
 impl ExtraSlot {
-    pub(crate) const COUNT: usize = 8;
+    pub(crate) const COUNT: usize = 7;
     pub(crate) const ALL: [ExtraSlot; Self::COUNT] = [
         ExtraSlot::Wave,
         ExtraSlot::Jump,
         ExtraSlot::Dizzy,
         ExtraSlot::SkillSwing,
-        ExtraSlot::SkillJump,
         ExtraSlot::SkillTeleport,
         ExtraSlot::SkillFly,
         ExtraSlot::Wake,
@@ -72,7 +70,6 @@ impl ExtraSlot {
             ExtraSlot::Jump => "jump",
             ExtraSlot::Dizzy => "dizzy",
             ExtraSlot::SkillSwing => "sk_swing",
-            ExtraSlot::SkillJump => "sk_jump",
             ExtraSlot::SkillTeleport => "sk_teleport",
             ExtraSlot::SkillFly => "sk_fly",
             ExtraSlot::Wake => "wake",
@@ -94,7 +91,6 @@ impl ExtraSlot {
             ExtraSlot::Jump => "Nhảy cẫng",
             ExtraSlot::Dizzy => "Chóng mặt",
             ExtraSlot::SkillSwing => "Đu dây",
-            ExtraSlot::SkillJump => "Nhảy",
             ExtraSlot::SkillTeleport => "Dịch chuyển",
             ExtraSlot::SkillFly => "Bay",
             ExtraSlot::Wake => "Thức dậy",
@@ -124,7 +120,7 @@ pub(crate) enum Slot {
 
 impl Slot {
     /// `name` = idle_png | idle_gif | walk | roll | puzzled | angry | scare | drowsy | sleep
-    /// | wave | jump | dizzy | sk_swing | sk_jump | sk_teleport | sk_fly; `index` chỉ cần cho idle_gif.
+    /// | wave | jump | dizzy | sk_swing | sk_teleport | sk_fly | wake; `index` chỉ cần cho idle_gif.
     pub(crate) fn parse(name: &str, index: Option<u32>) -> Result<Slot, String> {
         match name {
             "idle_png" => Ok(Slot::IdlePng),

@@ -22,9 +22,11 @@ impl Sim {
             return Some(anim);
         }
         if self.sleep_stage != SleepStage::Awake {
+            self.cancel_minimize();
             return None; // đang buồn ngủ/ngủ: đứng yên
         }
         if !self.wander {
+            self.cancel_minimize();
             return None;
         }
         if self.swing.is_some() || self.ceiling_web.is_some() {
@@ -34,7 +36,12 @@ impl Sim {
         if !grounded {
             self.walk_dir = 0.0;
             self.chase = None;
+            self.cancel_minimize();
             return None;
+        }
+        // đang lao tới nút thu nhỏ (hoặc đang bấm): làm nốt việc đó, không bị chào/giật mình xen vào
+        if self.min_hunt.is_some() {
+            return self.minimize_tick(now);
         }
         // chuột nằm gần nhân vật đủ lâu → dừng lại chào
         if self.dwell_due(now) {
@@ -68,6 +75,9 @@ impl Sim {
         }
         // hết giờ nghỉ → có thể đuổi theo con trỏ, nếu không thì đi hoặc nghỉ tiếp
         if self.try_start_chase(now) {
+            return Some("walk");
+        }
+        if self.try_start_minimize(now) {
             return Some("walk");
         }
         if self.body.settled

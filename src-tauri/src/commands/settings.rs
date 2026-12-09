@@ -69,6 +69,9 @@ pub struct SettingsView {
     night_end: u8,
     greet_enabled: bool,
     greet_away_min: u16,
+    minimize_enabled: bool,
+    minimize_chance: u8,
+    minimize_cd_s: u16,
     chase_enabled: bool,
     chase_chance: u8,
     chase_min_s: u16,
@@ -116,6 +119,9 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         night_end: s.night_end,
         greet_enabled: s.greet_enabled,
         greet_away_min: s.greet_away_min,
+        minimize_enabled: s.minimize_enabled,
+        minimize_chance: s.minimize_chance,
+        minimize_cd_s: s.minimize_cd_s,
         chase_enabled: s.chase_enabled,
         chase_chance: s.chase_chance,
         chase_min_s: s.chase_min_s,
@@ -139,6 +145,27 @@ pub fn set_greet_settings(app: AppHandle, state: State<PetState>, enabled: bool,
     s.greet_away_min = away_min.min(GREET_AWAY_MIN_MAX);
     if !enabled {
         s.greet_at = None; // tắt thì bỏ lời chào đang chờ
+    }
+    save(&app, &s);
+}
+
+/// Chạy tới nút thu nhỏ (–) của ứng dụng đang phóng to rồi bấm: công tắc, xác suất % mỗi lần hết thời gian nghỉ,
+/// và thời gian hồi cố định (giây) sau mỗi lần bấm (0 = không hồi).
+/// Tắt thì bỏ ngay lần đang chạy dở (nếu có).
+#[tauri::command]
+pub fn set_minimize_settings(
+    app: AppHandle,
+    state: State<PetState>,
+    enabled: bool,
+    chance: u8,
+    cd_s: u16,
+) {
+    let mut s = state.0.lock().unwrap();
+    s.minimize_enabled = enabled;
+    s.minimize_chance = chance.min(100);
+    s.minimize_cd_s = cd_s.min(MINIMIZE_CD_S_MAX);
+    if !enabled {
+        s.cancel_minimize();
     }
     save(&app, &s);
 }

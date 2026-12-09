@@ -75,6 +75,7 @@ impl Sim {
         if was_sleeping {
             self.queue_wake(now);
         }
+        self.cancel_minimize(); // bị chạm giữa chừng thì thôi không chạy tới nút thu nhỏ nữa
         self.touch(now);
     }
 

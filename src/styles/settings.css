@@ -514,17 +514,6 @@
 
 .settings .swing-pendulum { transform-origin: 32px 6px; animation: swingArc 1.7s ease-in-out infinite alternate; }
 @keyframes swingArc { from { transform: rotate(-30deg); } to { transform: rotate(30deg); } }
-.settings .jump-body { transform-origin: 32px 54px; animation: hop 1.3s cubic-bezier(.3, 0, .4, 1) infinite; }
-@keyframes hop {
-  0%   { transform: translateY(0) scale(1.18, .82); }
-  14%  { transform: translateY(-5px) scale(.9, 1.14); }
-  50%  { transform: translateY(-24px) scale(.96, 1.05); }
-  86%  { transform: translateY(0) scale(.96, 1.05); }
-  93%  { transform: translateY(0) scale(1.18, .82); }
-  100% { transform: translateY(0) scale(1.18, .82); }
-}
-.settings .jump-shadow { fill: rgba(255, 255, 255, .2); transform-origin: 32px 56px; animation: shadow 1.3s cubic-bezier(.3, 0, .4, 1) infinite; }
-@keyframes shadow { 0%, 93%, 100% { transform: scale(1.1); opacity: .7; } 50% { transform: scale(.55); opacity: .3; } }
 .settings .tp-ring { fill: rgba(255, 159, 67, .1); stroke: var(--lime); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 1.2s ease-in-out infinite alternate; }
 .settings .tp-b { animation-delay: .6s; }
 @keyframes ring { from { opacity: .35; transform: scale(.85); } to { opacity: 1; transform: scale(1.08); } }

@@ -71,6 +71,7 @@ pub fn run() {
             commands::settings::set_window_perch,
             commands::settings::set_sleep_settings,
             commands::settings::set_greet_settings,
+            commands::settings::set_minimize_settings,
             commands::settings::set_cursor_settings,
             commands::settings::set_reaction_settings,
             commands::settings::set_pull_tuning,
@@ -119,6 +120,9 @@ pub fn run() {
                 s.night_end = saved.night_end.min(23);
                 s.greet_enabled = saved.greet_enabled;
                 s.greet_away_min = saved.greet_away_min.min(config::GREET_AWAY_MIN_MAX);
+                s.minimize_enabled = saved.minimize_enabled;
+                s.minimize_chance = saved.minimize_chance.min(100);
+                s.minimize_cd_s = saved.minimize_cd_s.min(config::MINIMIZE_CD_S_MAX);
                 s.chase_enabled = saved.chase_enabled;
                 s.chase_chance = saved.chase_chance.min(100);
                 s.chase_max_s = saved.chase_max_s.clamp(config::CHASE_MAX_S_MIN, config::CHASE_MAX_S_MAX);

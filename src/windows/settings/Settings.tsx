@@ -258,6 +258,23 @@ export default function Settings() {
         );
     };
 
+    // `commit = false` khi đang kéo thanh trượt (chỉ cập nhật giao diện), `true` khi thả/bấm công tắc mới lưu.
+    const changeMinimize = (
+        patch: Partial<Pick<View, "minimizeEnabled" | "minimizeChance" | "minimizeCdS">>,
+        commit = true,
+    ) => {
+        const next = { ...data, ...patch };
+        setData(next);
+        if (!commit) return;
+        invoke("set_minimize_settings", {
+            enabled: next.minimizeEnabled,
+            chance: next.minimizeChance,
+            cdS: next.minimizeCdS,
+        }).catch(
+            logError("Không lưu được cài đặt bấm nút thu nhỏ"),
+        );
+    };
+
     const changeReaction = (patch: Partial<Pick<View, "reactionCdMinS" | "reactionCdMaxS">>) => {
         const next = { ...data, ...patch };
         setData(next);
@@ -451,6 +468,50 @@ export default function Settings() {
                                                 onCommit={(v) => changeSleep({ nightEnd: v })}
                                             />
                                         </span>
+                                    </Row>
+                                </Card>
+
+                                <Card
+                                    title="Bấm nút thu nhỏ"
+                                    desc="Khi ứng dụng bạn đang dùng được phóng to (không phải toàn màn hình F11, game hay trình chiếu), thỉnh thoảng nhân vật lao thật nhanh lên trần tới dấu trừ (–) của nó, bấm một cái và ứng dụng bị thu nhỏ xuống thanh tác vụ. Chỉ bấm dấu trừ, không bao giờ bấm nút đóng (X). Bấm hoặc kéo nhân vật giữa chừng thì nó bỏ cuộc. Chỉ chạy trên Windows."
+                                >
+                                    <Row label="Bấm nút thu nhỏ">
+                                        <Toggle
+                                            label="Bấm nút thu nhỏ của ứng dụng đang phóng to"
+                                            checked={data.minimizeEnabled}
+                                            onChange={(v) => changeMinimize({ minimizeEnabled: v })}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Khả năng"
+                                        hint="Xác suất mỗi lần nhân vật nghỉ xong mà có ứng dụng đang phóng to. Sau mỗi lần bấm nó nghỉ vài phút."
+                                        disabled={!data.minimizeEnabled}
+                                    >
+                                        <Slider
+                                            label="Khả năng bấm nút thu nhỏ"
+                                            min={1}
+                                            max={100}
+                                            step={1}
+                                            unit="%"
+                                            value={data.minimizeChance}
+                                            disabled={!data.minimizeEnabled}
+                                            onChange={(v, c) => changeMinimize({ minimizeChance: v }, c)}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Thời gian hồi"
+                                        hint="Sau mỗi lần bấm, nhân vật không bấm lại trong chừng này giây (cố định, không ngẫu nhiên). Đặt 0 để không hồi."
+                                        disabled={!data.minimizeEnabled}
+                                    >
+                                        <NumberField
+                                            label="Thời gian hồi sau mỗi lần bấm"
+                                            min={0}
+                                            max={3600}
+                                            suffix="giây"
+                                            value={data.minimizeCdS}
+                                            disabled={!data.minimizeEnabled}
+                                            onCommit={(v) => changeMinimize({ minimizeCdS: v })}
+                                        />
                                     </Row>
                                 </Card>
                                 </div>

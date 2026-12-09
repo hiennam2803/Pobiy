@@ -77,6 +77,17 @@ pub(crate) const GREET_AWAY_MIN_MAX: u16 = 600;
 pub(crate) const GREET_START_DELAY_MS: u64 = 800;
 /// Chào khi quay lại: chờ chừng này (ms) sau cú chạm để phản ứng bấm (ngạc nhiên…) kịp kết thúc.
 pub(crate) const GREET_TOUCH_DELAY_MS: u64 = 2_000;
+
+// --- chạy tới nút thu nhỏ (–) của ứng dụng đang phóng to rồi bấm ---
+pub(crate) const MINIMIZE_CHANCE_DEFAULT: u8 = 5; // % mỗi lần hết thời gian nghỉ (khi có ứng dụng đang phóng to)
+pub(crate) const MINIMIZE_RUN_SPEED: f64 = 2.6; // nhân tốc độ đi bộ khi lao tới nút
+pub(crate) const MINIMIZE_MAX_RUN_S: f64 = 25.0; // chạy quá lâu chưa tới thì bỏ cuộc
+pub(crate) const MINIMIZE_CHECK_MS: u64 = 250; // cách bao lâu kiểm tra lại cửa sổ mục tiêu còn đó/nút còn ở chỗ cũ
+pub(crate) const MINIMIZE_ARRIVE_PX: f64 = 8.0; // cách điểm bấm tối đa chừng này là tới nơi
+pub(crate) const MINIMIZE_PRESS_MS: u64 = 700; // thời gian "bấm" tối thiểu (dài hơn nếu ảnh Nhảy cẫng dài hơn)
+pub(crate) const MINIMIZE_CD_S_DEFAULT: u16 = 480; // thời gian hồi sau khi bấm thành công: cố định, không random (mặc định 8 phút)
+pub(crate) const MINIMIZE_CD_S_MAX: u16 = 3_600;
+pub(crate) const MINIMIZE_ABORT_COOLDOWN_S: f64 = 20.0; // nghỉ ngắn sau khi bỏ dở giữa chừng
 /// Lời chào chưa phát được (đang đi, đang ngủ…) quá chừng này giây thì bỏ, khỏi chào muộn.
 pub(crate) const GREET_EXPIRE_S: u64 = 30;
 /// Giữ pet đứng yên thêm chừng này (ms) sau khi hết một vòng GIF hành động mới.

@@ -1,5 +1,5 @@
 export type Mode = "bounce" | "stick";
-export type SkillChoice = "none" | "swing" | "jump" | "teleport" | "fly";
+export type SkillChoice = "none" | "swing" | "teleport" | "fly";
 export type ActivityLevel = "high" | "normal" | "lazy";
 export interface Insets { left: number; right: number; top: number; bottom: number }
 /** Thông số chỉnh được của tơ kéo con trỏ (khớp `PullTuning` bên Rust). */
@@ -46,6 +46,11 @@ export interface View {
     nightEnd: number;
     greetEnabled: boolean;
     greetAwayMin: number;
+    /** Chạy tới nút thu nhỏ (–) của ứng dụng đang phóng to rồi bấm (mặc định tắt) và xác suất % mỗi lần hết nghỉ. */
+    minimizeEnabled: boolean;
+    minimizeChance: number;
+    /** Thời gian hồi cố định (giây) sau mỗi lần bấm; 0 = không hồi. */
+    minimizeCdS: number;
     chaseEnabled: boolean;
     chaseChance: number;
     chaseMinS: number;

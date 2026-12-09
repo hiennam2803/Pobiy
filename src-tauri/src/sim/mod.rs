@@ -5,6 +5,7 @@ pub(crate) mod behavior;
 pub(crate) mod cursor;
 pub(crate) mod dizzy;
 pub(crate) mod geometry;
+pub(crate) mod minimize;
 pub(crate) mod perch;
 pub(crate) mod physics;
 pub(crate) mod runner;
@@ -19,6 +20,7 @@ use crate::sim::perch::Platform;
 use crate::common::settings::{ActivityLevel, Insets};
 use crate::sim::cursor::{Chase, CursorTrack, Pull};
 use crate::sim::dizzy::SpinTracker;
+use crate::sim::minimize::MinHunt;
 use crate::sim::sleep::SleepStage;
 use crate::skills::swing::wall::WebSwing;
 use crate::skills::SpecialSkill;
@@ -89,6 +91,13 @@ pub(crate) struct Sim {
     pub(crate) chase: Option<Chase>,
     pub(crate) pull: Option<Pull>,
     pub(crate) pull_tune: crate::common::settings::PullTuning, // thông số chỉnh được của tơ kéo con trỏ
+    // --- chạy tới nút thu nhỏ (–) của ứng dụng đang phóng to rồi bấm ---
+    pub(crate) minimize_enabled: bool,
+    pub(crate) minimize_chance: u8,                  // % mỗi lần hết thời gian nghỉ
+    pub(crate) minimize_cd_s: u16,                   // thời gian hồi sau khi bấm thành công (giây, cố định)
+    pub(crate) min_hunt: Option<MinHunt>,            // đang chạy tới / đang bấm
+    pub(crate) min_cooldown_until: Option<Instant>,  // trước lúc này không bắt đầu lần mới
+    pub(crate) walk_speed_mult: f64,                 // nhân tốc độ đi bộ (1 = bình thường; lao tới nút thì nhanh hơn)
     // --- phản ứng (ngạc nhiên khi bấm, giật mình): nghỉ giữa các lần ---
     pub(crate) reaction_cd_min_s: u16,
     pub(crate) reaction_cd_max_s: u16,
@@ -172,6 +181,12 @@ impl Sim {
             chase: None,
             pull: None,
             pull_tune: crate::common::settings::PullTuning::default(),
+            minimize_enabled: false,
+            minimize_chance: MINIMIZE_CHANCE_DEFAULT,
+            minimize_cd_s: MINIMIZE_CD_S_DEFAULT,
+            min_hunt: None,
+            min_cooldown_until: None,
+            walk_speed_mult: 1.0,
             reaction_cd_min_s: REACTION_CD_MIN_S_DEFAULT,
             reaction_cd_max_s: REACTION_CD_MAX_S_DEFAULT,
             reaction_ready_at: Instant::now(),

@@ -8,7 +8,7 @@ import { Advanced, Card, CardGrid, NumberField, PageHeader, Row, Slider, Toggle 
  * Hình minh họa hoạt hình cho từng kỹ năng (SVG + CSS keyframes, không tốn JS).
  * Animation chỉ chạy khi tile được chọn hoặc rê chuột (xem `.skill-tile` trong styles/settings.css).
  */
-export type SkillId = "none" | "walk" | "swing" | "jump" | "teleport" | "fly";
+export type SkillId = "none" | "walk" | "swing" | "teleport" | "fly";
 
 function SkillArt({ id }: { id: SkillId }) {
     return (
@@ -27,15 +27,6 @@ function SkillArt({ id }: { id: SkillId }) {
                 <>
                     <line className="walk-ground" x1="4" y1="56" x2="60" y2="56" />
                     <g className="none-body">
-                        <Critter x={32} y={44} />
-                    </g>
-                </>
-            )}
-
-            {id === "jump" && (
-                <>
-                    <ellipse className="jump-shadow" cx="32" cy="56" rx="14" ry="3" />
-                    <g className="jump-body">
                         <Critter x={32} y={44} />
                     </g>
                 </>
@@ -160,7 +151,6 @@ interface SkillInfo {
 const SKILLS: SkillInfo[] = [
     { id: "none", name: "Không dùng", desc: "Nhân vật chỉ đi bộ, không có kỹ năng bổ sung.", color: "#b9bfe6", ready: true },
     { id: "swing", name: "Đu tơ", desc: "Cho phép nhân vật đu dây tơ, thả dây từ trần hoặc bắn dây lên trần.", color: "#ff9f43", ready: true },
-    { id: "jump", name: "Nhảy", desc: "Nhân vật bật lên theo đường cong rồi hạ xuống.", color: "#63d5b8", ready: false },
     { id: "teleport", name: "Dịch chuyển", desc: "Nhân vật biến mất ở vị trí hiện tại và xuất hiện ở vị trí khác.", color: "#63d5b8", ready: false },
     { id: "fly", name: "Bay", desc: "Nhân vật có thể di chuyển tự do trên màn hình.", color: "#63d5b8", ready: false },
 ];

@@ -80,7 +80,7 @@ impl CursorTrack {
 }
 
 // ---------------- Hình học trên chu vi ----------------
-fn perimeter_len(b: &Bounds) -> f64 {
+pub(crate) fn perimeter_len(b: &Bounds) -> f64 {
     2.0 * ((b.max_x - b.min_x) + (b.floor_y - b.min_y))
 }
 

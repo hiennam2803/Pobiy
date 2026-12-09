@@ -792,7 +792,7 @@ export default function ModelSettings({ skill, petSize, petBox, onPetSize }: Mod
                         desc="Mỗi kỹ năng đặc biệt có sẵn một ảnh riêng. Bạn chọn kỹ năng nào ở mục Kỹ năng thì nhân vật tự dùng ảnh của kỹ năng đó, không cần thêm lại."
                     >
                         <div className="mgrid">
-                            {(["swing", "jump", "teleport", "fly"] as const).map((s) => (
+                            {(["swing", "teleport", "fly"] as const).map((s) => (
                                 <SlotCard
                                     key={s}
                                     {...extraProps(model, SKILL_EXTRA[s])}
