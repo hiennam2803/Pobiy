@@ -24,6 +24,7 @@ fn toggle_pet(app: &AppHandle, item: &MenuItem<tauri::Wry>) {
             s.paused = true;
             s.walk_dir = 0.0;
             s.swing = None;
+            s.flight = None;
             s.ceiling_web = None;
         }
         hide_swing_overlay(app);

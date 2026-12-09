@@ -338,6 +338,9 @@ pub fn set_skill(app: AppHandle, state: State<PetState>, skill: SpecialSkill) {
     let cancelled = {
         let mut s = state.0.lock().unwrap();
         let leaving_swing = s.skill == SpecialSkill::Swing && skill != SpecialSkill::Swing;
+        if s.skill == SpecialSkill::Fly && skill != SpecialSkill::Fly && s.flight.take().is_some() {
+            s.active = true; // đang bay mà đổi kỹ năng: thả rơi xuống
+        }
         s.skill = skill;
         if leaving_swing {
             s.walk_dir = 0.0;

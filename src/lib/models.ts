@@ -118,7 +118,10 @@ export const EXTRA_LABELS: Record<ExtraKey, { label: string; hint: string }> = {
     hint: "Phát khi nhân vật đu tơ (bắn tơ rồi đu qua lại giữa hai tường hoặc thả dây từ trần). Nếu thiếu, nhân vật treo trên dây bằng ảnh đứng yên.",
   },
   sk_teleport: { label: "Dịch chuyển", hint: "Phát khi nhân vật dịch chuyển. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
-  sk_fly: { label: "Bay", hint: "Phát khi nhân vật bay. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
+  sk_fly: {
+    label: "Bay",
+    hint: "Phát khi nhân vật bay vòng cung từ cạnh màn hình này sang cạnh khác; ảnh tự xoay theo đường bay nên hãy vẽ nhân vật ở tư thế bay, mũi hướng sang phải (hoặc bật “quay mặt sang trái” ở Góc nhìn). Nếu thiếu, dùng ảnh đứng yên.",
+  },
   wake: {
     label: "Thức dậy",
     hint: "Phát một vòng khi nhân vật tỉnh dậy sau khi ngủ (bị bấm hoặc hết đêm), rồi mới tới lời chào (vẫy tay hoặc nhảy cẫng, chọn ngẫu nhiên). Nếu thiếu thì bỏ qua, chào luôn.",
@@ -168,6 +171,23 @@ export const facingFlip = (
 
 /** Góc xoay sprite khi đu dây: có ảnh đu dây riêng thì giữ nguyên tư thế người vẽ, chưa có thì ảnh đứng yên lật ngược. */
 export const swingRotation = (m: Pick<ModelView, "extra"> | null | undefined): 0 | 180 => (m?.extra?.sk_swing ? 0 : 180);
+
+/** Góc xoay khi đang bay do Rust gửi qua "pet-fly" (độ, theo chiều kim đồng hồ): xoay theo đúng đường cong bay. */
+export interface FlyPose {
+  /** ảnh nhìn nghiêng: mũi nhân vật chỉ đúng hướng bay */
+  side: number;
+  /** ảnh chính diện: chỉ nghiêng nhẹ về phía đang bay ngang */
+  lean: number;
+  /** hướng nhìn trên màn hình (+1 phải / -1 trái), cố định cả chuyến bay */
+  dir: 1 | -1;
+}
+
+/** Góc xoay áp lên sprite khi bay: kiểu "mặt bên" xoay theo hướng bay, kiểu "chính diện" chỉ nghiêng nhẹ. */
+export const flyAngle = (m: Pick<ModelView, "walkStyle"> | null | undefined, p: FlyPose): number =>
+  m?.walkStyle === "side" ? p.side : p.lean;
+
+/** Góc tương đương `target` (cộng/trừ bội của 360°) gần `ref` nhất, để chuyển góc luôn xoay đường ngắn nhất. */
+export const nearestAngle = (target: number, ref: number): number => target + 360 * Math.round((ref - target) / 360);
 
 /** Hướng đu trên MÀN HÌNH (+1 phải / -1 trái) → hướng theo hệ trục sprite để đưa vào `facingFlip`. */
 export const swingFacing = (m: Pick<ModelView, "extra"> | null | undefined, dir: 1 | -1): 1 | -1 =>

@@ -5,13 +5,14 @@ use crate::skills::swing::ceiling::step_ceiling_web;
 use crate::common::config::*;
 use crate::common::perf;
 use crate::common::events::{
-    emit_anim, emit_facing, emit_greet, emit_startle, emit_surface, emit_swing_dir, TickEvents,
+    emit_anim, emit_facing, emit_fly_pose, emit_greet, emit_startle, emit_surface, emit_swing_dir, TickEvents,
 };
 use crate::sim::geometry::{put, Geo};
 use crate::skills::swing::overlay::{hide_swing_overlay, setup_swing_overlay};
 use crate::models::ModelState;
 use crate::sim::physics::{clamp, step, Bounds};
 use crate::sim::{PetState, Sim};
+use crate::sim::flight::step_flight;
 use crate::skills::walk::step_walk;
 use crate::skills::swing::anchor::WebAnchor;
 use crate::skills::swing::wall::step_swing;
@@ -144,6 +145,9 @@ fn publish(
     }
     if let Some(dir) = ev.swing_dir_changed {
         emit_swing_dir(win, dir);
+    }
+    if let Some(pose) = ev.fly_pose {
+        emit_fly_pose(win, &pose);
     }
     if let Some(facing) = ev.facing {
         emit_facing(win, facing);
@@ -339,6 +343,8 @@ pub(crate) fn spawn(app: AppHandle) {
                     s.step_pull(&geo, now, c, &mut ev);
                 } else if let Some(web) = s.ceiling_web.take() {
                     step_ceiling_web(&mut s, web, &geo, now, &mut ev);
+                } else if let Some(flight) = s.flight.take() {
+                    step_flight(&mut s, flight, now, &mut ev);
                 } else if let Some(swing) = s.swing.take() {
                     step_swing(&mut s, swing, &geo, &b, now, dt, &mut ev);
                 } else if s.walk_dir != 0.0 && s.body.settled {

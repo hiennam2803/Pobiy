@@ -29,7 +29,7 @@ impl Sim {
             self.cancel_minimize();
             return None;
         }
-        if self.swing.is_some() || self.ceiling_web.is_some() {
+        if self.swing.is_some() || self.ceiling_web.is_some() || self.flight.is_some() {
             return None;
         }
         let grounded = self.body.settled;
@@ -79,6 +79,13 @@ impl Sim {
         }
         if self.try_start_minimize(now) {
             return Some("walk");
+        }
+        // kỹ năng Bay: cất cánh từ mặt đang đứng, bay vòng cung sang một cạnh khác
+        if self.skill == SpecialSkill::Fly
+            && self.rnd() * 100.0 < FLY_CHANCE_PERCENT
+            && self.try_start_fly(now)
+        {
+            return Some("fly");
         }
         if self.body.settled
             && matches!(self.body.surface, None | Some(Surface::Floor))

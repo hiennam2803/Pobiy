@@ -4,6 +4,7 @@ pub(crate) mod actions;
 pub(crate) mod behavior;
 pub(crate) mod cursor;
 pub(crate) mod dizzy;
+pub(crate) mod flight;
 pub(crate) mod geometry;
 pub(crate) mod minimize;
 pub(crate) mod perch;
@@ -22,6 +23,7 @@ use crate::sim::cursor::{Chase, CursorTrack, Pull};
 use crate::sim::dizzy::SpinTracker;
 use crate::sim::minimize::MinHunt;
 use crate::sim::sleep::SleepStage;
+use crate::skills::fly::Flight;
 use crate::skills::swing::wall::WebSwing;
 use crate::skills::SpecialSkill;
 use std::{
@@ -109,6 +111,8 @@ pub(crate) struct Sim {
     pub(crate) facing_sent: f64, // hướng nhìn (±1, theo hệ trục của sprite) đã báo cho frontend lần gần nhất
     pub(crate) swing_dir_sent: f64, // hướng đu (±1, theo màn hình) đã báo lần gần nhất; 0 = đu mới, chưa biết
     pub(crate) swing: Option<WebSwing>,
+    pub(crate) flight: Option<Flight>,        // chuyến bay đang diễn ra (kỹ năng Bay)
+    pub(crate) fly_sent: (f64, f64, f64),     // (side, lean, dir) đã báo frontend lần gần nhất
     pub(crate) ceiling_web: Option<CeilingWeb>,
     pub(crate) next_change: Instant, // thời điểm đổi hành vi kế tiếp
     pub(crate) rng: u64,
@@ -197,6 +201,8 @@ impl Sim {
             facing_sent: 1.0,
             swing_dir_sent: 0.0,
             swing: None,
+            flight: None,
+            fly_sent: (f64::NAN, f64::NAN, 0.0),
             ceiling_web: None,
             next_change: Instant::now(),
             rng: seed,
@@ -297,6 +303,7 @@ impl Sim {
         self.body = body;
         self.platform = None;
         self.swing = None;
+        self.flight = None;
         self.ceiling_web = None;
         self.chase = None;
         self.pull = None;
@@ -316,6 +323,7 @@ impl Sim {
             return;
         }
         self.swing = None;
+        self.flight = None;
         self.ceiling_web = None;
         self.chase = None;
         self.pull = None;
@@ -333,6 +341,7 @@ impl Sim {
             return;
         }
         self.swing = None;
+        self.flight = None;
         self.ceiling_web = None;
         self.chase = None;
         self.platform = None; // rơi lại từ vị trí hiện tại (có thể đáp lại lên cửa sổ)

@@ -38,6 +38,11 @@ body,
   transition: rotate 0.45s ease-in-out;
 }
 
+/* Cất cánh / hạ cánh: góc xoay chuyển từ từ giữa mặt đang bám và góc bay (chỉ bật trong ~0,3 giây đó) */
+.sprite.easing {
+  transition: rotate 0.3s ease-in-out;
+}
+
 .sprite canvas {
   object-fit: contain;
   object-position: center bottom;

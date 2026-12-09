@@ -78,6 +78,17 @@ pub(crate) const GREET_START_DELAY_MS: u64 = 800;
 /// Chào khi quay lại: chờ chừng này (ms) sau cú chạm để phản ứng bấm (ngạc nhiên…) kịp kết thúc.
 pub(crate) const GREET_TOUCH_DELAY_MS: u64 = 2_000;
 
+// ---- Bay (kỹ năng Bay): từ cạnh màn hình này sang cạnh khác theo một vòng cung nhẹ ----
+pub(crate) const FLY_CHANCE_PERCENT: f64 = 40.0; // % mỗi lần hết giờ nghỉ (khi kỹ năng là Bay)
+pub(crate) const FLY_SPEED_PER_SIZE: f64 = 5.0; // tốc độ trung bình = cỡ pet × hệ số này (px/s)
+pub(crate) const FLY_MIN_S: f64 = 1.2; // chuyến bay ngắn nhất / dài nhất (giây)
+pub(crate) const FLY_MAX_S: f64 = 5.0;
+pub(crate) const FLY_BOW_MIN: f64 = 0.10; // độ cong: điểm điều khiển lệch khỏi đường thẳng bấy nhiêu lần chiều dài chuyến bay
+pub(crate) const FLY_BOW_MAX: f64 = 0.22;
+pub(crate) const FLY_MIN_CHORD_FRACTION: f64 = 0.4; // chuyến bay phải dài ít nhất bấy nhiêu lần cạnh ngắn của vùng hoạt động
+pub(crate) const FLY_PLAN_TRIES: usize = 6; // bốc thăm điểm đến tối đa bấy nhiêu lần
+pub(crate) const FLY_LEAN_DEG: f64 = 28.0; // góc nghiêng tối đa của nhân vật nhìn chính diện (nghiêng theo hướng bay)
+pub(crate) const FLY_POSE_EPS_DEG: f64 = 0.4; // góc đổi ít hơn mức này thì khỏi báo lại frontend
 // --- chạy tới nút thu nhỏ (–) của ứng dụng đang phóng to rồi bấm ---
 pub(crate) const MINIMIZE_CHANCE_DEFAULT: u8 = 5; // % mỗi lần hết thời gian nghỉ (khi có ứng dụng đang phóng to)
 pub(crate) const MINIMIZE_RUN_SPEED: f64 = 2.6; // nhân tốc độ đi bộ khi lao tới nút

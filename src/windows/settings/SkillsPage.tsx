@@ -152,7 +152,7 @@ const SKILLS: SkillInfo[] = [
     { id: "none", name: "Không dùng", desc: "Nhân vật chỉ đi bộ, không có kỹ năng bổ sung.", color: "#b9bfe6", ready: true },
     { id: "swing", name: "Đu tơ", desc: "Cho phép nhân vật đu dây tơ, thả dây từ trần hoặc bắn dây lên trần.", color: "#ff9f43", ready: true },
     { id: "teleport", name: "Dịch chuyển", desc: "Nhân vật biến mất ở vị trí hiện tại và xuất hiện ở vị trí khác.", color: "#63d5b8", ready: false },
-    { id: "fly", name: "Bay", desc: "Nhân vật có thể di chuyển tự do trên màn hình.", color: "#63d5b8", ready: false },
+    { id: "fly", name: "Bay", desc: "Nhân vật bay vòng cung nhẹ từ cạnh màn hình này sang cạnh khác; ảnh xoay theo đường bay.", color: "#63d5b8", ready: true },
 ];
 
 export default function SkillsPage({

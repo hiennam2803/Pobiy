@@ -5,12 +5,15 @@ import { listen } from "@tauri-apps/api/event";
 import {
   assetUrl,
   facingFlip,
+  flyAngle,
   lookOf,
   lookTransform,
+  nearestAngle,
   percentOf,
   SURFACE_ROTATION,
   swingFacing,
   swingRotation,
+  type FlyPose,
   type IdleAction,
   type ModelView,
 } from "../../lib/models";
@@ -20,7 +23,7 @@ import {
 // src-tauri/src/models.rs), xoay theo mặt bám, báo Rust khi bắt đầu/kết thúc kéo.
 
 type Surface = "floor" | "left" | "right" | "ceiling" | null;
-type Anim = "idle" | "roll" | "walk" | "swing" | "puzzled" | "angry" | "scare" | "dizzy" | "drowsy" | "sleep";
+type Anim = "idle" | "roll" | "walk" | "swing" | "fly" | "puzzled" | "angry" | "scare" | "dizzy" | "drowsy" | "sleep";
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -251,6 +254,14 @@ export default function App() {
   // Hướng đu dây trên MÀN HÌNH (+1 phải / -1 trái; Rust gửi qua "pet-swing-dir" theo vận tốc ngang).
   // Chỉ model có góc nhìn "mặt bên" mới lật ảnh theo đây (cùng thiết lập với đi bộ); dây thả thẳng từ trần thì giữ hướng nhìn lúc bắt đầu.
   const [swingDir, setSwingDir] = useState<1 | -1>(1);
+  // Đang bay: góc xoay theo đường cong bay + hướng nhìn (Rust gửi qua "pet-fly" mỗi khi góc đổi đủ nhiều).
+  const [fly, setFly] = useState<FlyPose>({ side: 0, lean: 0, dir: 1 });
+  // Chỉ lúc cất cánh / hạ cánh mới cho `rotate` chuyển từ từ (từ mặt đang bám sang góc bay và ngược lại)
+  const [easing, setEasing] = useState(false);
+  const prevAnim = useRef<Anim>("idle");
+  const easeTimer = useRef(0);
+  // Góc xoay đang áp lên sprite (độ). Mọi lần đổi góc chọn góc tương đương gần góc cũ nhất để xoay đường ngắn nhất.
+  const rotRef = useRef(0);
   const [model, setModel] = useState<ModelView | null>(null);
   // Buồn ngủ đã phát đủ vòng và chuyển sang ảnh ngủ (để hiện chữ Z z z giống lúc ngủ)
   const [drowsyAsleep, setDrowsyAsleep] = useState(false);
@@ -369,6 +380,7 @@ export default function App() {
       const u5 = await listen<number>("pet-startle", (e) => startleRef.current(e.payload));
       const u6 = await listen<number>("pet-facing", (e) => setFacing(e.payload < 0 ? -1 : 1));
       const u7 = await listen<number>("pet-swing-dir", (e) => setSwingDir(e.payload < 0 ? -1 : 1));
+      const u8 = await listen<FlyPose>("pet-fly", (e) => setFly(e.payload));
       if (cancelled) {
         u1();
         u2();
@@ -377,9 +389,10 @@ export default function App() {
         u5();
         u6();
         u7();
+        u8();
         return;
       }
-      unlistens.push(u1, u2, u3, u4, u5, u6, u7);
+      unlistens.push(u1, u2, u3, u4, u5, u6, u7, u8);
       await loadModel();
       await invoke("pet_ready").catch((e) => console.error("pet_ready lỗi", e));
     })();
@@ -389,6 +402,16 @@ export default function App() {
       unlistens.forEach((u) => u());
     };
   }, []);
+
+  // Vào / ra khỏi chuyến bay: cho góc xoay chuyển từ từ một chút (cất cánh, hạ cánh nhẹ nhàng, không giật góc)
+  useEffect(() => {
+    const was = prevAnim.current;
+    prevAnim.current = anim;
+    if ((was === "fly") === (anim === "fly")) return;
+    window.clearTimeout(easeTimer.current);
+    setEasing(true);
+    easeTimer.current = window.setTimeout(() => setEasing(false), 320);
+  }, [anim]);
 
   const clearReaction = () => {
     reactionSeq.current++; // huỷ cả lượt phát đang giải mã dở
@@ -496,6 +519,18 @@ export default function App() {
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => finishPress(e, true);
   const onPointerCancel = (e: React.PointerEvent<HTMLDivElement>) => finishPress(e, false);
 
+  // Góc xoay mục tiêu: đang bay thì theo đường cong, đang đu thì theo tư thế đu, còn lại theo mặt bám.
+  const targetRot =
+    anim === "fly"
+      ? flyAngle(model, fly)
+      : anim === "swing"
+        ? swingRotation(model)
+        : anim === "puzzled" || anim === "angry"
+          ? 0
+          : SURFACE_ROTATION[surface ?? "floor"];
+  const rot = nearestAngle(targetRot, rotRef.current);
+  rotRef.current = rot;
+
   return (
     <div
       className={`pet${dragging ? " dragging" : ""}`}
@@ -505,13 +540,14 @@ export default function App() {
       onPointerCancel={onPointerCancel}
     >
       <div
-        className={`sprite${anim === "puzzled" || anim === "angry" ? " breaking" : ""}`}
+        className={`sprite${anim === "puzzled" || anim === "angry" ? " breaking" : ""}${easing ? " easing" : ""}`}
         style={{
           // `rotate` (xoay theo mặt bám) và `scale` (lật theo hướng nhìn, chỉ kiểu "mặt bên") là hai thuộc tính
           // riêng: lật trong hệ trục sprite rồi mới xoay, và chỉ `rotate` có transition nên lật là tức thì.
           // Cùng một góc nhìn cho mọi hành động; đang đu dây thì lật theo hướng đu, còn lại theo hướng đi.
-          rotate: `${anim === "swing" ? swingRotation(model) : anim === "puzzled" || anim === "angry" ? 0 : SURFACE_ROTATION[surface ?? "floor"]}deg`,
-          scale: `${anim === "swing" ? facingFlip(model, swingFacing(model, swingDir)) : facingFlip(model, facing)} 1`,
+          // Đang bay: ảnh xoay theo đúng vector của đường cong và nhìn về hướng bay (cố định cả chuyến).
+          rotate: `${rot}deg`,
+          scale: `${anim === "fly" ? facingFlip(model, fly.dir) : anim === "swing" ? facingFlip(model, swingFacing(model, swingDir)) : facingFlip(model, facing)} 1`,
         }}
       >
         {model && anim === "idle" && !reaction && greeting && (
@@ -542,6 +578,20 @@ export default function App() {
               scale={model.extraScales?.sk_swing ?? 1}
               alt="POBIY đu tơ"
               lookKey="sk_swing"
+            />
+          ) : (
+            <IdleSprite model={model} />
+          )
+        )}
+        {model && anim === "fly" && (
+          // bay: ảnh khả năng đặc biệt Bay (sk_fly) tự xoay theo đường bay; chưa có thì dùng ảnh đứng yên
+          model.extra?.sk_fly ? (
+            <AnimPic
+              model={model}
+              path={model.extra.sk_fly}
+              scale={model.extraScales?.sk_fly ?? 1}
+              alt="POBIY bay"
+              lookKey="sk_fly"
             />
           ) : (
             <IdleSprite model={model} />

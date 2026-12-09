@@ -1,6 +1,7 @@
 //! Sự kiện gửi sang frontend + gói kết quả của một tick mô phỏng.
 
 use crate::models::IdleAction;
+use crate::skills::fly::FlyPose;
 use crate::skills::swing::wall::SwingLine;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
@@ -15,6 +16,8 @@ pub(crate) struct TickEvents {
     pub(crate) swing_hanging: bool,
     /// Hướng đu vừa đổi (chỉ có khi vừa đổi) để báo frontend lật ảnh.
     pub(crate) swing_dir_changed: Option<f64>,
+    /// Đang bay: góc xoay mới của sprite (chỉ có khi vừa đổi đủ nhiều).
+    pub(crate) fly_pose: Option<FlyPose>,
     pub(crate) swing_finished: bool,
     pub(crate) swing_attached: bool,
     pub(crate) ceiling_web_finished: bool,
@@ -50,6 +53,11 @@ pub(crate) fn emit_facing(w: &WebviewWindow, facing: f64) {
 /// kỹ năng có kiểu “mặt bên”.
 pub(crate) fn emit_swing_dir(w: &WebviewWindow, dir: f64) {
     let _ = w.emit("pet-swing-dir", dir);
+}
+
+/// Đang bay: góc xoay sprite theo đường cong (độ) + hướng nhìn trên màn hình. Frontend xoay/lật ảnh theo đó.
+pub(crate) fn emit_fly_pose(w: &WebviewWindow, pose: &FlyPose) {
+    let _ = w.emit("pet-fly", pose);
 }
 
 /// Phát lời chào: frontend chạy ảnh bổ sung `action.extra` đúng một vòng (`action.duration_ms`).
