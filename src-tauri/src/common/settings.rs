@@ -122,6 +122,12 @@ pub(crate) struct Saved {
     pub(crate) web_swing_enabled: bool,
     pub(crate) web_swing_chance: u8,
     pub(crate) fly_chance: u8,
+    pub(crate) fly_arc_chance: u8,
+    pub(crate) fly_sine_chance: u8,
+    pub(crate) fly_circle_chance: u8,
+    pub(crate) fly_cursor_orbit_chance: u8,
+    pub(crate) fly_circle_radius_min_px: u16,
+    pub(crate) fly_circle_radius_max_px: u16,
     pub(crate) ceiling_web_enabled: bool,
     pub(crate) ceiling_web_chance: u8,
     pub(crate) ceiling_web_break_chance: u8,
@@ -176,6 +182,12 @@ impl Default for Saved {
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
             fly_chance: FLY_CHANCE_DEFAULT,
+            fly_arc_chance: FLY_ARC_CHANCE_DEFAULT,
+            fly_sine_chance: FLY_SINE_CHANCE_DEFAULT,
+            fly_circle_chance: FLY_CIRCLE_CHANCE_DEFAULT,
+            fly_cursor_orbit_chance: FLY_CURSOR_ORBIT_CHANCE_DEFAULT,
+            fly_circle_radius_min_px: FLY_CIRCLE_RADIUS_MIN_PX,
+            fly_circle_radius_max_px: FLY_CIRCLE_RADIUS_MAX_PX,
             ceiling_web_enabled: true,
             ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
             ceiling_web_break_chance: 10,
@@ -213,6 +225,25 @@ impl Default for Saved {
     }
 }
 
+pub(crate) fn normalize_fly_chances(arc: u8, sine: u8, circle: u8) -> (u8, u8, u8) {
+    let total = u16::from(arc) + u16::from(sine) + u16::from(circle);
+    if total == 0 {
+        return (FLY_ARC_CHANCE_DEFAULT, FLY_SINE_CHANCE_DEFAULT, FLY_CIRCLE_CHANCE_DEFAULT);
+    }
+    if total == 100 {
+        return (arc, sine, circle);
+    }
+    let arc = (u16::from(arc) * 100 / total) as u8;
+    let sine = (u16::from(sine) * 100 / total) as u8;
+    (arc, sine, 100 - arc - sine)
+}
+
+pub(crate) fn normalize_fly_circle_radii(min_radius: u16, max_radius: u16) -> (u16, u16) {
+    let min_radius = min_radius.clamp(FLY_CIRCLE_RADIUS_LIMIT_MIN_PX, FLY_CIRCLE_RADIUS_LIMIT_MAX_PX);
+    let max_radius = max_radius.clamp(FLY_CIRCLE_RADIUS_LIMIT_MIN_PX, FLY_CIRCLE_RADIUS_LIMIT_MAX_PX);
+    (min_radius.min(max_radius), min_radius.max(max_radius))
+}
+
 fn settings_path(app: &AppHandle) -> Option<PathBuf> {
     let dir = app.path().app_config_dir().ok()?;
     std::fs::create_dir_all(&dir).ok()?;
@@ -237,6 +268,12 @@ pub(crate) fn save(app: &AppHandle, s: &Sim) {
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,
         fly_chance: s.fly_chance,
+        fly_arc_chance: s.fly_arc_chance,
+        fly_sine_chance: s.fly_sine_chance,
+        fly_circle_chance: s.fly_circle_chance,
+        fly_cursor_orbit_chance: s.fly_cursor_orbit_chance,
+        fly_circle_radius_min_px: s.fly_circle_radius_min_px,
+        fly_circle_radius_max_px: s.fly_circle_radius_max_px,
         ceiling_web_enabled: s.ceiling_web_enabled,
         ceiling_web_chance: s.ceiling_web_chance,
         ceiling_web_break_chance: s.ceiling_web_break_chance,
@@ -289,6 +326,12 @@ mod tests {
         assert!(s.greet_enabled);
         assert_eq!(s.greet_away_min, GREET_AWAY_MIN_DEFAULT);
         assert_eq!(s.fly_chance, FLY_CHANCE_DEFAULT);
+        assert_eq!(s.fly_arc_chance, FLY_ARC_CHANCE_DEFAULT);
+        assert_eq!(s.fly_sine_chance, FLY_SINE_CHANCE_DEFAULT);
+        assert_eq!(s.fly_circle_chance, FLY_CIRCLE_CHANCE_DEFAULT);
+        assert_eq!(s.fly_cursor_orbit_chance, FLY_CURSOR_ORBIT_CHANCE_DEFAULT);
+        assert_eq!(s.fly_circle_radius_min_px, FLY_CIRCLE_RADIUS_MIN_PX);
+        assert_eq!(s.fly_circle_radius_max_px, FLY_CIRCLE_RADIUS_MAX_PX);
         assert_eq!(FLY_CHANCE_DEFAULT, 40, "mặc định giữ như trước khi có thanh chỉnh");
         assert!(!s.minimize_enabled, "bấm nút thu nhỏ mặc định tắt");
         assert_eq!(s.minimize_chance, MINIMIZE_CHANCE_DEFAULT);
@@ -297,9 +340,29 @@ mod tests {
         assert_eq!(MINIMIZE_CHANCE_DEFAULT, 5, "mặc định 5%");
         let empty: Saved = serde_json::from_str("{}").unwrap();
         assert!(empty.greet_enabled);
+        assert_eq!(empty.fly_arc_chance, FLY_ARC_CHANCE_DEFAULT);
+        assert_eq!(empty.fly_sine_chance, FLY_SINE_CHANCE_DEFAULT);
+        assert_eq!(empty.fly_circle_chance, FLY_CIRCLE_CHANCE_DEFAULT);
+        assert_eq!(empty.fly_cursor_orbit_chance, FLY_CURSOR_ORBIT_CHANCE_DEFAULT);
+        assert_eq!(empty.fly_circle_radius_min_px, FLY_CIRCLE_RADIUS_MIN_PX);
+        assert_eq!(empty.fly_circle_radius_max_px, FLY_CIRCLE_RADIUS_MAX_PX);
         // nghỉ giữa các phản ứng: file cũ thiếu trường thì lấy 5 giây
         assert_eq!(empty.reaction_cd_min_s, REACTION_CD_MIN_S_DEFAULT);
         assert_eq!(empty.reaction_cd_max_s, REACTION_CD_MAX_S_DEFAULT);
+    }
+
+    #[test]
+    fn fly_style_chances_are_normalized_to_one_hundred() {
+        assert_eq!(normalize_fly_chances(0, 0, 0), (34, 33, 33));
+        assert_eq!(normalize_fly_chances(20, 30, 50), (20, 30, 50));
+        assert_eq!(normalize_fly_chances(1, 1, 1), (33, 33, 34));
+    }
+
+    #[test]
+    fn fly_circle_radius_range_is_clamped_and_ordered() {
+        assert_eq!(normalize_fly_circle_radii(80, 150), (80, 150));
+        assert_eq!(normalize_fly_circle_radii(500, 10), (20, 400));
+        assert_eq!(normalize_fly_circle_radii(180, 90), (90, 180));
     }
 
     #[test]

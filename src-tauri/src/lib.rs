@@ -64,6 +64,8 @@ pub fn run() {
             commands::settings::set_activity_level,
             commands::settings::set_web_swing_settings,
             commands::settings::set_fly_settings,
+            commands::settings::set_fly_cursor_orbit_chance,
+            commands::settings::set_fly_circle_radius,
             commands::settings::set_ceiling_web_settings,
             commands::settings::set_ceiling_edge_swing_settings,
             commands::settings::set_fps,
@@ -107,6 +109,22 @@ pub fn run() {
                 s.web_swing_enabled = saved.web_swing_enabled;
                 s.web_swing_chance = saved.web_swing_chance.min(100);
                 s.fly_chance = saved.fly_chance.min(100);
+                let (fly_arc_chance, fly_sine_chance, fly_circle_chance) = common::settings::normalize_fly_chances(
+                    saved.fly_arc_chance.min(100),
+                    saved.fly_sine_chance.min(100),
+                    saved.fly_circle_chance.min(100),
+                );
+                s.fly_arc_chance = fly_arc_chance;
+                s.fly_sine_chance = fly_sine_chance;
+                s.fly_circle_chance = fly_circle_chance;
+                s.fly_cursor_orbit_chance = saved.fly_cursor_orbit_chance.min(100);
+                let (fly_circle_radius_min_px, fly_circle_radius_max_px) =
+                    common::settings::normalize_fly_circle_radii(
+                        saved.fly_circle_radius_min_px,
+                        saved.fly_circle_radius_max_px,
+                    );
+                s.fly_circle_radius_min_px = fly_circle_radius_min_px;
+                s.fly_circle_radius_max_px = fly_circle_radius_max_px;
                 s.ceiling_web_enabled = saved.ceiling_web_enabled;
                 s.ceiling_web_chance = saved.ceiling_web_chance.min(100);
                 s.ceiling_web_break_chance = saved.ceiling_web_break_chance.min(100);

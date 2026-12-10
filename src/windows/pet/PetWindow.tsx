@@ -381,6 +381,16 @@ export default function App() {
       const u6 = await listen<number>("pet-facing", (e) => setFacing(e.payload < 0 ? -1 : 1));
       const u7 = await listen<number>("pet-swing-dir", (e) => setSwingDir(e.payload < 0 ? -1 : 1));
       const u8 = await listen<FlyPose>("pet-fly", (e) => setFly(e.payload));
+      const u9 = await listen<number>("pet-flight-bump", (e) => {
+        const seq = ++dizzySeq.current;
+        if (draggingRef.current) return;
+        if (!modelRef.current?.extra?.dizzy) return;
+        clearGreeting();
+        setAnim("dizzy");
+        window.setTimeout(() => {
+          if (seq === dizzySeq.current && !draggingRef.current) setAnim("idle");
+        }, e.payload);
+      });
       if (cancelled) {
         u1();
         u2();
@@ -390,9 +400,10 @@ export default function App() {
         u6();
         u7();
         u8();
+        u9();
         return;
       }
-      unlistens.push(u1, u2, u3, u4, u5, u6, u7, u8);
+      unlistens.push(u1, u2, u3, u4, u5, u6, u7, u8, u9);
       await loadModel();
       await invoke("pet_ready").catch((e) => console.error("pet_ready lỗi", e));
     })();

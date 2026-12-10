@@ -268,6 +268,23 @@
   color: var(--ink); background: var(--pill); border: 1.5px solid var(--line); border-radius: var(--r-sm);
 }
 
+.settings .fly-radius-preview {
+  max-width: 420px; margin: 12px auto 6px; padding: 10px 12px;
+  background: #fff; border: 1.5px dashed var(--line); border-radius: var(--r-md);
+}
+.settings .fly-radius-preview svg { display: block; width: 100%; height: auto; overflow: visible; }
+.settings .fly-preview-screen { fill: var(--sunk); stroke: var(--ink); stroke-width: 1.5; }
+.settings .fly-preview-path { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.settings .fly-preview-max { fill: rgba(255, 138, 36, .1); stroke: var(--lime); stroke-width: 2; stroke-dasharray: 5 3; }
+.settings .fly-preview-min { fill: rgba(31, 155, 232, .1); stroke: var(--blue); stroke-width: 2; }
+.settings .fly-preview-center { fill: var(--ink); }
+.settings .fly-radius-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin-top: 5px; }
+.settings .fly-radius-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; }
+.settings .fly-radius-key { width: 10px; height: 10px; border: 2px solid; border-radius: 50%; }
+.settings .fly-radius-key.max { border-color: var(--lime); }
+.settings .fly-radius-key.min { border-color: var(--blue); }
+.settings .fly-radius-preview p { margin: 5px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
+
 /* ----- Ô nhập ----- */
 .settings .numfield { display: inline-flex; align-items: center; gap: 6px; }
 .settings .numfield input, .settings .textfield {

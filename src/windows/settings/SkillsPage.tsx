@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CursorPatch, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
+import type { CursorPatch, FlyStyle, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
 import WebStyleCard from "./WebStyleCard";
 import { Advanced, Card, CardGrid, NumberField, PageHeader, Row, Slider, Toggle } from "../../components/ui";
 
@@ -83,6 +83,54 @@ function Critter({ x, y }: { x: number; y: number }) {
     );
 }
 
+function FlyCircleRadiusPreview({
+    screenW,
+    screenH,
+    minRadiusPx,
+    maxRadiusPx,
+}: {
+    screenW: number;
+    screenH: number;
+    minRadiusPx: number;
+    maxRadiusPx: number;
+}) {
+    const width = Math.max(1, screenW);
+    const height = Math.max(1, screenH);
+    const scale = Math.min(236 / width, 128 / height);
+    const screenWidth = width * scale;
+    const screenHeight = height * scale;
+    const screenX = (260 - screenWidth) / 2;
+    const screenY = (180 - screenHeight) / 2;
+
+    return (
+        <div className="fly-radius-preview">
+            <svg
+                viewBox="0 0 260 180"
+                role="img"
+                aria-label={`Mô phỏng bán kính vòng tròn trên màn hình ${Math.round(width)} nhân ${Math.round(height)} px`}
+            >
+                <rect
+                    className="fly-preview-screen"
+                    x={screenX}
+                    y={screenY}
+                    width={screenWidth}
+                    height={screenHeight}
+                    rx="5"
+                />
+                <line className="fly-preview-path" x1={screenX} x2={screenX + screenWidth} y1="90" y2="90" />
+                <circle className="fly-preview-max" cx="130" cy="90" r={maxRadiusPx * scale} />
+                <circle className="fly-preview-min" cx="130" cy="90" r={minRadiusPx * scale} />
+                <circle className="fly-preview-center" cx="130" cy="90" r="3" />
+            </svg>
+            <div className="fly-radius-legend">
+                <span><i className="fly-radius-key max" />Lớn nhất: {maxRadiusPx} px</span>
+                <span><i className="fly-radius-key min" />Nhỏ nhất: {minRadiusPx} px</span>
+            </div>
+            <p>Mô phỏng theo tỷ lệ màn hình hiện tại: {Math.round(width)} × {Math.round(height)} px.</p>
+        </div>
+    );
+}
+
 /**
  * Khôi phục mặc định toàn bộ cài đặt của trang Kỹ năng (chạy theo con trỏ, giật mình, đu/thả/bắn tơ,
  * tơ kéo con trỏ và các thông số tinh chỉnh). Bấm hai lần để tránh lỡ tay.
@@ -127,7 +175,10 @@ function ResetSkillsCard({ onReset }: { onReset: () => void }) {
 // ===== Trang Kỹ năng =====
 export interface SkillHandlers {
     setSkill: (skill: SkillChoice) => void;
-    setFly: (chance: number, commit: boolean) => void;
+    setFlyChance: (chance: number, commit: boolean) => void;
+    setFlyRatio: (style: FlyStyle, ratio: number, commit: boolean) => void;
+    setFlyCircleRadius: (bound: "min" | "max", radiusPx: number, commit: boolean) => void;
+    setFlyCursorOrbitChance: (chance: number, commit: boolean) => void;
     setWebSwing: (enabled: boolean, chance: number, commit: boolean) => void;
     setCeilingWeb: (enabled: boolean, chance: number, breakChance: number, commit: boolean) => void;
     setCeilingEdge: (enabled: boolean, chance: number, commit: boolean) => void;
@@ -276,23 +327,107 @@ export default function SkillsPage({
 
                 {skill.id === "fly" && (
                     <CardGrid>
-                        <Card
-                            title="Bay vòng cung"
-                            desc="Mỗi lần nhân vật nghỉ xong, nó có thể cất cánh từ mặt đang đứng, bay vòng cung sang một cạnh khác của màn hình (sàn, tường, trần) rồi đáp xuống."
-                        >
+                        <Card title="Tỷ lệ bay thường" desc="Tỷ lệ kích hoạt cho các chuyến bay thường. Ba kiểu bay bên dưới luôn cộng lại thành 100%; quãng ngắn sẽ bay thẳng." wide>
                             <Row
-                                label="Khả năng bay"
-                                hint="Xác suất cất cánh mỗi lần nhân vật nghỉ xong. 0% là không bao giờ bay, 100% là nghỉ xong là bay."
+                                label="Kích hoạt bay"
+                                hint="Xác suất thử cất cánh mỗi lần nhân vật nghỉ xong. 0% là tắt các chuyến bay thường."
                             >
                                 <Slider
-                                    label="Khả năng bay"
+                                    label="Tỷ lệ kích hoạt bay"
                                     min={0}
                                     max={100}
                                     unit="%"
                                     value={data.flyChance}
-                                    onChange={(v, c) => h.setFly(v, c)}
+                                    onChange={h.setFlyChance}
                                 />
                             </Row>
+                            <Row label="Bay vòng cung" hint="Phần trăm trong các chuyến bay không ngắn.">
+                                <Slider
+                                    label="Tỷ lệ bay vòng cung"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.flyArcChance}
+                                    onChange={(v, c) => h.setFlyRatio("arc", v, c)}
+                                />
+                            </Row>
+                            <Row label="Bay hình sin">
+                                <Slider
+                                    label="Tỷ lệ bay hình sin"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.flySineChance}
+                                    onChange={(v, c) => h.setFlyRatio("sine", v, c)}
+                                />
+                            </Row>
+                            <Row
+                                label="Bay vòng tròn"
+                                hint={`Bán kính được chọn ngẫu nhiên từ ${data.flyCircleRadiusMinPx} đến ${data.flyCircleRadiusMaxPx} px.`}
+                            >
+                                <Slider
+                                    label="Tỷ lệ bay vòng tròn"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.flyCircleChance}
+                                    onChange={(v, c) => h.setFlyRatio("circle", v, c)}
+                                />
+                            </Row>
+                        </Card>
+                        <Card
+                            title="Bay vòng quanh chuột"
+                            desc="Pet bay đuổi theo con trỏ với tốc độ giới hạn; nếu tiếp cận được, pet sẽ lượn tròn một vòng rồi tiếp tục bay thẳng theo quán tính tới mặt đầu tiên gặp để đáp. Nếu không đuổi kịp trong 5 giây, pet bay thẳng theo hướng đuổi để đáp."
+                            wide
+                        >
+                            <Row
+                                label="Tỷ lệ kích hoạt chế độ"
+                                hint="Xác suất thử bay vòng quanh chuột mỗi lần nhân vật nghỉ xong. Độc lập với tỷ lệ bay thường; con trỏ cần nằm trong vùng màn hình."
+                            >
+                                <Slider
+                                    label="Tỷ lệ bay vòng quanh chuột"
+                                    min={0}
+                                    max={100}
+                                    step={5}
+                                    unit="%"
+                                    value={data.flyCursorOrbitChance}
+                                    onChange={h.setFlyCursorOrbitChance}
+                                />
+                            </Row>
+                        </Card>
+                        <Card
+                            title="Kích thước vòng tròn"
+                            desc="Mỗi vòng tròn chọn ngẫu nhiên một bán kính trong khoảng này. Nếu vượt vùng bay, vòng tròn sẽ tự thu nhỏ để vừa màn hình."
+                            wide
+                        >
+                            <Row label="Bán kính nhỏ nhất" hint="Đơn vị là px. Không thể lớn hơn bán kính lớn nhất.">
+                                <Slider
+                                    label="Bán kính nhỏ nhất của vòng tròn"
+                                    min={20}
+                                    max={data.flyCircleRadiusMaxPx}
+                                    step={5}
+                                    unit=" px"
+                                    value={data.flyCircleRadiusMinPx}
+                                    onChange={(v, c) => h.setFlyCircleRadius("min", v, c)}
+                                />
+                            </Row>
+                            <Row label="Bán kính lớn nhất" hint="Đơn vị là px. Không thể nhỏ hơn bán kính nhỏ nhất.">
+                                <Slider
+                                    label="Bán kính lớn nhất của vòng tròn"
+                                    min={data.flyCircleRadiusMinPx}
+                                    max={400}
+                                    step={5}
+                                    unit=" px"
+                                    value={data.flyCircleRadiusMaxPx}
+                                    onChange={(v, c) => h.setFlyCircleRadius("max", v, c)}
+                                />
+                            </Row>
+                            <FlyCircleRadiusPreview
+                                screenW={data.screenW}
+                                screenH={data.screenH}
+                                minRadiusPx={data.flyCircleRadiusMinPx}
+                                maxRadiusPx={data.flyCircleRadiusMaxPx}
+                            />
                         </Card>
                     </CardGrid>
                 )}

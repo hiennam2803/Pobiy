@@ -6,7 +6,9 @@ use crate::sim::geometry::{apply_size, measure_size, put};
 use crate::models::ModelState;
 use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::sim::physics::{clamp, SurfaceMode};
-use crate::common::settings::{save, ActivityLevel, Insets, PullTuning, Saved};
+use crate::common::settings::{
+    normalize_fly_chances, normalize_fly_circle_radii, save, ActivityLevel, Insets, PullTuning, Saved,
+};
 use crate::sim::PetState;
 use crate::skills::SpecialSkill;
 use serde::Serialize;
@@ -53,6 +55,12 @@ pub struct SettingsView {
     web_swing_enabled: bool,
     web_swing_chance: u8,
     fly_chance: u8,
+    fly_arc_chance: u8,
+    fly_sine_chance: u8,
+    fly_circle_chance: u8,
+    fly_cursor_orbit_chance: u8,
+    fly_circle_radius_min_px: u16,
+    fly_circle_radius_max_px: u16,
     ceiling_web_enabled: bool,
     ceiling_web_chance: u8,
     ceiling_web_break_chance: u8,
@@ -104,6 +112,12 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,
         fly_chance: s.fly_chance,
+        fly_arc_chance: s.fly_arc_chance,
+        fly_sine_chance: s.fly_sine_chance,
+        fly_circle_chance: s.fly_circle_chance,
+        fly_cursor_orbit_chance: s.fly_cursor_orbit_chance,
+        fly_circle_radius_min_px: s.fly_circle_radius_min_px,
+        fly_circle_radius_max_px: s.fly_circle_radius_max_px,
         ceiling_web_enabled: s.ceiling_web_enabled,
         ceiling_web_chance: s.ceiling_web_chance,
         ceiling_web_break_chance: s.ceiling_web_break_chance,
@@ -245,6 +259,12 @@ pub fn reset_skill_settings(app: AppHandle, state: State<PetState>) {
     s.web_swing_enabled = d.web_swing_enabled;
     s.web_swing_chance = d.web_swing_chance;
     s.fly_chance = d.fly_chance;
+    s.fly_arc_chance = d.fly_arc_chance;
+    s.fly_sine_chance = d.fly_sine_chance;
+    s.fly_circle_chance = d.fly_circle_chance;
+    s.fly_cursor_orbit_chance = d.fly_cursor_orbit_chance;
+    s.fly_circle_radius_min_px = d.fly_circle_radius_min_px;
+    s.fly_circle_radius_max_px = d.fly_circle_radius_max_px;
     s.ceiling_web_enabled = d.ceiling_web_enabled;
     s.ceiling_web_chance = d.ceiling_web_chance;
     s.ceiling_web_break_chance = d.ceiling_web_break_chance;
@@ -391,15 +411,55 @@ pub fn set_web_swing_settings(
     }
 }
 
-/// Khả năng cất cánh của kỹ năng Bay: % mỗi lần nhân vật nghỉ xong (0 = không bao giờ bay).
+/// Xác suất kích hoạt bay và phân bố giữa ba kiểu quỹ đạo (tổng các kiểu được chuẩn hóa về 100%).
 /// `commit = false` khi đang kéo thanh trượt (chỉ đổi trong bộ nhớ), `true` khi thả mới lưu.
 #[tauri::command]
-pub fn set_fly_settings(app: AppHandle, state: State<PetState>, chance: u8, commit: bool) {
+pub fn set_fly_settings(
+    app: AppHandle,
+    state: State<PetState>,
+    chance: u8,
+    arc_chance: u8,
+    sine_chance: u8,
+    circle_chance: u8,
+    commit: bool,
+) {
     let mut s = state.0.lock().unwrap();
     s.fly_chance = chance.min(100);
+    let (arc_chance, sine_chance, circle_chance) =
+        normalize_fly_chances(arc_chance.min(100), sine_chance.min(100), circle_chance.min(100));
+    s.fly_arc_chance = arc_chance;
+    s.fly_sine_chance = sine_chance;
+    s.fly_circle_chance = circle_chance;
     if commit {
         save(&app, &s);
     }
+}
+
+#[tauri::command]
+pub fn set_fly_cursor_orbit_chance(app: AppHandle, state: State<PetState>, chance: u8, commit: bool) {
+    let mut s = state.0.lock().unwrap();
+    s.fly_cursor_orbit_chance = chance.min(100);
+    if commit {
+        save(&app, &s);
+    }
+}
+
+#[tauri::command]
+pub fn set_fly_circle_radius(
+    app: AppHandle,
+    state: State<PetState>,
+    min_radius_px: u16,
+    max_radius_px: u16,
+    commit: bool,
+) -> (u16, u16) {
+    let mut s = state.0.lock().unwrap();
+    let (min_radius_px, max_radius_px) = normalize_fly_circle_radii(min_radius_px, max_radius_px);
+    s.fly_circle_radius_min_px = min_radius_px;
+    s.fly_circle_radius_max_px = max_radius_px;
+    if commit {
+        save(&app, &s);
+    }
+    (min_radius_px, max_radius_px)
 }
 
 #[tauri::command]

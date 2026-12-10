@@ -80,12 +80,18 @@ impl Sim {
         if self.try_start_minimize(now) {
             return Some("walk");
         }
-        // kỹ năng Bay: cất cánh từ mặt đang đứng, bay vòng cung sang một cạnh khác
-        if self.skill == SpecialSkill::Fly
-            && self.rnd() * 100.0 < f64::from(self.fly_chance)
-            && self.try_start_fly(now)
-        {
-            return Some("fly");
+        // Bay quanh chuột có xác suất độc lập với các chuyến bay thường.
+        if self.skill == SpecialSkill::Fly {
+            if self.fly_cursor_orbit_chance > 0
+                && self.rnd() * 100.0 < f64::from(self.fly_cursor_orbit_chance)
+                && self.try_start_cursor_orbit(now)
+            {
+                return Some("fly");
+            }
+            // Tỷ lệ bay thường chỉ quyết định các kiểu bay vòng cung, hình sin và vòng tròn.
+            if self.rnd() * 100.0 < f64::from(self.fly_chance) && self.try_start_fly(now) {
+                return Some("fly");
+            }
         }
         if self.body.settled
             && matches!(self.body.surface, None | Some(Surface::Floor))

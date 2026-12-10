@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import pobiyIcon from "../../assets/pobiycolor.png";
 import ModelSettings from "./ModelSettings";
 import SkillsPage from "./SkillsPage";
-import type { ActivityLevel, CursorPatch, Insets, Mode, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
+import type { ActivityLevel, CursorPatch, FlyStyle, Insets, Mode, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
 import {
     Advanced,
     Card,
@@ -201,9 +201,73 @@ export default function Settings() {
         void invoke("set_activity_level", { activityLevel }).catch(logError("Không đổi được mức hoạt động"));
     };
 
-    const setFly = (chance: number, commit: boolean) => {
+    const setFlyChance = (chance: number, commit: boolean) => {
         update({ flyChance: chance });
-        invoke("set_fly_settings", { chance, commit }).catch(logError("Không lưu được cài đặt bay"));
+        invoke("set_fly_settings", {
+            chance,
+            arcChance: data.flyArcChance,
+            sineChance: data.flySineChance,
+            circleChance: data.flyCircleChance,
+            commit,
+        }).catch(logError("Không lưu được cài đặt bay"));
+    };
+
+    const setFlyCursorOrbitChance = (chance: number, commit: boolean) => {
+        const nextChance = Math.round(clamp(chance, 0, 100));
+        update({ flyCursorOrbitChance: nextChance });
+        invoke("set_fly_cursor_orbit_chance", { chance: nextChance, commit }).catch(
+            logError("Không lưu được xác suất bay quanh chuột"),
+        );
+    };
+
+    const setFlyRatio = (style: FlyStyle, ratio: number, commit: boolean) => {
+        const nextRatio = Math.round(clamp(ratio, 0, 100));
+        const remaining = 100 - nextRatio;
+        let arcChance = data.flyArcChance;
+        let sineChance = data.flySineChance;
+        let circleChance = data.flyCircleChance;
+        const split = (first: number, second: number) => {
+            const total = first + second;
+            const firstShare = total > 0 ? Math.round((remaining * first) / total) : Math.floor(remaining / 2);
+            return [firstShare, remaining - firstShare];
+        };
+        if (style === "arc") {
+            [sineChance, circleChance] = split(sineChance, circleChance);
+            arcChance = nextRatio;
+        } else if (style === "sine") {
+            [arcChance, circleChance] = split(arcChance, circleChance);
+            sineChance = nextRatio;
+        } else {
+            [arcChance, sineChance] = split(arcChance, sineChance);
+            circleChance = nextRatio;
+        }
+        update({ flyArcChance: arcChance, flySineChance: sineChance, flyCircleChance: circleChance });
+        invoke("set_fly_settings", {
+            chance: data.flyChance,
+            arcChance,
+            sineChance,
+            circleChance,
+            commit,
+        }).catch(logError("Không lưu được tỷ lệ kiểu bay"));
+    };
+
+    const setFlyCircleRadius = (bound: "min" | "max", radiusPx: number, commit: boolean) => {
+        const minLimit = 20;
+        const maxLimit = 400;
+        const minRadiusPx =
+            bound === "min"
+                ? Math.min(Math.max(Math.round(radiusPx), minLimit), data.flyCircleRadiusMaxPx)
+                : data.flyCircleRadiusMinPx;
+        const maxRadiusPx =
+            bound === "max"
+                ? Math.max(Math.min(Math.round(radiusPx), maxLimit), data.flyCircleRadiusMinPx)
+                : data.flyCircleRadiusMaxPx;
+        update({ flyCircleRadiusMinPx: minRadiusPx, flyCircleRadiusMaxPx: maxRadiusPx });
+        invoke<[number, number]>("set_fly_circle_radius", { minRadiusPx, maxRadiusPx, commit })
+            .then(([appliedMin, appliedMax]) => {
+                if (commit) update({ flyCircleRadiusMinPx: appliedMin, flyCircleRadiusMaxPx: appliedMax });
+            })
+            .catch(logError("Không lưu được khoảng bán kính vòng tròn"));
     };
 
     const setWebSwing = (enabled: boolean, chance: number, commit: boolean) => {
@@ -585,7 +649,7 @@ export default function Settings() {
                     {page === "skills" && (
                         <SkillsPage
                             data={data}
-                            h={{ setSkill, setFly, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
+                            h={{ setSkill, setFlyChance, setFlyRatio, setFlyCircleRadius, setFlyCursorOrbitChance, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
                         />
                     )}
 

@@ -18,6 +18,8 @@ pub(crate) struct TickEvents {
     pub(crate) swing_dir_changed: Option<f64>,
     /// Đang bay: góc xoay mới của sprite (chỉ có khi vừa đổi đủ nhiều).
     pub(crate) fly_pose: Option<FlyPose>,
+    /// Pet vừa va vào rìa khi đang bay vòng tròn.
+    pub(crate) flight_bumped: bool,
     pub(crate) swing_finished: bool,
     pub(crate) swing_attached: bool,
     pub(crate) ceiling_web_finished: bool,
@@ -58,6 +60,10 @@ pub(crate) fn emit_swing_dir(w: &WebviewWindow, dir: f64) {
 /// Đang bay: góc xoay sprite theo đường cong (độ) + hướng nhìn trên màn hình. Frontend xoay/lật ảnh theo đó.
 pub(crate) fn emit_fly_pose(w: &WebviewWindow, pose: &FlyPose) {
     let _ = w.emit("pet-fly", pose);
+}
+
+pub(crate) fn emit_flight_bump(w: &WebviewWindow, duration_ms: u64) {
+    let _ = w.emit("pet-flight-bump", duration_ms);
 }
 
 /// Phát lời chào: frontend chạy ảnh bổ sung `action.extra` đúng một vòng (`action.duration_ms`).

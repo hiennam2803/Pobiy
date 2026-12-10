@@ -80,12 +80,20 @@ pub(crate) const GREET_TOUCH_DELAY_MS: u64 = 2_000;
 
 // ---- Bay (kỹ năng Bay): từ cạnh màn hình này sang cạnh khác theo một vòng cung nhẹ ----
 pub(crate) const FLY_CHANCE_DEFAULT: u8 = 40; // % mỗi lần hết giờ nghỉ (khi kỹ năng là Bay); chỉnh được trong Cài đặt → Kỹ năng
+pub(crate) const FLY_ARC_CHANCE_DEFAULT: u8 = 34;
+pub(crate) const FLY_SINE_CHANCE_DEFAULT: u8 = 33;
+pub(crate) const FLY_CIRCLE_CHANCE_DEFAULT: u8 = 33;
+pub(crate) const FLY_CURSOR_ORBIT_CHANCE_DEFAULT: u8 = 15;
 pub(crate) const FLY_SPEED_PER_SIZE: f64 = 5.0; // tốc độ trung bình = cỡ pet × hệ số này (px/s)
 pub(crate) const FLY_MIN_S: f64 = 1.2; // chuyến bay ngắn nhất / dài nhất (giây)
 pub(crate) const FLY_MAX_S: f64 = 5.0;
 pub(crate) const FLY_BOW_MIN: f64 = 0.10; // độ cong: điểm điều khiển lệch khỏi đường thẳng bấy nhiêu lần chiều dài chuyến bay
 pub(crate) const FLY_BOW_MAX: f64 = 0.22;
-pub(crate) const FLY_MIN_CHORD_FRACTION: f64 = 0.4; // chuyến bay phải dài ít nhất bấy nhiêu lần cạnh ngắn của vùng hoạt động
+pub(crate) const FLY_CIRCLE_RADIUS_MIN_PX: u16 = 80;
+pub(crate) const FLY_CIRCLE_RADIUS_MAX_PX: u16 = 150;
+pub(crate) const FLY_CIRCLE_RADIUS_LIMIT_MIN_PX: u16 = 20;
+pub(crate) const FLY_CIRCLE_RADIUS_LIMIT_MAX_PX: u16 = 400;
+pub(crate) const FLY_SHORT_CHORD_FRACTION: f64 = 0.4; // quãng ngắn hơn tỉ lệ này bay thẳng
 pub(crate) const FLY_PLAN_TRIES: usize = 6; // bốc thăm điểm đến tối đa bấy nhiêu lần
 pub(crate) const FLY_LEAN_DEG: f64 = 28.0; // góc nghiêng tối đa của nhân vật nhìn chính diện (nghiêng theo hướng bay)
 pub(crate) const FLY_POSE_EPS_DEG: f64 = 0.4; // góc đổi ít hơn mức này thì khỏi báo lại frontend

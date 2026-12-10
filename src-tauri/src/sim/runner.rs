@@ -5,7 +5,8 @@ use crate::skills::swing::ceiling::step_ceiling_web;
 use crate::common::config::*;
 use crate::common::perf;
 use crate::common::events::{
-    emit_anim, emit_facing, emit_fly_pose, emit_greet, emit_startle, emit_surface, emit_swing_dir, TickEvents,
+    emit_anim, emit_facing, emit_flight_bump, emit_fly_pose, emit_greet, emit_startle, emit_surface,
+    emit_swing_dir, TickEvents,
 };
 use crate::sim::geometry::{put, Geo};
 use crate::skills::swing::overlay::{hide_swing_overlay, setup_swing_overlay};
@@ -161,7 +162,12 @@ fn publish(
     }
     if let Some(surface) = ev.settled_surface {
         emit_surface(win, surface);
-        emit_anim(win, "idle"); // đứng yên thì về idle
+        if !ev.flight_bumped {
+            emit_anim(win, "idle"); // đứng yên thì về idle
+        }
+    }
+    if ev.flight_bumped {
+        play_flight_bump(app, win);
     }
 }
 
@@ -222,6 +228,25 @@ fn play_startle(app: &AppHandle, win: &WebviewWindow) {
         s.start_reaction_cooldown(now, ms);
     }
     emit_startle(win, ms);
+}
+
+/// Giữ pet đứng yên một vòng ảnh Chóng mặt sau khi vòng bay chạm rìa màn hình.
+fn play_flight_bump(app: &AppHandle, win: &WebviewWindow) {
+    let ms = app.state::<ModelState>().0.lock().unwrap().dizzy_ms();
+    let Some(ms) = ms else {
+        emit_anim(win, "idle");
+        return;
+    };
+    {
+        let now = Instant::now();
+        let pet = app.state::<PetState>();
+        let mut s = pet.0.lock().unwrap();
+        if s.dragging || !s.body.settled {
+            return;
+        }
+        s.hold_for(now, ms);
+    }
+    emit_flight_bump(win, ms);
 }
 
 /// Vừa tới nút thu nhỏ: phát ảnh Nhảy cẫng như một cú "bấm" (nếu model có) và kéo dài thời gian bấm cho ảnh chạy
@@ -320,7 +345,13 @@ pub(crate) fn spawn(app: AppHandle) {
                 std::thread::sleep(IDLE_TICK);
                 continue;
             }
-            let cursor = if dragging || pulling { win.cursor_position().ok() } else { None };
+            let following_cursor = state
+                .0
+                .lock()
+                .unwrap()
+                .flight
+                .map_or(false, |flight| flight.style == crate::skills::fly::FlyStyle::CursorOrbit);
+            let cursor = if dragging || pulling || following_cursor { win.cursor_position().ok() } else { None };
 
             let mut ev = TickEvents::default();
             let mut walking = false;
@@ -344,7 +375,8 @@ pub(crate) fn spawn(app: AppHandle) {
                 } else if let Some(web) = s.ceiling_web.take() {
                     step_ceiling_web(&mut s, web, &geo, now, &mut ev);
                 } else if let Some(flight) = s.flight.take() {
-                    step_flight(&mut s, flight, now, &mut ev);
+                    let cursor = cursor.map(|c| (c.x / geo.scale, c.y / geo.scale));
+                    step_flight(&mut s, flight, now, cursor, &mut ev);
                 } else if let Some(swing) = s.swing.take() {
                     step_swing(&mut s, swing, &geo, &b, now, dt, &mut ev);
                 } else if s.walk_dir != 0.0 && s.body.settled {

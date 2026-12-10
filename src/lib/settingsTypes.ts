@@ -1,5 +1,6 @@
 export type Mode = "bounce" | "stick";
 export type SkillChoice = "none" | "swing" | "teleport" | "fly";
+export type FlyStyle = "arc" | "sine" | "circle";
 export type ActivityLevel = "high" | "normal" | "lazy";
 export interface Insets { left: number; right: number; top: number; bottom: number }
 /** Thông số chỉnh được của tơ kéo con trỏ (khớp `PullTuning` bên Rust). */
@@ -31,6 +32,12 @@ export interface View {
     webSwingChance: number;
     /** Khả năng cất cánh của kỹ năng Bay (% mỗi lần nhân vật nghỉ xong). */
     flyChance: number;
+    flyArcChance: number;
+    flySineChance: number;
+    flyCircleChance: number;
+    flyCursorOrbitChance: number;
+    flyCircleRadiusMinPx: number;
+    flyCircleRadiusMaxPx: number;
     ceilingWebEnabled: boolean;
     ceilingWebChance: number;
     ceilingWebBreakChance: number;

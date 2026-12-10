@@ -206,7 +206,9 @@ pub(crate) struct Pull {
 impl Sim {
     /// Có cần đọc vị trí con trỏ trong vòng lặp này không (tắt hết hoặc pet ngủ/ẩn/bị cầm thì không đọc).
     pub(crate) fn wants_cursor(&self) -> bool {
-        (self.chase_enabled || self.startle_enabled || self.greet_enabled)
+        let cursor_orbit = (self.skill == SpecialSkill::Fly && self.fly_cursor_orbit_chance > 0)
+            || self.flight.map_or(false, |flight| flight.style == crate::skills::fly::FlyStyle::CursorOrbit);
+        (self.chase_enabled || self.startle_enabled || self.greet_enabled || cursor_orbit)
             && !self.paused
             && !self.auto_paused
             && !self.dragging
