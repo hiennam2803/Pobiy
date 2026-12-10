@@ -11,8 +11,37 @@ use crate::sim::physics::{Bounds, Surface};
 use serde::Serialize;
 use std::time::Instant;
 
-const CURSOR_ORBIT_TRANSITION_MIN_S: f64 = 0.25;
-const CURSOR_ORBIT_ENTRY_ANGLE: f64 = std::f64::consts::FRAC_PI_3;
+// ---- Bay theo chuột: nhân vật "lái" như một con chim chứ không bám thẳng vào chuột ----
+/// Chuột được làm mượt (bỏ giật / nhiễu) với hằng số thời gian này (giây).
+const CURSOR_SMOOTH_S: f64 = 0.10;
+/// Vận tốc chuột (để đón đầu) được làm mượt chậm hơn vị trí.
+const CURSOR_VEL_SMOOTH_S: f64 = 0.15;
+/// Đón đầu: bay tới chỗ chuột sẽ ở sau chừng này giây (tối đa), nhỏ dần khi đã tới gần.
+const CHASE_LEAD_S: f64 = 0.5;
+/// Gần chuột hơn `ORBIT_CAPTURE_RADII` × bán kính vòng thì vào quỹ đạo.
+const ORBIT_CAPTURE_RADII: f64 = 1.7;
+/// Hướng nhìn trước trên vòng tròn (rad) để bám quỹ đạo: càng lớn càng "lượn" xa, càng nhỏ càng bám sát.
+const ORBIT_LOOKAHEAD_RAD: f64 = 0.6;
+/// Tốc độ khi quay vòng so với tốc độ bay thường.
+const ORBIT_SPEED_FACTOR: f64 = 0.85;
+/// Bán kính cua nhỏ nhất = hệ số này × bán kính vòng: giới hạn tốc độ quay hướng bay (rad/s = v / bán kính cua).
+const MIN_TURN_RADIUS_FACTOR: f64 = 0.55;
+/// Đuổi chuột ở xa thì được bay nhanh hơn tối đa chừng này (tỉ lệ).
+const CHASE_SPEED_BOOST: f64 = 0.3;
+/// Tăng tốc: bấy nhiêu lần tốc độ bay thường mỗi giây (từ 0 lên tốc độ thường mất ~0,55 giây: cất cánh êm).
+const ACCEL_PER_CRUISE: f64 = 1.8;
+/// Đáp xuống: tốc độ tối đa = hệ số × quãng còn lại, nên chậm dần đều khi tới mặt (có sàn tốc độ).
+const EXIT_BRAKE_GAIN: f64 = 2.4;
+const EXIT_MIN_SPEED: f64 = 35.0;
+/// Độ nhạy và độ trễ khi bẻ hướng: bẻ lái mượt, không giật góc khi chuột đổi hướng đột ngột.
+const TURN_GAIN: f64 = 5.0;
+const TURN_RESPONSE_S: f64 = 0.07;
+/// Mũi nhân vật quay quá ~110° so với hướng nhìn thì quay mặt (lật ảnh) thay vì lộn ngược đầu.
+const FACING_FLIP_COS: f64 = 0.35;
+/// Một tick dài bất thường (giật máy) cũng chỉ được mô phỏng tối đa chừng này giây.
+const MAX_STEP_DT: f64 = 0.05;
+/// Thời lượng "mở" của chuyến bay theo chuột: kết thúc không biết trước nên luôn để dư (giây).
+const OPEN_END_S: f64 = 60.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum FlyStyle {
@@ -24,28 +53,58 @@ pub(crate) enum FlyStyle {
     Straight,
 }
 
+/// Chuột sau khi làm mượt (toạ độ màn hình = nơi nhân vật muốn đặt TÂM của mình).
+#[derive(Clone, Copy, Debug)]
+struct SmoothedCursor {
+    pos: (f64, f64),
+    vel: (f64, f64),
+}
+
+#[derive(Clone, Copy, Debug)]
+struct OrbitExit {
+    surface: Surface,
+    end: (f64, f64),
+}
+
+/// Kết quả một tick của chuyến bay theo chuột.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct OrbitStep {
+    /// góc trên-trái cửa sổ pet
+    pub(crate) pos: (f64, f64),
+    pub(crate) heading: (f64, f64),
+    /// mặt + điểm sẽ đáp xuống (có sau khi bắt đầu rời đi)
+    pub(crate) exit: Option<(Surface, (f64, f64))>,
+    pub(crate) finished: bool,
+}
+
+/// Bay theo chuột: lái có quán tính (tốc độ tăng dần, góc bẻ hướng bị giới hạn nên đường bay luôn là đường cong
+/// trơn), đón đầu chuột, bay một vòng quanh chuột rồi lượn ra mặt gần nhất theo đúng hướng đang bay.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CursorOrbit {
-    center: (f64, f64),
+    /// nửa cỡ cửa sổ pet: tâm nhân vật = góc trên-trái + `half`
+    half: (f64, f64),
     radius: f64,
-    start_angle: f64,
+    /// tốc độ bay thường (px/s)
+    cruise: f64,
+    cursor: Option<SmoothedCursor>,
+    /// góc trên-trái hiện tại
+    pos: (f64, f64),
+    /// hướng bay (rad, trục y xuống), vận tốc góc (rad/s) và tốc độ (px/s) hiện tại
+    heading: f64,
+    turn_rate: f64,
     speed: f64,
-    approach_position: (f64, f64),
-    approach_velocity: (f64, f64),
-    last_update_elapsed: Option<f64>,
-    chase_duration: f64,
-    orbit_started_at: Option<f64>,
-    orbit_direction: f64,
-    entry_transition_duration: f64,
-    entry_transition_end_angle: f64,
-    entry_transition_control1: (f64, f64),
-    entry_transition_control2: (f64, f64),
-    orbit_duration: f64,
-    exit_started_at: Option<f64>,
-    exit_duration: f64,
-    exit_start: Option<(f64, f64)>,
-    exit_end: Option<(f64, f64)>,
-    exit_surface: Option<Surface>,
+    last_elapsed: Option<f64>,
+    /// hết giờ này mà chưa bắt kịp chuột thì bỏ cuộc (giây kể từ lúc cất cánh)
+    chase_deadline: f64,
+    /// chiều quay quanh chuột (±1); 0 = chưa vào quỹ đạo
+    orbit_dir: f64,
+    tie_dir: f64,
+    captured_at: Option<f64>,
+    last_bearing: Option<f64>,
+    /// góc đã quét quanh chuột (rad); đủ `loops` vòng thì rời đi
+    swept: f64,
+    loops: f64,
+    exit: Option<OrbitExit>,
 }
 
 /// Một chuyến bay: đường cong Bézier bậc hai `p0 → p1 → p2` (vị trí = góc trên-trái cửa sổ pet, logical px).
@@ -80,11 +139,15 @@ pub(crate) struct FlyPose {
     pub(crate) dir: f64,
 }
 
-/// Làm mượt: cất cánh và hạ cánh nhẹ nhàng (tốc độ 0 ở hai đầu), giữa chuyến bay nhanh nhất.
+/// Làm mượt (smootherstep, bậc 5): cất cánh và hạ cánh nhẹ nhàng, cả tốc độ lẫn gia tốc đều bằng 0 ở hai đầu
+/// nên không có cú "giật" lúc bắt đầu / dừng; giữa chuyến bay nhanh nhất (đỉnh = 1,875× tốc độ trung bình).
 pub(crate) fn ease(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    t * t * t * (t * (6.0 * t - 15.0) + 10.0)
 }
+
+/// Bù cho đỉnh tốc độ cao hơn của `ease`: giữ tốc độ lúc cao điểm xấp xỉ như trước, chuyến bay chỉ dài ra một chút.
+const EASE_DURATION_FACTOR: f64 = 1.25;
 
 impl Flight {
     /// Vị trí tại tham số đường cong `s` ∈ [0, 1].
@@ -123,6 +186,7 @@ impl Flight {
         (self.point(s), pose(self.dir, h.0, h.1))
     }
 
+    /// Bay theo chuột: tiến mô phỏng tới thời điểm `elapsed` (giây từ lúc cất cánh), trả vị trí + góc xoay sprite.
     pub(crate) fn at_cursor(
         &mut self,
         elapsed: f64,
@@ -130,192 +194,213 @@ impl Flight {
         b: &Bounds,
     ) -> ((f64, f64), FlyPose) {
         let Some(orbit) = self.cursor_orbit.as_mut() else { return self.at(elapsed / self.duration) };
-        let (point, heading, exit_target) = orbit.point_and_heading(elapsed, cursor, b);
-        self.duration = orbit.total_duration();
-        if let Some((surface, end)) = exit_target {
+        let step = orbit.step(elapsed, cursor, b);
+        if let Some((surface, end)) = step.exit {
             self.to = surface;
             self.p2 = end;
         }
-        let heading = if heading.0.hypot(heading.1) < 1e-9 {
-            (self.p2.0 - self.p0.0, self.p2.1 - self.p0.1)
-        } else {
-            heading
-        };
-        (point, pose(self.dir, heading.0, heading.1))
+        // kết thúc không biết trước: luôn để dư cho tới lúc thật sự đáp xuống
+        self.duration = if step.finished { elapsed } else { elapsed + OPEN_END_S };
+        let len = step.heading.0.hypot(step.heading.1);
+        // mũi quay hẳn ngược hướng nhìn: quay mặt (frontend lật ảnh) thay vì để nhân vật lộn ngược
+        if len > 1e-9 && step.heading.0 * self.dir < -FACING_FLIP_COS * len {
+            self.dir = -self.dir;
+        }
+        (step.pos, pose(self.dir, step.heading.0, step.heading.1))
     }
+}
+
+fn wrap_pi(a: f64) -> f64 {
+    let tau = std::f64::consts::TAU;
+    let mut a = (a + std::f64::consts::PI) % tau;
+    if a < 0.0 {
+        a += tau;
+    }
+    a - std::f64::consts::PI
+}
+
+/// Đưa tâm vòng quay vào trong vùng hoạt động sao cho cả vòng tròn (bán kính `r`) nằm gọn trong màn hình;
+/// vùng quá hẹp thì lấy giữa. `c` và kết quả là toạ độ TÂM nhân vật.
+fn fit_center(b: &Bounds, half: (f64, f64), r: f64, c: (f64, f64)) -> (f64, f64) {
+    let axis = |v: f64, lo: f64, hi: f64| if hi - lo >= 2.0 * r { v.clamp(lo + r, hi - r) } else { (lo + hi) / 2.0 };
+    (
+        axis(c.0, b.min_x + half.0, b.max_x + half.0),
+        axis(c.1, b.min_y + half.1, b.floor_y + half.1),
+    )
 }
 
 impl CursorOrbit {
-    pub(crate) fn point_and_heading(
-        &mut self,
-        elapsed: f64,
-        cursor: Option<(f64, f64)>,
-        b: &Bounds,
-    ) -> ((f64, f64), (f64, f64), Option<(Surface, (f64, f64))>) {
+    fn center(&self) -> (f64, f64) {
+        (self.pos.0 + self.half.0, self.pos.1 + self.half.1)
+    }
+
+    fn snapshot(&self, exit: Option<OrbitExit>, finished: bool) -> OrbitStep {
+        OrbitStep {
+            pos: self.pos,
+            heading: (self.heading.cos(), self.heading.sin()),
+            exit: exit.map(|e| (e.surface, e.end)),
+            finished,
+        }
+    }
+
+    /// Làm mượt vị trí chuột và ước lượng vận tốc của nó (để đón đầu).
+    fn track_cursor(&mut self, cursor: Option<(f64, f64)>, dt: f64) {
+        let Some((x, y)) = cursor.filter(|(x, y)| x.is_finite() && y.is_finite()) else { return };
+        match self.cursor.as_mut() {
+            None => self.cursor = Some(SmoothedCursor { pos: (x, y), vel: (0.0, 0.0) }),
+            Some(c) if dt > 0.0 => {
+                let a = 1.0 - (-dt / CURSOR_SMOOTH_S).exp();
+                let next = (c.pos.0 + (x - c.pos.0) * a, c.pos.1 + (y - c.pos.1) * a);
+                let inst = ((next.0 - c.pos.0) / dt, (next.1 - c.pos.1) / dt);
+                let av = 1.0 - (-dt / CURSOR_VEL_SMOOTH_S).exp();
+                let mut vel = (c.vel.0 + (inst.0 - c.vel.0) * av, c.vel.1 + (inst.1 - c.vel.1) * av);
+                // chuột vụt đi rất nhanh thì đừng đón đầu quá đà
+                let max_v = self.cruise * 3.0;
+                let speed = vel.0.hypot(vel.1);
+                if speed > max_v {
+                    vel = (vel.0 / speed * max_v, vel.1 / speed * max_v);
+                }
+                c.pos = next;
+                c.vel = vel;
+            }
+            Some(_) => {}
+        }
+    }
+
+    pub(crate) fn step(&mut self, elapsed: f64, cursor: Option<(f64, f64)>, b: &Bounds) -> OrbitStep {
         let dt = self
-            .last_update_elapsed
+            .last_elapsed
             .replace(elapsed)
-            .map(|previous| (elapsed - previous).clamp(0.0, 0.1))
+            .map(|previous| (elapsed - previous).clamp(0.0, MAX_STEP_DT))
             .unwrap_or(0.0);
-        if self.orbit_started_at.is_none() && self.exit_started_at.is_none() {
-            if let Some((x, y)) = cursor.filter(|(x, y)| x.is_finite() && y.is_finite()) {
-                self.center = (x.clamp(b.min_x, b.max_x), y.clamp(b.min_y, b.floor_y));
-            }
+        self.track_cursor(cursor, dt);
+        if dt <= 0.0 {
+            return self.snapshot(self.exit, false);
         }
-
-        if let Some(orbit_started_at) = self.orbit_started_at {
-            let orbit_end = orbit_started_at + self.orbit_duration;
-            let transition_end = orbit_started_at + self.entry_transition_duration;
-            if elapsed < transition_end {
-                let progress = (elapsed - orbit_started_at) / self.entry_transition_duration;
-                let (point, heading) = cubic_bezier_point_and_heading(
-                    self.approach_position,
-                    self.entry_transition_control1,
-                    self.entry_transition_control2,
-                    self.orbit_point(self.entry_transition_end_angle),
-                    progress,
-                );
-                return (point, heading, None);
-            }
-            if elapsed < orbit_end {
-                let remaining_duration = self.orbit_duration - self.entry_transition_duration;
-                let progress = (elapsed - transition_end) / remaining_duration;
-                let angle = self.entry_transition_end_angle
-                    + self.orbit_direction * (std::f64::consts::TAU - CURSOR_ORBIT_ENTRY_ANGLE) * progress;
-                return (
-                    self.orbit_point(angle),
-                    (-angle.sin() * self.orbit_direction, angle.cos() * self.orbit_direction),
-                    None,
-                );
-            }
-            if self.exit_started_at.is_none() {
-                let start = self.orbit_point(self.start_angle);
-                let tangent = (
-                    -self.start_angle.sin() * self.orbit_direction,
-                    self.start_angle.cos() * self.orbit_direction,
-                );
-                self.begin_exit(start, orbit_end, b, tangent);
-            }
-            return self.exit_point(elapsed);
+        if self.exit.is_some() {
+            return self.step_exit(dt, b);
         }
-
-        if self.exit_started_at.is_some() {
-            return self.exit_point(elapsed);
-        }
-
-        let previous_position = self.approach_position;
-        let target = self.orbit_point(self.start_angle);
-        let delta = (target.0 - previous_position.0, target.1 - previous_position.1);
-        let distance = delta.0.hypot(delta.1);
-        let max_step = self.speed * dt;
-        if distance <= max_step {
-            self.approach_position = target;
-            self.approach_velocity = if dt > 0.0 { (delta.0 / dt, delta.1 / dt) } else { (0.0, 0.0) };
-            self.begin_orbit(elapsed);
-            return (target, self.approach_velocity, None);
-        }
-        if max_step > 0.0 {
-            let step = (delta.0 / distance * max_step, delta.1 / distance * max_step);
-            self.approach_position = (previous_position.0 + step.0, previous_position.1 + step.1);
-            self.approach_velocity = (step.0 / dt, step.1 / dt);
-        }
-        if elapsed >= self.chase_duration {
-            self.begin_exit(self.approach_position, elapsed, b, self.approach_velocity);
-            return self.exit_point(elapsed);
-        }
-        let heading = (
-            self.approach_position.0 - previous_position.0,
-            self.approach_position.1 - previous_position.1,
-        );
-        (self.approach_position, heading, None)
-    }
-
-    fn orbit_point(&self, angle: f64) -> (f64, f64) {
-        (
-            self.center.0 + self.radius * angle.cos(),
-            self.center.1 + self.radius * angle.sin(),
-        )
-    }
-
-    fn begin_orbit(&mut self, elapsed: f64) {
-        let incoming = self.approach_velocity;
-        let counterclockwise = (-self.start_angle.sin(), self.start_angle.cos());
-        let direction = if incoming.0 * counterclockwise.0 + incoming.1 * counterclockwise.1 >= 0.0 {
-            1.0
-        } else {
-            -1.0
+        let Some(cur) = self.cursor else {
+            // chưa từng biết chuột ở đâu: thôi, lượn ra mặt gần nhất
+            self.begin_exit(b);
+            return self.step_exit(dt, b);
         };
-        let start_velocity = if incoming.0.hypot(incoming.1) > 1e-9 {
-            incoming
-        } else {
-            (counterclockwise.0 * direction * self.speed, counterclockwise.1 * direction * self.speed)
-        };
-        let transition_duration = self.radius * CURSOR_ORBIT_ENTRY_ANGLE / self.speed;
-        let end_angle = self.start_angle + direction * CURSOR_ORBIT_ENTRY_ANGLE;
-        let end = self.orbit_point(end_angle);
-        let end_tangent = (-end_angle.sin() * direction, end_angle.cos() * direction);
-        let start = self.approach_position;
-        let start_handle = transition_duration / 3.0;
-        let end_handle = self.speed * start_handle;
 
-        self.orbit_direction = direction;
-        self.entry_transition_duration = transition_duration;
-        self.entry_transition_end_angle = end_angle;
-        self.entry_transition_control1 =
-            (start.0 + start_velocity.0 * start_handle, start.1 + start_velocity.1 * start_handle);
-        self.entry_transition_control2 = (end.0 - end_tangent.0 * end_handle, end.1 - end_tangent.1 * end_handle);
-        self.orbit_started_at = Some(elapsed);
-    }
+        let (radius, cruise) = (self.radius, self.cruise);
+        let pet = self.center();
+        // Đón đầu: bay tới chỗ chuột sắp tới, giảm dần khi đã gần để vào quỹ đạo quanh chỗ chuột thật sự đứng.
+        let d_raw = (pet.0 - cur.pos.0).hypot(pet.1 - cur.pos.1);
+        let fade = ((d_raw - radius) / (2.0 * radius)).clamp(0.0, 1.0);
+        let lead = (d_raw / cruise).min(CHASE_LEAD_S / 0.6 * 0.8).min(CHASE_LEAD_S) * fade;
+        let predicted = (cur.pos.0 + cur.vel.0 * lead, cur.pos.1 + cur.vel.1 * lead);
+        let pad = 0.3 * radius + 12.0;
+        let center = fit_center(b, self.half, radius + pad, predicted);
+        let rel = (pet.0 - center.0, pet.1 - center.1);
+        let d = rel.0.hypot(rel.1);
+        let bearing = rel.1.atan2(rel.0);
 
-    fn begin_exit(&mut self, start: (f64, f64), started_at: f64, b: &Bounds, direction: (f64, f64)) {
-        let (surface, end) = surface_on_ray(b, start, direction).unwrap_or_else(|| nearest_edge(b, start));
-        self.exit_duration =
-            ((end.0 - start.0).hypot(end.1 - start.1) / self.speed).clamp(CURSOR_ORBIT_TRANSITION_MIN_S, FLY_MAX_S);
-        self.exit_started_at = Some(started_at);
-        self.exit_start = Some(start);
-        self.exit_end = Some(end);
-        self.exit_surface = Some(surface);
-    }
-
-    fn exit_point(&self, elapsed: f64) -> ((f64, f64), (f64, f64), Option<(Surface, (f64, f64))>) {
-        let start = self.exit_start.unwrap_or(self.approach_position);
-        let end = self.exit_end.unwrap_or(start);
-        let surface = self.exit_surface.unwrap_or(Surface::Floor);
-        let progress =
-            ((elapsed - self.exit_started_at.unwrap_or(elapsed)) / self.exit_duration).clamp(0.0, 1.0);
-        let point = (start.0 + (end.0 - start.0) * progress, start.1 + (end.1 - start.1) * progress);
-        (point, (end.0 - start.0, end.1 - start.1), Some((surface, end)))
-    }
-
-    fn total_duration(&self) -> f64 {
-        if let Some(exit_started_at) = self.exit_started_at {
-            exit_started_at + self.exit_duration
-        } else if let Some(orbit_started_at) = self.orbit_started_at {
-            orbit_started_at + self.orbit_duration + FLY_MAX_S
-        } else {
-            self.chase_duration + self.orbit_duration + FLY_MAX_S
+        // vào quỹ đạo: chọn chiều quay thuận với hướng đang bay để khỏi phải bẻ ngược
+        if self.orbit_dir == 0.0 && d < ORBIT_CAPTURE_RADII * radius {
+            let h = (self.heading.cos(), self.heading.sin());
+            let cross = h.0 * (center.1 - pet.1) - h.1 * (center.0 - pet.0);
+            self.orbit_dir = if cross.abs() < 1e-6 { self.tie_dir } else { cross.signum() };
+            self.captured_at = Some(elapsed);
+            self.last_bearing = None;
+            self.swept = 0.0;
         }
-    }
-}
+        if self.orbit_dir != 0.0 {
+            let previous = self.last_bearing.replace(bearing);
+            if let Some(previous) = previous.filter(|_| d > 0.5 * radius && d < 1.6 * radius) {
+                let swept = wrap_pi(bearing - previous) * self.orbit_dir;
+                if swept > 0.0 {
+                    self.swept += swept.min(0.5);
+                }
+            }
+        }
 
-fn cubic_bezier_point_and_heading(
-    p0: (f64, f64),
-    p1: (f64, f64),
-    p2: (f64, f64),
-    p3: (f64, f64),
-    t: f64,
-) -> ((f64, f64), (f64, f64)) {
-    let t = t.clamp(0.0, 1.0);
-    let u = 1.0 - t;
-    let point = (
-        u.powi(3) * p0.0 + 3.0 * u.powi(2) * t * p1.0 + 3.0 * u * t.powi(2) * p2.0 + t.powi(3) * p3.0,
-        u.powi(3) * p0.1 + 3.0 * u.powi(2) * t * p1.1 + 3.0 * u * t.powi(2) * p2.1 + t.powi(3) * p3.1,
-    );
-    let heading = (
-        3.0 * u.powi(2) * (p1.0 - p0.0) + 6.0 * u * t * (p2.0 - p1.0) + 3.0 * t.powi(2) * (p3.0 - p2.0),
-        3.0 * u.powi(2) * (p1.1 - p0.1) + 6.0 * u * t * (p2.1 - p1.1) + 3.0 * t.powi(2) * (p3.1 - p2.1),
-    );
-    (point, heading)
+        let loop_time = std::f64::consts::TAU * radius / (ORBIT_SPEED_FACTOR * cruise);
+        let timed_out = match self.captured_at {
+            None => elapsed >= self.chase_deadline,
+            Some(at) => elapsed - at > 3.0 * loop_time + 1.0,
+        };
+        if self.swept >= std::f64::consts::TAU * self.loops || timed_out {
+            self.begin_exit(b);
+            return self.step_exit(dt, b);
+        }
+
+        // hướng mong muốn: chưa vào quỹ đạo thì lao tới chỗ chuột; đã vào thì bám vòng tròn (nhìn trước một đoạn)
+        let target = if self.orbit_dir == 0.0 {
+            center
+        } else {
+            let a = bearing + self.orbit_dir * ORBIT_LOOKAHEAD_RAD;
+            (center.0 + radius * a.cos(), center.1 + radius * a.sin())
+        };
+        let mut want = (target.0 - pet.0, target.1 - pet.1);
+        let len = want.0.hypot(want.1);
+        want = if len > 1e-6 { (want.0 / len, want.1 / len) } else { (self.heading.cos(), self.heading.sin()) };
+        // gần mép màn hình thì tự lái ra xa mép từ sớm (êm hơn là đâm vào rồi bị chặn)
+        let margin = (0.8 * pad).max(20.0);
+        for (dist, n) in [
+            (self.pos.0 - b.min_x, (1.0, 0.0)),
+            (b.max_x - self.pos.0, (-1.0, 0.0)),
+            (self.pos.1 - b.min_y, (0.0, 1.0)),
+            (b.floor_y - self.pos.1, (0.0, -1.0)),
+        ] {
+            let w = ((margin - dist) / margin).clamp(0.0, 1.0);
+            want = (want.0 + n.0 * w * w * 1.5, want.1 + n.1 * w * w * 1.5);
+        }
+        let desired = want.1.atan2(want.0);
+
+        // tốc độ: chuột ở xa thì tăng tốc thêm, tới gần thì về tốc độ quay vòng; luôn tăng/giảm dần
+        let far = ((d - ORBIT_CAPTURE_RADII * radius) / (4.0 * radius)).clamp(0.0, 1.0);
+        let near_speed = if self.orbit_dir == 0.0 { cruise } else { cruise * ORBIT_SPEED_FACTOR };
+        let want_speed = near_speed + cruise * CHASE_SPEED_BOOST * far;
+        let accel = ACCEL_PER_CRUISE * cruise;
+        self.speed += (want_speed - self.speed).clamp(-accel * 1.5 * dt, accel * dt);
+
+        // bẻ hướng: vận tốc góc bị giới hạn theo bán kính cua nhỏ nhất và đổi dần (không giật góc)
+        let max_turn = self.speed / (MIN_TURN_RADIUS_FACTOR * radius) + 0.3;
+        let want_turn = (TURN_GAIN * wrap_pi(desired - self.heading)).clamp(-max_turn, max_turn);
+        self.turn_rate += (want_turn - self.turn_rate) * (1.0 - (-dt / TURN_RESPONSE_S).exp());
+        self.heading = wrap_pi(self.heading + self.turn_rate * dt);
+
+        self.pos.0 = (self.pos.0 + self.speed * self.heading.cos() * dt).clamp(b.min_x, b.max_x);
+        self.pos.1 = (self.pos.1 + self.speed * self.heading.sin() * dt).clamp(b.min_y, b.floor_y);
+        self.snapshot(None, false)
+    }
+
+    /// Rời đi: bay thẳng theo hướng đang bay tới mặt đầu tiên gặp phải, chậm dần khi gần tới.
+    fn begin_exit(&mut self, b: &Bounds) {
+        let direction = (self.heading.cos(), self.heading.sin());
+        let (surface, end) = surface_on_ray(b, self.pos, direction).unwrap_or_else(|| nearest_edge(b, self.pos));
+        self.exit = Some(OrbitExit { surface, end });
+    }
+
+    fn step_exit(&mut self, dt: f64, b: &Bounds) -> OrbitStep {
+        let exit = self.exit.unwrap_or_else(|| {
+            let (surface, end) = nearest_edge(b, self.pos);
+            OrbitExit { surface, end }
+        });
+        let to_end = (exit.end.0 - self.pos.0, exit.end.1 - self.pos.1);
+        let dist = to_end.0.hypot(to_end.1);
+        if dist > 1e-6 {
+            // mũi quay dần về phía điểm đáp (thường đã trùng hướng đang bay)
+            let err = wrap_pi(to_end.1.atan2(to_end.0) - self.heading);
+            let max_turn = 6.0 * dt;
+            self.heading = wrap_pi(self.heading + err.clamp(-max_turn, max_turn));
+        }
+        let accel = ACCEL_PER_CRUISE * self.cruise;
+        let want_speed = self.cruise.min((EXIT_BRAKE_GAIN * dist).max(EXIT_MIN_SPEED));
+        self.speed += (want_speed - self.speed).clamp(-accel * 4.0 * dt, accel * dt);
+        let step = self.speed * dt;
+        let finished = step >= dist;
+        if finished {
+            self.pos = exit.end;
+        } else {
+            self.pos = (self.pos.0 + to_end.0 / dist * step, self.pos.1 + to_end.1 / dist * step);
+        }
+        self.snapshot(Some(exit), finished)
+    }
 }
 
 fn surface_on_ray(b: &Bounds, start: (f64, f64), direction: (f64, f64)) -> Option<(Surface, (f64, f64))> {
@@ -493,68 +578,59 @@ pub(crate) fn plan_cursor_orbit(
     b: &Bounds,
     pos: (f64, f64),
     cursor: (f64, f64),
-    pw: f64,
+    size: (f64, f64),
     circle_radius_px: (u16, u16),
     r: [f64; 2],
     now: Instant,
 ) -> Option<Flight> {
     let (w, h) = (b.max_x - b.min_x, b.floor_y - b.min_y);
-    if w <= 0.0 || h <= 0.0 || !inside(b, cursor) {
+    if w <= 0.0 || h <= 0.0 || !cursor.0.is_finite() || !cursor.1.is_finite() {
         return None;
     }
-
-    let radius = f64::from(circle_radius_px.0)
-        + (f64::from(circle_radius_px.1) - f64::from(circle_radius_px.0)) * r[1].clamp(0.0, 1.0);
-    let start_angle = std::f64::consts::TAU * r[0].clamp(0.0, 1.0);
-    let center = cursor;
-    let entry = (center.0 + radius * start_angle.cos(), center.1 + radius * start_angle.sin());
-    let speed = pw.max(1.0) * FLY_SPEED_PER_SIZE;
-    let chase_duration = FLY_MAX_S;
-    let orbit_duration = (std::f64::consts::TAU * radius / speed).max(FLY_MIN_S);
-    let (to, p2) = nearest_edge(b, entry);
-    let exit_duration =
-        ((p2.0 - entry.0).hypot(p2.1 - entry.1) / speed).clamp(CURSOR_ORBIT_TRANSITION_MIN_S, FLY_MAX_S);
-    let dir = if (entry.0 - pos.0).abs() > 1e-9 {
-        (entry.0 - pos.0).signum()
-    } else if start_angle.cos() >= 0.0 {
-        1.0
+    let half = (size.0.max(1.0) / 2.0, size.1.max(1.0) / 2.0);
+    let radius = (f64::from(circle_radius_px.0)
+        + (f64::from(circle_radius_px.1) - f64::from(circle_radius_px.0)) * r[1].clamp(0.0, 1.0))
+    .max(1.0);
+    let cruise = size.0.max(1.0) * FLY_SPEED_PER_SIZE;
+    let pet = (pos.0 + half.0, pos.1 + half.1);
+    let heading = (cursor.1 - pet.1).atan2(cursor.0 - pet.0);
+    let dir = if (cursor.0 - pet.0).abs() > 1e-9 {
+        (cursor.0 - pet.0).signum()
     } else {
-        -1.0
+        1.0
     };
+    let (to, p2) = nearest_edge(b, pos);
 
     Some(Flight {
         p0: pos,
-        p1: entry,
+        p1: cursor,
         p2,
         style: FlyStyle::CursorOrbit,
         normal: (0.0, 0.0),
         amplitude: radius,
         cursor_orbit: Some(CursorOrbit {
-            center,
+            half,
             radius,
-            start_angle,
-            speed,
-            approach_position: pos,
-            approach_velocity: (0.0, 0.0),
-            last_update_elapsed: None,
-            chase_duration,
-            orbit_started_at: None,
-            orbit_direction: 1.0,
-            entry_transition_duration: 0.0,
-            entry_transition_end_angle: start_angle,
-            entry_transition_control1: entry,
-            entry_transition_control2: entry,
-            orbit_duration,
-            exit_started_at: None,
-            exit_duration,
-            exit_start: None,
-            exit_end: None,
-            exit_surface: None,
+            cruise,
+            cursor: Some(SmoothedCursor { pos: cursor, vel: (0.0, 0.0) }),
+            pos,
+            heading,
+            turn_rate: 0.0,
+            speed: 0.0,
+            last_elapsed: None,
+            chase_deadline: FLY_MAX_S,
+            orbit_dir: 0.0,
+            tie_dir: if r[0] < 0.5 { 1.0 } else { -1.0 },
+            captured_at: None,
+            last_bearing: None,
+            swept: 0.0,
+            loops: 1.0,
+            exit: None,
         }),
         to,
         dir,
         started_at: now,
-        duration: chase_duration + orbit_duration + exit_duration,
+        duration: FLY_MAX_S + OPEN_END_S,
     })
 }
 
@@ -704,7 +780,7 @@ fn plan_flight_inner(
             .sum(),
         FlyStyle::CursorOrbit => chord,
     };
-    let duration = (arc / (pw.max(1.0) * FLY_SPEED_PER_SIZE)).clamp(FLY_MIN_S, FLY_MAX_S);
+    let duration = (arc / (pw.max(1.0) * FLY_SPEED_PER_SIZE) * EASE_DURATION_FACTOR).clamp(FLY_MIN_S, FLY_MAX_S);
 
     Some(Flight {
         p0,
@@ -977,98 +1053,223 @@ mod tests {
         );
     }
 
-    #[test]
-    fn cursor_orbit_tracks_the_mouse_for_one_loop_then_heads_to_an_edge() {
-        let b = bounds();
-        let mut flight = plan_cursor_orbit(
-            &b,
-            (b.min_x, 280.0),
-            (480.0, 280.0),
-            40.0,
-            (100, 100),
-            [0.0, 0.0],
-            Instant::now(),
-        )
-        .unwrap();
-        flight.at_cursor(0.0, Some((480.0, 280.0)), &b);
-        let mut orbit_start = None;
-        for frame in 1..=300 {
-            let elapsed = frame as f64 / 60.0;
-            flight.at_cursor(elapsed, Some((480.0, 280.0)), &b);
-            orbit_start = flight.cursor_orbit.unwrap().orbit_started_at;
-            if orbit_start.is_some() {
+    // ---- Bay theo chuột ----
+
+    const HZ: f64 = 60.0;
+    const PET: (f64, f64) = (40.0, 40.0);
+
+    /// Một khung hình của mô phỏng: trạng thái bên trong chuyến bay tại thời điểm `t`.
+    #[derive(Clone, Copy)]
+    struct Frame {
+        t: f64,
+        pos: (f64, f64),
+        center_to_cursor: f64,
+        pose: FlyPose,
+        heading: f64,
+        speed: f64,
+        swept: f64,
+        finished: bool,
+    }
+
+    /// Chạy chuyến bay theo chuột tới khi đáp xuống (hoặc hết `max_s`); `cursor_at(t)` là vị trí chuột lúc `t`.
+    fn run_cursor_flight(
+        mut f: Flight,
+        b: &Bounds,
+        max_s: f64,
+        cursor_at: impl Fn(f64) -> (f64, f64),
+    ) -> (Vec<Frame>, Flight) {
+        let mut frames = Vec::new();
+        for i in 1..=(max_s * HZ) as usize {
+            let t = i as f64 / HZ;
+            let cursor = cursor_at(t);
+            let (pos, pose) = f.at_cursor(t, Some(cursor), b);
+            let o = f.cursor_orbit.unwrap();
+            let center = (pos.0 + PET.0 / 2.0, pos.1 + PET.1 / 2.0);
+            let finished = f.duration <= t + 1e-9;
+            frames.push(Frame {
+                t,
+                pos,
+                center_to_cursor: (center.0 - cursor.0).hypot(center.1 - cursor.1),
+                pose,
+                heading: o.heading,
+                speed: o.speed,
+                swept: o.swept,
+                finished,
+            });
+            if finished {
                 break;
             }
         }
-        let orbit = flight.cursor_orbit.unwrap();
-        let orbit_start = orbit_start.expect("pet should reach the cursor");
-        let orbit_end = orbit_start + orbit.orbit_duration;
-
-        let (start, start_pose) = flight.at_cursor(orbit_start, Some((480.0, 280.0)), &b);
-        assert!((start.0 - 580.0).abs() < 1e-8 && (start.1 - 280.0).abs() < 1e-8);
-        let (_, early_pose) = flight.at_cursor(orbit_start + 0.01, Some((480.0, 280.0)), &b);
-        assert!((early_pose.side - start_pose.side).abs() < 5.0, "entry should preserve its incoming heading");
-        let transition_end = orbit_start + orbit.entry_transition_duration;
-        let (_, before_transition_end) = flight.at_cursor(transition_end - 0.01, Some((480.0, 280.0)), &b);
-        let (_, after_transition_end) = flight.at_cursor(transition_end, Some((480.0, 280.0)), &b);
-        assert!(
-            (after_transition_end.side - before_transition_end.side).abs() < 5.0,
-            "circle should continue smoothly after entry"
-        );
-        let (moving, _) = flight.at_cursor(orbit_start + orbit.orbit_duration / 2.0, Some((800.0, 400.0)), &b);
-        assert!((moving.0 - 380.0).abs() < 1e-8 && (moving.1 - 280.0).abs() < 1e-8);
-
-        let (exit_start, _) = flight.at_cursor(orbit_end, Some((800.0, 400.0)), &b);
-        assert!((exit_start.0 - 580.0).abs() < 1e-8 && (exit_start.1 - 280.0).abs() < 1e-8);
-        assert_eq!(flight.to, Surface::Floor);
-        let exit_duration = flight.duration - orbit_end;
-        assert!((exit_duration - 1.4).abs() < 1e-8, "exit duration should match distance / speed");
-        let (exit_moving, _) = flight.at_cursor(orbit_end + 0.1, None, &b);
-        assert!(((exit_moving.0 - exit_start.0).hypot(exit_moving.1 - exit_start.1) - 20.0).abs() < 1e-8);
-        let (exit_end, _) = flight.at_cursor(flight.duration, Some((800.0, 400.0)), &b);
-        assert_eq!(exit_end, flight.p2);
-        assert_eq!(flight.p2.1, b.floor_y);
+        (frames, f)
     }
 
-    #[test]
-    fn cursor_chase_moves_at_flight_speed_when_mouse_moves() {
-        let b = bounds();
-        let mut flight = plan_cursor_orbit(
-            &b,
-            (b.min_x, 280.0),
-            (480.0, 280.0),
-            40.0,
-            (100, 100),
-            [0.0, 0.0],
-            Instant::now(),
-        )
-        .unwrap();
-        flight.at_cursor(0.0, Some((480.0, 280.0)), &b);
-        let (position, _) = flight.at_cursor(1.0 / 60.0, Some((800.0, 280.0)), &b);
-        assert!(position.0 > 0.0 && position.0 <= 40.0 / 60.0 * FLY_SPEED_PER_SIZE + 1e-8);
-        assert!(flight.cursor_orbit.unwrap().orbit_started_at.is_none());
+    fn orbit_flight(b: &Bounds, start: (f64, f64), cursor: (f64, f64), radius: u16) -> Flight {
+        plan_cursor_orbit(b, start, cursor, PET, (radius, radius), [0.0, 0.0], Instant::now()).unwrap()
     }
 
-    #[test]
-    fn cursor_that_cannot_be_caught_does_not_start_an_orbit() {
-        let b = bounds();
-        let mut flight = plan_cursor_orbit(
-            &b,
-            (b.min_x, 280.0),
-            (250.0, 280.0),
-            40.0,
-            (100, 100),
-            [0.0, 0.0],
-            Instant::now(),
-        )
-        .unwrap();
-        flight.cursor_orbit.as_mut().unwrap().chase_duration = 0.1;
-        for frame in 0..=6 {
-            flight.at_cursor(frame as f64 / 60.0, Some((250.0, 280.0)), &b);
+    /// Kiểm tra toàn bộ chuyển động liên tục: tốc độ, hướng bay và vị trí không có cú nhảy nào.
+    fn assert_motion_is_smooth(frames: &[Frame], flight: &Flight, b: &Bounds) {
+        let o = flight.cursor_orbit.unwrap();
+        let dt = 1.0 / HZ;
+        let accel = ACCEL_PER_CRUISE * o.cruise;
+        let mut prev: Option<Frame> = None;
+        for f in frames {
+            assert!(f.pos.0 >= b.min_x - 1e-6 && f.pos.0 <= b.max_x + 1e-6, "ra ngoài ngang: {:?}", f.pos);
+            assert!(f.pos.1 >= b.min_y - 1e-6 && f.pos.1 <= b.floor_y + 1e-6, "ra ngoài dọc: {:?}", f.pos);
+            if let Some(p) = prev {
+                let step = (f.pos.0 - p.pos.0).hypot(f.pos.1 - p.pos.1);
+                assert!(step <= o.cruise * (1.0 + CHASE_SPEED_BOOST) * dt * 1.05 + 1e-6, "nhảy vị trí {step:.2}px tại t={:.2}", f.t);
+                let dv = (f.speed - p.speed).abs();
+                assert!(dv <= accel * 4.0 * dt * 1.01 + 1e-6, "tốc độ đổi đột ngột {dv:.2} tại t={:.2}", f.t);
+                let dh = wrap_pi(f.heading - p.heading).abs();
+                let max_turn = (o.cruise * (1.0 + CHASE_SPEED_BOOST) / (MIN_TURN_RADIUS_FACTOR * o.radius) + 0.3).max(6.0);
+                assert!(dh <= max_turn * dt * 1.05 + 1e-9, "góc bay giật {:.1}° tại t={:.2}", dh.to_degrees(), f.t);
+            }
+            prev = Some(*f);
         }
-        let orbit = flight.cursor_orbit.unwrap();
-        assert!(orbit.orbit_started_at.is_none());
-        assert!(orbit.exit_started_at.is_some());
+    }
+
+    #[test]
+    fn cursor_flight_takes_off_gradually_instead_of_at_full_speed() {
+        let b = bounds();
+        let f = orbit_flight(&b, (b.min_x, 280.0), (480.0, 280.0), 100);
+        let cruise = f.cursor_orbit.unwrap().cruise;
+        let (frames, _) = run_cursor_flight(f, &b, 1.0, |_| (480.0, 280.0));
+        assert!(frames[0].speed <= ACCEL_PER_CRUISE * cruise / HZ * 1.01, "tick đầu đã {:.1}px/s", frames[0].speed);
+        assert!(frames[5].speed < 0.35 * cruise, "tăng tốc từ từ");
+        assert!(frames.last().unwrap().speed > 0.8 * cruise, "sau ~1s đã bay hết tốc");
+    }
+
+    #[test]
+    fn motion_stays_continuous_when_the_mouse_zigzags_and_teleports() {
+        let b = bounds();
+        let f = orbit_flight(&b, (b.min_x, 500.0), (480.0, 280.0), 100);
+        // chuột lượn sin nhanh, thỉnh thoảng nhảy vụt sang góc khác
+        let cursor_at = |t: f64| {
+            if (1.5..1.8).contains(&t) {
+                (900.0, 60.0)
+            } else if (3.0..3.2).contains(&t) {
+                (40.0, 500.0)
+            } else {
+                (480.0 + 300.0 * (1.7 * t).sin(), 280.0 + 200.0 * (2.3 * t).sin())
+            }
+        };
+        let (frames, f) = run_cursor_flight(f, &b, 20.0, cursor_at);
+        assert!(frames.len() > 120, "chuyến bay phải kéo dài");
+        assert_motion_is_smooth(&frames, &f, &b);
+    }
+
+    #[test]
+    fn pet_center_orbits_the_cursor_once_then_glides_out_and_lands() {
+        let b = bounds();
+        let cursor = (500.0, 300.0);
+        let radius = 100.0;
+        let f = orbit_flight(&b, (b.min_x, 500.0), cursor, radius as u16);
+        let (frames, f) = run_cursor_flight(f, &b, 30.0, |_| cursor);
+        let last = *frames.last().unwrap();
+        assert!(last.finished, "phải kết thúc bằng việc đáp xuống");
+        assert!(last.t < FLY_MAX_S + 8.0, "mất {:.1}s", last.t);
+        assert_motion_is_smooth(&frames, &f, &b);
+
+        // trong lúc quay, TÂM nhân vật (không phải góc cửa sổ) cách chuột xấp xỉ bán kính vòng
+        let ring: Vec<f64> = frames
+            .iter()
+            .filter(|f| f.swept > 1.0 && f.swept < 5.5)
+            .map(|f| f.center_to_cursor)
+            .collect();
+        assert!(ring.len() > 20, "phải có đoạn quay vòng");
+        let mean = ring.iter().sum::<f64>() / ring.len() as f64;
+        assert!((mean - radius).abs() < 0.25 * radius, "bán kính quay trung bình {mean:.1}");
+
+        // đã quét đủ một vòng rồi mới rời đi, và đáp đúng điểm / mặt đã báo, không đâm mép (không "chóng mặt")
+        assert!(frames.iter().any(|f| f.swept >= std::f64::consts::TAU));
+        assert_eq!(last.pos, f.p2);
+        let on_edge = |p: (f64, f64)| {
+            p.0 == b.min_x || p.0 == b.max_x || p.1 == b.min_y || p.1 == b.floor_y
+        };
+        assert!(on_edge(f.p2), "điểm đáp phải nằm trên một mặt: {:?}", f.p2);
+    }
+
+    #[test]
+    fn orbit_follows_a_slowly_moving_mouse_instead_of_staying_behind() {
+        let b = bounds();
+        let radius = 100.0;
+        // chuột trôi sang phải 70 px/s: vòng quay phải trôi theo chứ không ở lại chỗ cũ
+        let cursor_at = |t: f64| (250.0 + 70.0 * t, 300.0);
+        let f = orbit_flight(&b, (b.min_x, 500.0), cursor_at(0.0), radius as u16);
+        let (frames, f) = run_cursor_flight(f, &b, 30.0, cursor_at);
+        assert_motion_is_smooth(&frames, &f, &b);
+        let ring: Vec<&Frame> = frames.iter().filter(|f| f.swept > 1.0 && f.swept < 5.5).collect();
+        assert!(ring.len() > 20);
+        for f in ring {
+            assert!(f.center_to_cursor < 1.7 * radius, "tụt lại sau chuột {:.0}px tại t={:.1}", f.center_to_cursor, f.t);
+        }
+    }
+
+    #[test]
+    fn mouse_that_cannot_be_caught_makes_the_pet_give_up_and_land_smoothly() {
+        let b = bounds();
+        let f = orbit_flight(&b, (b.min_x, 500.0), (480.0, 280.0), 100);
+        // chuột quét qua lại với tốc độ ~4000 px/s: không thể bắt kịp
+        let cursor_at = |t: f64| (480.0 + 440.0 * (9.0 * t).sin(), 280.0 + 240.0 * (7.0 * t).cos());
+        let (frames, f) = run_cursor_flight(f, &b, 30.0, cursor_at);
+        let last = *frames.last().unwrap();
+        assert!(last.finished, "phải bỏ cuộc và đáp xuống");
+        assert!(last.t < FLY_MAX_S + 8.0, "mất {:.1}s", last.t);
+        assert_motion_is_smooth(&frames, &f, &b);
+    }
+
+    #[test]
+    fn cursor_in_a_corner_never_pushes_the_pet_off_screen() {
+        let b = bounds();
+        for corner in [(2.0, 2.0), (958.0, 2.0), (2.0, 558.0), (958.0, 558.0)] {
+            let f = orbit_flight(&b, (480.0, 280.0), corner, 120);
+            let (frames, f) = run_cursor_flight(f, &b, 30.0, |_| corner);
+            assert!(frames.last().unwrap().finished, "góc {corner:?}");
+            assert_motion_is_smooth(&frames, &f, &b);
+        }
+    }
+
+    #[test]
+    fn nose_turns_around_by_flipping_the_facing_not_by_going_upside_down() {
+        let b = bounds();
+        let f = orbit_flight(&b, (b.min_x, 500.0), (500.0, 300.0), 100);
+        let (frames, _) = run_cursor_flight(f, &b, 30.0, |_| (500.0, 300.0));
+        let mut flips = 0;
+        let mut prev_dir = frames[0].pose.dir;
+        for f in &frames {
+            // 110° từ hướng nhìn + một chút trễ của một tick là cùng
+            assert!(f.pose.side.abs() <= 125.0, "lộn ngược: {:.0}° tại t={:.2}", f.pose.side, f.t);
+            if f.pose.dir != prev_dir {
+                flips += 1;
+                prev_dir = f.pose.dir;
+            }
+        }
+        assert!(flips >= 1, "quay một vòng thì phải quay mặt ít nhất một lần");
+    }
+
+    #[test]
+    fn without_any_cursor_reading_the_flight_still_ends() {
+        let b = bounds();
+        let mut f = orbit_flight(&b, (b.min_x, 500.0), (500.0, 300.0), 100);
+        let mut landed = false;
+        for i in 1..=(30.0 * HZ) as usize {
+            let t = i as f64 / HZ;
+            f.at_cursor(t, None, &b); // không đọc được chuột: dùng chỗ chuột lúc cất cánh
+            if f.duration <= t + 1e-9 {
+                landed = true;
+                break;
+            }
+        }
+        assert!(landed);
+    }
+
+    #[test]
+    fn ease_has_zero_velocity_and_acceleration_at_both_ends() {
+        // smootherstep: sát hai đầu tiến độ ~ t³ chứ không phải t² → cất / hạ cánh không bị giật
+        assert!(ease(0.02) < 1e-4, "{}", ease(0.02));
+        assert!(1.0 - ease(0.98) < 1e-4);
+        assert!((ease(0.5) - 0.5).abs() < 1e-12);
     }
 
     #[test]

@@ -46,8 +46,14 @@ impl Sim {
             return false;
         }
         let (Some(geo), Some(b)) = (self.geo, self.bounds()) else { return false };
+        // chuột là nơi nhân vật muốn đặt TÂM của mình, nên chỉ cần chuột nằm trong màn hình (kể cả sát mép)
         let Some(cursor) = self.cursor.pos().filter(|(x, y)| {
-            x.is_finite() && y.is_finite() && *x >= b.min_x && *x <= b.max_x && *y >= b.min_y && *y <= b.floor_y
+            x.is_finite()
+                && y.is_finite()
+                && *x >= geo.left
+                && *x <= geo.left + geo.width
+                && *y >= geo.top
+                && *y <= geo.top + geo.height
         }) else {
             return false;
         };
@@ -55,7 +61,7 @@ impl Sim {
             &b,
             (self.body.x, self.body.y),
             cursor,
-            geo.pw,
+            (geo.pw, geo.ph),
             (self.fly_circle_radius_min_px, self.fly_circle_radius_max_px),
             [self.rnd(), self.rnd()],
             now,
