@@ -1,0 +1,185 @@
+/* ==========================================================================
+   POBIY – Cài đặt: menu tùy chỉnh nhân vật kiểu game indie
+   --------------------------------------------------------------------------
+   Nguyên tắc: viền + bóng cứng màu mực CHỈ dành cho thứ bấm được / đang được chọn
+   (nút, công tắc, thẻ chọn, sidebar). Thẻ nội dung dùng viền nâu kem mềm để nền
+   nhẹ, các điểm nhấn nhờ vậy nổi bật hơn.
+   ========================================================================== */
+.settings {
+  /* màu: 3 lớp tách rõ (nền sẫm hơn > thẻ trắng ấm > ô nhập trắng), điểm nhấn bão hòa */
+  --ink: #17172B;
+  --paper: #ffffff;      /* nền trang: đào sẫm để thẻ trắng nổi lên */
+  --surface: #ffffff;    /* thẻ, sidebar */
+  --sunk: #FBE9CC;       /* ô lõm, công tắc tắt */
+  --pill: #FFE2B0;       /* nền ô giá trị thanh trượt */
+  --blue: #1F9BE8;
+  --lime: #FF8A24;       /* cam chủ đạo (tên biến giữ nguyên cho hình minh họa kỹ năng) */
+  --mint: #2FD0A0;
+  --yellow: #FFC832;
+  --danger: #F0405E;
+  --muted: #6B6B80;
+  --line: #539fc5;       /* viền thẻ */
+  --line-2: #EBD5B2;     /* đường kẻ giữa các hàng */
+  --edge: #B98550;       /* viền điều khiển chưa chọn */
+  /* thang kích thước */
+  --bw: 2px;
+  --r-sm: 9px;
+  --r: 12px;
+  --r-lg: 16px;
+  --gap: 12px;
+  --pad: 14px;
+  --hard: 2px 2px 0 var(--ink);
+  /* thang chữ */
+  --fs-title: 20px;
+  --fs-group: 11px;
+  --fs-card: 13.5px;
+  --fs-label: 13px;
+  --fs-desc: 11.5px;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--ink);
+  font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--paper);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.settings * { box-sizing: border-box; }
+.settings.splash { align-items: center; justify-content: center; color: var(--muted); font-weight: 700; }
+
+/* ----- Thanh tiêu đề cửa sổ ----- */
+.settings .window-titlebar {
+  height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 6px 0 12px; color: var(--ink); background: var(--blue);
+  border-bottom: var(--bw) solid var(--ink); cursor: default;
+}
+.settings .window-titlebar-brand { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; font-weight: 900; }
+.settings .window-titlebar-brand img {
+  width: 22px; height: 22px; flex: none; object-fit: contain; border: 1.5px solid var(--ink);
+  border-radius: 7px; background: var(--surface);
+}
+.settings .window-titlebar-actions { display: flex; align-items: center; gap: 4px; }
+.settings .window-titlebar-button {
+  display: grid; place-items: center; width: 30px; height: 24px; padding: 0; color: var(--ink);
+  background: transparent; border: 1.5px solid transparent; border-radius: 8px; cursor: pointer;
+  transition: transform .15s, background .15s, box-shadow .15s;
+}
+.settings .window-titlebar-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.settings .window-titlebar-button:hover {
+  background: var(--lime); border-color: var(--ink); box-shadow: 1.5px 1.5px 0 var(--ink); transform: translate(-1px, -1px);
+}
+.settings .window-titlebar-button:active { transform: translate(1px, 1px); box-shadow: none; }
+.settings .window-titlebar-button.close:hover { color: #fff; background: var(--danger); }
+
+/* ----- Khung chính ----- */
+.settings .body { flex: 1; display: flex; min-height: 0; }
+
+/* ----- Sidebar: sân khấu nhân vật + menu ----- */
+.settings .side {
+  width: 176px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px 10px 10px;
+  background: var(--surface); border-right: var(--bw) solid var(--ink); overflow-y: auto; overflow-x: hidden;
+}
+.settings .side-logo {
+  display: block; flex: none; width: 104px; height: auto; margin: 4px auto 12px; user-select: none;
+  transform-origin: 50% 85%; animation: logoWobble 3.2s ease-in-out infinite;
+}
+@keyframes logoWobble {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@media (prefers-reduced-motion: reduce) { .settings .side-logo { animation: none; } }
+.settings .mname { margin: 2px 0 6px; text-align: center; font-size: 15px; font-weight: 900; letter-spacing: 2px; }
+.settings .side-ver { margin: auto 0 0; padding-top: 8px; text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); }
+
+.settings nav { position: relative; display: flex; flex-direction: column; gap: var(--nav-gap, 6px); min-width: 0; --nav-h: 40px; --nav-gap: 6px; }
+.settings .nav-pill {
+  position: absolute; top: 0; left: 0; width: 100%; height: var(--nav-h); border-radius: var(--r);
+  background: var(--blue); border: var(--bw) solid var(--ink); box-shadow: var(--hard);
+  transform: translateY(calc(var(--i, 0) * (var(--nav-h) + var(--nav-gap))));
+  transition: transform .42s cubic-bezier(.34, 1.5, .5, 1);
+}
+.settings .nav {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 9px; width: 100%; height: var(--nav-h); flex: none;
+  padding: 0 9px; background: none; border: var(--bw) solid transparent; border-radius: var(--r);
+  color: var(--ink); font: inherit; font-weight: 800; text-align: left; cursor: pointer;
+  transition: color .2s, transform .2s cubic-bezier(.34, 1.56, .64, 1);
+}
+.settings .nav:hover:not(.on) { transform: translateX(2px) rotate(-.5deg); }
+.settings .nav.on { color: #fff; }
+.settings .nav-ico {
+  display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 8px;
+  background: var(--paper); border: 1.5px solid var(--ink); color: var(--ink);
+  transition: transform .25s cubic-bezier(.34, 1.8, .64, 1), background .2s;
+}
+.settings .nav:hover .nav-ico { transform: rotate(-10deg) scale(1.08); }
+.settings .nav.on .nav-ico { background: var(--lime); transform: rotate(-6deg); }
+.settings .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ----- Nội dung ----- */
+.settings .content {
+  flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 20px 28px;
+  /* chừa sẵn chỗ thanh cuộn: khi kéo giãn cửa sổ, thanh cuộn hiện/ẩn liên tục sẽ làm nội dung co giãn 12px và giật */
+  scrollbar-gutter: stable;
+  user-select: text; -webkit-user-select: text;
+}
+.settings .content > * { max-width: 1020px; margin-left: auto; margin-right: auto; }
+.settings .content::-webkit-scrollbar { width: 12px; }
+.settings .content::-webkit-scrollbar-track { background: transparent; }
+.settings .content::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 10px; border: 3px solid var(--paper); }
+.settings .content::-webkit-scrollbar-thumb:hover { background: var(--ink); }
+
+/* Tiêu đề trang */
+.settings .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: var(--gap); }
+.settings .page-head-ico {
+  display: grid; place-items: center; width: 38px; height: 38px; flex: none; color: var(--ink);
+  background: var(--lime); border: var(--bw) solid var(--ink); border-radius: var(--r); box-shadow: var(--hard);
+  transform: rotate(-4deg);
+}
+.settings .page-head h1 { margin: 0; font-size: var(--fs-title); line-height: 1.15; font-weight: 900; }
+.settings .page-head p { margin: 2px 0 0; font-size: 12px; font-weight: 500; color: var(--muted); line-height: 1.4; }
+
+/* Tên nhóm */
+.settings .group-title {
+  display: flex; align-items: center; gap: 10px; margin-block: 18px 6px; font-size: var(--fs-group); font-weight: 900;
+  text-transform: uppercase; letter-spacing: 1px; color: var(--ink);
+}
+.settings .group-title::before { content: ""; width: 8px; height: 8px; flex: none; background: var(--blue); border: 1.5px solid var(--ink); border-radius: 3px; transform: rotate(45deg); }
+.settings .group-title::after { content: ""; flex: 1; border-top: 2px dashed var(--line); }
+.settings .page-head + .group-title { margin-top: 4px; }
+.settings .group-desc { margin-block: 0 10px; font-size: var(--fs-desc); font-weight: 500; color: var(--muted); line-height: 1.45; }
+
+/* ----- Lưới thẻ: 2 cột cân bằng theo chiều cao (không còn thẻ cao–thấp lệch nhau) ----- */
+.settings .cgrid { column-width: 300px; column-gap: var(--gap); margin-bottom: var(--gap); }
+.settings .cgrid > .card, .settings .cgrid > .adv { break-inside: avoid; margin: 0 0 var(--gap); }
+.settings .cgrid > .card.wide { column-span: all; }
+
+/* Biến thể hai cột tự xếp (trang Nhân vật): mỗi .ccol là một cột, thẻ trong cột xếp dọc liền nhau */
+.settings .cgrid.cgrid-cols { column-width: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gap); align-items: start; }
+.settings .ccol { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.settings .ccol > .card { margin: 0; }
+
+/* ----- Thẻ ----- */
+.settings .card {
+  margin-bottom: var(--gap); background: var(--surface); border: var(--bw) solid var(--line);
+  border-radius: var(--r-lg); box-shadow: 0 3px 0 var(--line);
+}
+.settings .cgrid > .card:nth-child(4n + 1), .settings .ccol > .card:nth-child(4n + 1) { --pip: var(--lime); }
+.settings .cgrid > .card:nth-child(4n + 2), .settings .ccol > .card:nth-child(4n + 2) { --pip: var(--blue); }
+.settings .cgrid > .card:nth-child(4n + 3), .settings .ccol > .card:nth-child(4n + 3) { --pip: var(--mint); }
+.settings .cgrid > .card:nth-child(4n + 4), .settings .ccol > .card:nth-child(4n + 4) { --pip: var(--yellow); }
+.settings .card-head { padding: 10px var(--pad) 0; }
+.settings .card-head h3, .settings .card-toggle h3 {
+  display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-card); font-weight: 900; line-height: 1.3;
+}
+.settings .card-head h3::before, .settings .card-toggle h3::before {
+  content: ""; width: 9px; height: 9px; flex: none; background: var(--pip, var(--lime));
+  border: 1.5px solid var(--ink); border-radius: 3px; transform: rotate(45deg);
+}
+.settings .card-head p { margin: 3px 0 0; font-size: var(--fs-desc); font-weight: 500; color: var(--muted); line-height: 1.45; }
+.settings .card-body { padding: 4px var(--pad) 6px; }
+.settings .card-head + .card-body { padding-top: 4px; }
+.settings .card-body:has(> .choices, > .mini) { padding-top: 10px; padding-bottom: 12px; }
+.settings .sub { display: block; margin: 8px 0 5px; font-size: var(--fs-desc); font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.settings .sub:first-child { margin-top: 6px; }
+.settings .card-body > .choices + .sub { margin-top: 12px; }

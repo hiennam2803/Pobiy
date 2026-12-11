@@ -16,7 +16,6 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 
 const POLL: Duration = Duration::from_millis(800);
 
-#[cfg(windows)]
 fn assert_topmost(w: &WebviewWindow) {
     use windows::Win32::{
         Foundation::HWND,
@@ -29,10 +28,6 @@ fn assert_topmost(w: &WebviewWindow) {
     }
 }
 
-#[cfg(not(windows))]
-fn assert_topmost(w: &WebviewWindow) {
-    let _ = w.set_always_on_top(true);
-}
 
 pub(crate) fn spawn(app: AppHandle) {
     thread::spawn(move || loop {

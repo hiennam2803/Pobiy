@@ -8,7 +8,6 @@ use crate::models::ModelState;
 use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::sim::physics::{limit_speed, Body};
 use crate::sim::PetState;
-#[cfg(windows)]
 use crate::system::window_frame::remove_dwm_frame;
 use std::time::Instant;
 use tauri::{AppHandle, State, WebviewWindow};
@@ -41,7 +40,6 @@ pub fn pet_ready(
     put(&window, geo.scale, x, y);
     window.show().map_err(|e| e.to_string())?;
     let _ = window.set_shadow(false);
-    #[cfg(windows)]
     remove_dwm_frame(&window, "sau show");
 
     let surface = {

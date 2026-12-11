@@ -4,7 +4,6 @@ use crate::commands::settings::open_settings_window;
 use crate::common::events::emit_anim;
 use crate::skills::swing::overlay::hide_swing_overlay;
 use crate::sim::PetState;
-#[cfg(windows)]
 use crate::system::window_frame::remove_dwm_frame;
 use tauri::{
     menu::{Menu, MenuItem},
@@ -32,7 +31,6 @@ fn toggle_pet(app: &AppHandle, item: &MenuItem<tauri::Wry>) {
     } else {
         let _ = w.show();
         let _ = w.set_shadow(false);
-        #[cfg(windows)]
         remove_dwm_frame(&w, "sau hiện lại");
         {
             let mut s = state.0.lock().unwrap();

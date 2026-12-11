@@ -9,7 +9,6 @@
 
 pub(crate) mod anchor;
 pub(crate) mod ceiling;
-#[cfg(windows)]
 pub(crate) mod native_overlay;
 pub(crate) mod overlay;
 pub(crate) mod style;

@@ -3,8 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import pobiyIcon from "../../assets/pobiycolor.png";
-import ModelSettings from "./ModelSettings";
-import SkillsPage from "./SkillsPage";
+import ModelSettings from "./model/ModelSettings";
+import SkillsPage from "./pages/SkillsPage";
 import type { ActivityLevel, CursorPatch, FlyStyle, Insets, Mode, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
 import {
     Advanced,

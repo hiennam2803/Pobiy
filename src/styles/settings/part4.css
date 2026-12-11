@@ -1,0 +1,80 @@
+/* ----- Dây tơ: bố cục 2 phần (xem trước + hình dáng | màu + độ dày + độ rõ) ----- */
+.settings .web-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; align-items: start; padding-top: 4px; }
+.settings .web-left, .settings .web-right { min-width: 0; }
+.settings .web-preview { margin: 4px 0 8px; padding: 2px 8px; overflow: hidden; background: var(--ink); border: var(--bw) solid var(--ink); border-radius: var(--r); }
+.settings .web-preview svg { display: block; }
+.settings .wp-ceiling { stroke: #8d93c9; stroke-width: 3; stroke-linecap: round; }
+.settings .wp-anchor { fill: #8d93c9; }
+.settings .wp-body { fill: var(--lime); stroke: #fff; stroke-width: 1.2; }
+.settings .colorfield { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-start; }
+.settings .swatches { display: flex; gap: 5px; }
+.settings .swatch {
+  width: 22px; height: 22px; padding: 0; border: var(--bw) solid var(--ink); border-radius: 50%; cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 var(--ink); transition: transform .15s cubic-bezier(.34, 1.8, .64, 1), box-shadow .12s;
+}
+.settings .swatch:hover { transform: translateY(-2px) scale(1.12); }
+.settings .swatch.on { transform: translate(1px, 1px) scale(1.08); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
+.settings .colorpick { width: 36px; height: 26px; padding: 2px; cursor: pointer; background: #fff; border: var(--bw) solid var(--ink); border-radius: var(--r-sm); }
+.settings .colorpick::-webkit-color-swatch-wrapper { padding: 0; }
+.settings .colorpick::-webkit-color-swatch { border: 0; border-radius: 5px; }
+.settings .hex { min-width: 64px; font: 700 12px/1 ui-monospace, Consolas, monospace; color: var(--muted); }
+.settings .web-shape-pick { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 6px; }
+.settings .web-shape-pick .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings .web-right .row:first-child { padding-top: 2px; }
+
+/* ----- Chuyển động chung ----- */
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes popIn { from { opacity: 0; transform: translateY(12px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes tickPop { from { transform: scale(0) rotate(-40deg); } to { transform: scale(1) rotate(0); } }
+.settings .content > *, .settings .skill-panel > * { animation: rise .4s cubic-bezier(.2, .9, .3, 1.15) backwards; }
+.settings .content > :nth-child(2), .settings .skill-panel > :nth-child(2) { animation-delay: 40ms; }
+.settings .content > :nth-child(3), .settings .skill-panel > :nth-child(3) { animation-delay: 80ms; }
+.settings .content > :nth-child(4), .settings .skill-panel > :nth-child(4) { animation-delay: 120ms; }
+.settings .content > :nth-child(n+5), .settings .skill-panel > :nth-child(n+5) { animation-delay: 160ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .settings *, .settings *::before, .settings *::after { animation: none !important; transition-duration: .01ms !important; }
+}
+
+/* ----- Cửa sổ hẹp: sidebar thu thành cột biểu tượng ----- */
+@media (max-width: 800px) {
+  .settings .side { width: 64px; padding: 10px 8px; align-items: center; }
+  .settings .side-logo { width: 44px; margin: 2px auto 8px; }
+  .settings .mname, .settings .nav-label, .settings .side-ver { display: none; }
+  .settings .side nav { width: 100%; }
+  .settings .nav { justify-content: center; padding: 0; }
+  .settings .content { padding: 14px 14px 24px; }
+}
+@media (max-width: 680px) {
+  .settings .web-grid { grid-template-columns: 1fr; }
+}
+
+/* ----- Tinh chỉnh bố cục sau khi kiểm tra ----- */
+.settings .row-control .slider { width: 140px; }
+/* nhóm 3 lựa chọn nằm trên một hàng */
+.settings .choices:has(> .choice:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.settings .choices:has(> .choice:nth-child(3):last-child) .choice { padding: 7px 8px; }
+.settings .choices:has(> .choice:nth-child(3):last-child) .choice b { padding-right: 0; }
+.settings .choices:has(> .choice:nth-child(3):last-child) .choice-tick { display: none; }
+/* hàng có điều khiển rộng: nhãn nằm trên, điều khiển bên dưới (không bóp nhãn) */
+.settings .row:has(.row-control .inline), .settings .row:has(.row-control .mactions) { flex-direction: column; align-items: stretch; gap: 6px; }
+.settings .row:has(.row-control .inline) .row-control, .settings .row:has(.row-control .mactions) .row-control { justify-content: flex-start; }
+.settings .row:has(.row-control .mactions) .mactions { justify-content: flex-start; }
+/* Đang kéo giãn cửa sổ (class do Settings.tsx gắn): dừng mọi animation/transition để chỉ còn việc dàn lại bố cục,
+   tránh các thẻ bị lệch rồi giật về chỗ cũ. */
+html.resizing .settings *,
+html.resizing .settings *::before,
+html.resizing .settings *::after,
+html.resizing .sleepfx span {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* Ảnh GIF đổi khung hình liên tục: tách ra lớp vẽ riêng để mỗi khung hình chỉ vẽ lại chính ảnh đó, không kéo theo việc
+   vẽ lại viền/bóng thẻ xung quanh (nguyên nhân viền thẻ nhích 1px qua lại giữa hai khung hình). */
+.settings .mdrop img,
+.settings .fxp-sprite img,
+.settings .side-logo {
+  will-change: transform;
+  backface-visibility: hidden;
+}

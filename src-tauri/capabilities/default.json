@@ -4,7 +4,6 @@
   "description": "Quyền tối thiểu cho cửa sổ Desktop Pet",
   "windows": [
     "main",
-    "swing-overlay",
     "settings"
   ],
   "permissions": [

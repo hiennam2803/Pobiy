@@ -62,15 +62,15 @@ pub fn run() {
             commands::settings::set_size,
             commands::settings::set_skill,
             commands::settings::set_activity_level,
-            commands::settings::set_web_swing_settings,
-            commands::settings::set_fly_settings,
-            commands::settings::set_fly_speed,
-            commands::settings::set_fly_extras,
-            commands::settings::set_throw_wall_stop,
-            commands::settings::set_fly_cursor_orbit_chance,
-            commands::settings::set_fly_circle_radius,
-            commands::settings::set_ceiling_web_settings,
-            commands::settings::set_ceiling_edge_swing_settings,
+            commands::settings::swing::set_web_swing_settings,
+            commands::settings::fly::set_fly_settings,
+            commands::settings::fly::set_fly_speed,
+            commands::settings::fly::set_fly_extras,
+            commands::settings::fly::set_throw_wall_stop,
+            commands::settings::fly::set_fly_cursor_orbit_chance,
+            commands::settings::fly::set_fly_circle_radius,
+            commands::settings::swing::set_ceiling_web_settings,
+            commands::settings::swing::set_ceiling_edge_swing_settings,
             commands::settings::set_fps,
             commands::settings::set_autostart,
             commands::settings::set_auto_pause,
@@ -80,7 +80,7 @@ pub fn run() {
             commands::settings::set_minimize_settings,
             commands::settings::set_cursor_settings,
             commands::settings::set_reaction_settings,
-            commands::settings::set_pull_tuning,
+            commands::settings::swing::set_pull_tuning,
             commands::settings::reset_skill_settings,
             commands::pet::pet_poke,
             commands::pet::pet_dizzy_ms,
@@ -167,7 +167,6 @@ pub fn run() {
                 s.reaction_cd_min_s = saved.reaction_cd_min_s.min(config::REACTION_CD_S_MAX);
                 s.reaction_cd_max_s = s.reaction_cd_min_s;
             }
-            #[cfg(windows)]
             match app.get_webview_window("main") {
                 Some(w) => system::window_frame::remove_dwm_frame(&w, "setup"),
                 None => eprintln!("[POBIY] không tìm thấy cửa sổ 'main'"),
@@ -194,7 +193,6 @@ pub fn run() {
                         s.remember_position();
                         common::settings::save(app, &s);
                     }
-                    #[cfg(windows)]
                     skills::swing::native_overlay::shutdown();
                 }
                 _ => {}

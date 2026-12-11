@@ -20,7 +20,6 @@ pub(crate) fn feed(s: &mut Sim, now: Instant) {
     while s.trail.front().map_or(false, |p| age(p.2) > LIFE_S) {
         s.trail.pop_front();
     }
-    #[cfg(windows)]
     {
         let (style, size) = (s.fly_trail_style, g.pw);
         // tia sáng cần liền nét: chèn thêm điểm giữa

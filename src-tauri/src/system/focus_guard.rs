@@ -13,7 +13,6 @@ use tauri::{AppHandle, Manager};
 
 const POLL: Duration = Duration::from_millis(1500);
 
-#[cfg(windows)]
 fn user_busy() -> bool {
     use windows::Win32::UI::Shell::SHQueryUserNotificationState;
     // 1 = máy khóa/screensaver, 2 = ứng dụng toàn màn hình, 3 = Direct3D toàn màn hình,
@@ -25,10 +24,6 @@ fn user_busy() -> bool {
     }
 }
 
-#[cfg(not(windows))]
-fn user_busy() -> bool {
-    false
-}
 
 fn pause(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
@@ -69,7 +64,6 @@ fn resume(app: &AppHandle) {
     };
     let _ = w.show();
     let _ = w.set_shadow(false);
-    #[cfg(windows)]
     crate::system::window_frame::remove_dwm_frame(&w, "sau tự hiện lại");
     if settled {
         emit_anim(&w, rest);

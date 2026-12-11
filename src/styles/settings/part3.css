@@ -1,0 +1,195 @@
+/* ----- Nâng cao (mở rộng) ----- */
+.settings .adv { margin-block: 6px var(--gap); background: rgba(255, 254, 250, .6); border: 2px dashed var(--edge); border-radius: var(--r-lg); }
+.settings .adv-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; color: inherit; font: inherit;
+  text-align: left; background: none; border: 0; border-radius: var(--r); cursor: pointer;
+}
+.settings .adv-toggle b { font-weight: 900; }
+.settings .adv-toggle span { margin-left: auto; font-size: var(--fs-desc); font-weight: 700; color: var(--muted); }
+.settings .adv-toggle svg { transition: transform .2s cubic-bezier(.34, 1.6, .64, 1); }
+.settings .adv.open .adv-toggle svg { transform: rotate(90deg); }
+.settings .adv-toggle:hover { background: rgba(255, 172, 95, .18); }
+.settings .adv-body { padding: 2px 10px 0; margin-bottom: 0; }
+.settings .adv-body > .card { box-shadow: none; }
+
+/* ===== Trang Nhân vật ===== */
+.settings .mtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 0 var(--gap); }
+.settings .mtabs button {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; background: var(--surface); color: var(--ink);
+  font: inherit; font-weight: 800; border: var(--bw) solid var(--edge); border-radius: var(--r);
+  cursor: pointer; transition: transform .15s cubic-bezier(.34, 1.7, .64, 1), box-shadow .12s, background .12s, border-color .12s;
+}
+.settings .mtabs button:hover:not(.on) { border-color: var(--ink); transform: translateY(-2px); }
+.settings .mtabs button.on { background: var(--blue); color: #fff; border-color: var(--ink); box-shadow: var(--hard); }
+.settings .mtabs button.bad { background: #FFE9A8; }
+.settings .mtabs button.bad.on { background: var(--blue); }
+.settings .mtabs .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--lime); border: 2px solid var(--ink); }
+.settings .mtabs button.add { padding: 0 9px; background: var(--lime); border-color: var(--ink); }
+.settings .merror {
+  margin-block: 0 var(--gap); padding: 8px 11px; background: #ffe3e8; color: #7a1027; font-size: 12px; font-weight: 600;
+  line-height: 1.5; border: var(--bw) solid var(--danger); border-radius: var(--r);
+}
+.settings .merror[role="alert"] { cursor: pointer; }
+.settings .mactions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.settings .mbadge { padding: 2px 10px; background: var(--lime); border: 1.5px solid var(--ink); border-radius: 999px; font-size: 11.5px; font-weight: 900; }
+.settings .mconfirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 700; }
+.settings .msection { margin-bottom: 4px; }
+
+/* Ô ảnh của nhân vật: thẻ nhỏ gọn xếp lưới */
+.settings .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: var(--gap); }
+.settings .mslot {
+  display: flex; gap: 10px; padding: 8px; background: var(--surface); min-width: 0;
+  border: var(--bw) solid var(--line); border-radius: var(--r-lg); box-shadow: 0 3px 0 var(--line);
+}
+.settings .mslot.more { grid-column: 1 / -1; }
+.settings .mdrop {
+  width: 60px; height: 60px; flex: none; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 4px; font-size: 11px; font-weight: 900; color: var(--muted); cursor: pointer;
+  border: 2px dashed var(--edge); border-radius: var(--r);
+  transition: transform .2s cubic-bezier(.34, 1.7, .64, 1), background-color .15s, border-color .15s;
+  background: repeating-conic-gradient(#f3e8d6 0% 25%, #fbf5ea 0% 50%) 50% / 12px 12px;
+}
+.settings .mslot.empty .mdrop { background: var(--sunk); }
+.settings .mdrop span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.settings .mdrop:hover, .settings .mdrop.over { transform: rotate(-3deg) scale(1.05); border-style: solid; border-color: var(--ink); color: var(--ink); }
+.settings .mdrop.over { background: var(--lime); }
+.settings .mdrop img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; transition: transform .15s ease-out; }
+.settings .minfo { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 3px; }
+.settings .minfo b { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 12.5px; line-height: 1.25; font-weight: 800; }
+.settings .minfo-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.settings .mtag { display: inline-block; padding: 0 6px; background: var(--lime); border: 1.5px solid var(--ink); border-radius: 999px; font-size: 9.5px; font-weight: 900; }
+.settings .mbtns { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11.5px; }
+.settings .mrow { display: flex; align-items: center; gap: 8px; }
+.settings .mrow-label { flex: none; width: 34px; font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.settings .mrow .slider { flex: 1; min-width: 0; }
+.settings .mslot.more .mrow .slider { max-width: 320px; }
+/* Thẻ hiệu ứng ngủ: dùng chung khung .mslot với các ô ảnh khác; bấm “Chữ · cỡ · màu · vị trí” thì mở rộng cả hàng */
+.settings .fxleft { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.settings .fx-stage {
+  position: relative; container-type: size; overflow: hidden; flex: none; box-sizing: border-box; width: 60px; height: 60px;
+  border: 2px dashed var(--edge); border-radius: var(--r);
+  background: repeating-conic-gradient(#f3e8d6 0% 25%, #fbf5ea 0% 50%) 50% / 12px 12px;
+}
+.settings .fxslot.more .fx-stage { width: 150px; height: 150px; }
+/* tách animation chữ ra lớp vẽ riêng để co/giãn thẻ không để lại vệt viền */
+.settings .fx-stage { isolation: isolate; contain: paint; }
+/* thẻ mở rộng: cho phần chỉnh xuống dòng khi cửa sổ hẹp thay vì tràn ra ngoài viền */
+.settings .fxslot { overflow: hidden; }
+.settings .fxslot.more { flex-wrap: wrap; }
+.settings .fxslot.more .minfo { flex: 1 1 240px; }
+.settings .fxslot .colorfield { max-width: 100%; }
+.settings .fxslot.off .fx-stage { background: var(--sunk); }
+/* Y hệt lớp .sprite của cửa sổ nhân vật: ảnh căn đáy – giữa, xoay quanh tâm theo mặt bám */
+.settings .fxp-sprite { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; transition: none; }
+.settings .fxp-sprite img { object-fit: contain; object-position: center bottom; pointer-events: none; -webkit-user-drag: none; }
+.settings .fxsurfaces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 150px; }
+.settings .fxsurfaces .mflip { height: 24px; padding: 0; font-size: 11px; }
+.settings .fxslot .minfo-top { flex-wrap: wrap; gap: 4px 10px; }
+.settings .fxfields { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.settings .fxfields[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+.settings .mrow-label.fx { width: 58px; }
+.settings .fxfields .textfield { flex: 1; width: auto; min-width: 100px; max-width: 200px; }
+.settings .fxhelp { margin: -2px 0 0 66px; font-size: 11px; font-weight: 500; line-height: 1.4; color: var(--muted); }
+/* Tùy chỉnh điểm neo sợi tơ của đu dây: lớp vẽ tơ + chấm kéo nằm đè lên ô xem trước (cùng hệ trục với cửa sổ nhân vật) */
+.settings .fx-web { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.settings .fx-handle { fill: var(--lime); stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: all; cursor: grab; }
+.settings .fx-handle:active { cursor: grabbing; }
+.settings .fxdirs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 150px; }
+.settings .fxdirs .mflip { height: 24px; padding: 0; font-size: 11px; }
+.settings .fxhelp-flush { margin: 0; }
+.settings .web-anchor { margin-top: 12px; }
+.settings .mflip { height: 26px; padding: 0 10px; font-size: 12px; }
+.settings .mflip.on { background: var(--lime); }
+.settings .madd { height: 30px; }
+.settings .madd.over { background: var(--lime); }
+
+/* ===== Trang Kỹ năng ===== */
+.settings .walk-card {
+  --c: #ff9f43;
+  display: flex; align-items: center; gap: 12px; margin-bottom: var(--gap); padding: 8px 12px;
+  background: #DDF1FC; border: var(--bw) solid #7EC4E8; border-radius: var(--r-lg); box-shadow: 0 3px 0 #7EC4E8;
+}
+.settings .walk-art { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: var(--r); background: var(--ink); }
+.settings .walk-art svg { width: 38px; height: 38px; }
+.settings .walk-text { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.settings .walk-text b { font-size: 14px; font-weight: 900; }
+.settings .walk-text span { font-size: 12px; font-weight: 500; color: #3d6a82; }
+
+.settings .skill-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin-bottom: var(--gap); }
+.settings .skill-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; background: #fff;
+  color: var(--ink); font: inherit; cursor: pointer; border: var(--bw) solid var(--edge); border-radius: var(--r-lg);
+  animation: popIn .5s cubic-bezier(.34, 1.6, .5, 1) backwards; animation-delay: calc(var(--i) * 60ms);
+  transition: transform .2s cubic-bezier(.34, 1.7, .64, 1), box-shadow .15s, background .15s, border-color .15s;
+}
+.settings .skill-tile:hover:not(.on) { border-color: var(--ink); transform: translateY(-3px) rotate(-1deg); }
+.settings .skill-tile.on { background: var(--lime); border-color: var(--ink); box-shadow: var(--hard); }
+.settings .skill-tile b { font-size: 12.5px; font-weight: 900; }
+.settings .skill-art-wrap {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--r); background: var(--ink);
+  transition: transform .25s cubic-bezier(.34, 1.8, .64, 1);
+}
+.settings .skill-art-wrap svg { width: 42px; height: 42px; }
+.settings .skill-tile:hover .skill-art-wrap, .settings .skill-tile.on .skill-art-wrap { transform: scale(1.08) rotate(-3deg); }
+.settings .skill-tile.soon .skill-art-wrap { opacity: .85; }
+.settings .chip { padding: 0 8px; font-size: 10.5px; font-weight: 800; border: 1.5px solid var(--edge); border-radius: 999px; background: #fff; color: var(--muted); }
+.settings .chip-on { background: var(--lime); border-color: var(--ink); color: var(--ink); }
+.settings .skill-tile.on .chip-on { background: var(--ink); color: var(--lime); }
+.settings .chip-soon { background: #fff3cf; border-color: var(--ink); color: var(--ink); }
+.settings .chip.pulse { animation: chipPulse 2s infinite; }
+@keyframes chipPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 159, 67, .6); } 50% { box-shadow: 0 0 0 6px rgba(255, 159, 67, 0); } }
+.settings .skill-desc { margin-block: 0 var(--gap); color: var(--muted); font-size: 12px; font-weight: 600; }
+.settings .soon-box { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; text-align: center; color: var(--muted); font-weight: 600; }
+.settings .soon-box p { margin: 0; }
+.settings .soon-badge { padding: 2px 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--yellow); color: var(--ink); font-weight: 900; box-shadow: var(--hard); }
+.settings .soon-badge.calm { background: var(--lime); }
+.settings .skills-reset { margin-block: 4px 8px; }
+.settings .skills-reset .card { margin-bottom: 0; }
+.settings .skills-reset .btn.confirm { background: #ff5078; color: #fff; }
+
+/* ----- Hình minh họa kỹ năng (chạy khi chọn hoặc rê chuột) ----- */
+.settings .art { overflow: visible; }
+.settings .skill-tile:not(.on):not(:hover) .art * { animation-play-state: paused; }
+.settings .always .art * { animation-play-state: running !important; }
+.settings .art .critter circle:first-child { fill: var(--c, #ff9f43); stroke: #fff; stroke-width: 1.2; }
+.settings .art .eye { fill: #fff; }
+.settings .art .pupil { fill: var(--ink); }
+.settings .art-ceiling, .settings .walk-ground { stroke: #8d93c9; stroke-width: 2; stroke-linecap: round; fill: none; }
+.settings .art-thread { stroke: #fff; stroke-width: 1.6; }
+
+.settings .swing-pendulum { transform-origin: 32px 6px; animation: swingArc 1.7s ease-in-out infinite alternate; }
+@keyframes swingArc { from { transform: rotate(-30deg); } to { transform: rotate(30deg); } }
+.settings .tp-ring { fill: rgba(255, 159, 67, .1); stroke: var(--lime); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ring 1.2s ease-in-out infinite alternate; }
+.settings .tp-b { animation-delay: .6s; }
+@keyframes ring { from { opacity: .35; transform: scale(.85); } to { opacity: 1; transform: scale(1.08); } }
+.settings .tp-body { transform-box: fill-box; transform-origin: center; animation: warp 2.8s infinite; }
+@keyframes warp {
+  0%, 18%  { transform: translateX(0) scale(1); opacity: 1; }
+  32%      { transform: translateX(0) scale(.1, 1.5); opacity: 0; }
+  33%      { transform: translateX(38px) scale(.1, 1.5); opacity: 0; }
+  48%, 68% { transform: translateX(38px) scale(1); opacity: 1; }
+  82%      { transform: translateX(38px) scale(.1, 1.5); opacity: 0; }
+  83%      { transform: translateX(0) scale(.1, 1.5); opacity: 0; }
+  100%     { transform: translateX(0) scale(1); opacity: 1; }
+}
+.settings .tp-spark { fill: #fff; animation: twinkle 1.1s ease-in-out infinite; }
+.settings .tp-spark.s2 { animation-delay: .5s; }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1.3); } }
+.settings .fly-body { animation: bob 1.4s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(-5px); } to { transform: translateY(4px); } }
+.settings .wing { fill: #fff; opacity: .9; }
+.settings .wing-l { transform-origin: 26px 38px; animation: flapL .32s ease-in-out infinite alternate; }
+.settings .wing-r { transform-origin: 38px 38px; animation: flapR .32s ease-in-out infinite alternate; }
+@keyframes flapL { from { transform: rotate(-22deg); } to { transform: rotate(14deg); } }
+@keyframes flapR { from { transform: rotate(22deg); } to { transform: rotate(-14deg); } }
+.settings .fly-cloud { fill: rgba(255, 255, 255, .14); animation: drift 3s linear infinite; }
+@keyframes drift { from { transform: translateX(10px); } to { transform: translateX(-14px); } }
+.settings .walk-ground { stroke-dasharray: 4 5; animation: ground .55s linear infinite; }
+@keyframes ground { to { stroke-dashoffset: -9; } }
+.settings .walk-body { animation: step .5s ease-in-out infinite alternate; }
+@keyframes step { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+.settings .leg { stroke: var(--c, #ff9f43); stroke-width: 2.8; stroke-linecap: round; transform-box: fill-box; transform-origin: 50% 0; animation: legSwing .5s ease-in-out infinite alternate; }
+.settings .leg-b { animation-direction: alternate-reverse; }
+@keyframes legSwing { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+.settings .none-body { transform-origin: 32px 54px; animation: breathe 2.2s ease-in-out infinite alternate; }
+@keyframes breathe { from { transform: scale(1.04, .96); } to { transform: scale(.97, 1.04); } }

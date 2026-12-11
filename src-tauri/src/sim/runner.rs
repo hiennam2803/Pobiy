@@ -17,11 +17,8 @@ use crate::sim::flight::step_flight;
 use crate::skills::walk::step_walk;
 use crate::skills::swing::anchor::WebAnchor;
 use crate::skills::swing::wall::step_swing;
-#[cfg(windows)]
 use crate::skills::swing::native_overlay;
 use std::time::{Duration, Instant};
-#[cfg(not(windows))]
-use tauri::Emitter;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 
 /// Pet đang bị cầm: bám theo con trỏ, ghi mẫu để tính lực ném, và xem người dùng có đang
@@ -70,15 +67,6 @@ fn step_physics(s: &mut Sim, b: &Bounds, now: Instant, dt: f64, ev: &mut TickEve
     }
 }
 
-/// Một khung sợi tơ gửi cho overlay webview (nền tảng không phải Windows): đoạn dây + kiểu vẽ.
-#[cfg(not(windows))]
-#[derive(Clone, serde::Serialize)]
-struct SwingFrame {
-    #[serde(flatten)]
-    line: crate::skills::swing::wall::SwingLine,
-    #[serde(flatten)]
-    paint: crate::skills::swing::style::WebPaint,
-}
 
 /// Phát animation/overlay sau tick (đã nhả khoá).
 fn publish(
@@ -93,27 +81,11 @@ fn publish(
         if let Err(e) = setup_swing_overlay(app) {
             eprintln!("[POBIY] tạo overlay sợi tơ lỗi: {e}");
         }
-        #[cfg(not(windows))]
-        if let Some(overlay) = app.get_webview_window("swing-overlay") {
-            if let Err(e) = overlay.show() {
-                eprintln!("[POBIY] hiện overlay sợi tơ lỗi: {e}");
-            }
-        }
     }
     if let Some(line) = ev.swing_line.filter(|_| draw_web) {
         // Kiểu tơ của model đang dùng (khoá models chỉ giữ trong chớp mắt, pet đã nhả khoá).
         let paint = app.state::<ModelState>().0.lock().unwrap().web_paint();
-        #[cfg(windows)]
         native_overlay::draw(line, scale, paint);
-        #[cfg(not(windows))]
-        {
-            let _ = scale;
-            if let Some(overlay) = app.get_webview_window("swing-overlay") {
-                if let Err(e) = overlay.emit("swing-line", SwingFrame { line, paint }) {
-                    eprintln!("[POBIY] cập nhật sợi tơ lỗi: {e}");
-                }
-            }
-        }
     }
     if ev.swing_finished {
         hide_swing_overlay(app);
