@@ -23,6 +23,7 @@ pub(crate) enum SpecialSkill {
 
 pub(crate) mod fly;
 pub(crate) mod planned;
+pub(crate) mod trail;
 pub(crate) mod swing;
 pub(crate) mod walk;
 

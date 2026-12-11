@@ -43,6 +43,11 @@ const MAX_STEP_DT: f64 = 0.05;
 /// Thời lượng "mở" của chuyến bay theo chuột: kết thúc không biết trước nên luôn để dư (giây).
 const OPEN_END_S: f64 = 60.0;
 
+/// Bay theo chuột chạy đều nên trông chậm hơn bay thường (vọt nhanh giữa chuyến): nhân thêm cho ngang nhau.
+const CURSOR_SPEED_SYNC: f64 = 1.5;
+/// Bước mô phỏng lái dài nhất (giây mô phỏng).
+const SUB_STEP_DT: f64 = 0.02;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) enum FlyStyle {
     #[default]
@@ -86,6 +91,8 @@ pub(crate) struct CursorOrbit {
     radius: f64,
     /// tốc độ bay thường (px/s)
     cruise: f64,
+    /// hệ số tốc độ người dùng chỉnh: mô phỏng lái chạy nhanh/chậm hơn chừng này lần (đường bay giữ nguyên dáng)
+    time_scale: f64,
     cursor: Option<SmoothedCursor>,
     /// góc trên-trái hiện tại
     pos: (f64, f64),
@@ -179,6 +186,24 @@ impl Flight {
         }
     }
 
+    /// Áp hệ số tốc độ (1.0 = mặc định), gọi một lần ngay sau khi lên kế hoạch.
+    pub(crate) fn with_speed(mut self, factor: f64) -> Self {
+        match self.cursor_orbit.as_mut() {
+            Some(orbit) => orbit.time_scale = factor * CURSOR_SPEED_SYNC,
+            // chia SAU khi đã kẹp MIN/MAX nên chuyến ngắn hay dài đều đổi tốc độ
+            None => self.duration /= factor,
+        }
+        self
+    }
+
+    /// Số vòng bay quanh chuột (chỉ có tác dụng với kiểu theo chuột).
+    pub(crate) fn with_loops(mut self, loops: u8) -> Self {
+        if let Some(orbit) = self.cursor_orbit.as_mut() {
+            orbit.loops = f64::from(loops.clamp(1, 5));
+        }
+        self
+    }
+
     /// Tiến độ `t` ∈ [0, 1] (theo thời gian) → (vị trí, góc xoay sprite).
     pub(crate) fn at(&self, t: f64) -> ((f64, f64), FlyPose) {
         let s = ease(t);
@@ -255,7 +280,7 @@ impl CursorOrbit {
                 let av = 1.0 - (-dt / CURSOR_VEL_SMOOTH_S).exp();
                 let mut vel = (c.vel.0 + (inst.0 - c.vel.0) * av, c.vel.1 + (inst.1 - c.vel.1) * av);
                 // chuột vụt đi rất nhanh thì đừng đón đầu quá đà
-                let max_v = self.cruise * 3.0;
+                let max_v = self.cruise * self.time_scale * 3.0;
                 let speed = vel.0.hypot(vel.1);
                 if speed > max_v {
                     vel = (vel.0 / speed * max_v, vel.1 / speed * max_v);
@@ -277,6 +302,20 @@ impl CursorOrbit {
         if dt <= 0.0 {
             return self.snapshot(self.exit, false);
         }
+        // bay nhanh thì chia nhỏ bước để lái vẫn mượt và bám được vòng tròn
+        let scaled = dt * self.time_scale;
+        let n = (scaled / SUB_STEP_DT).ceil().max(1.0);
+        let mut step = self.advance(scaled / n, elapsed, b);
+        for _ in 1..n as u32 {
+            if step.finished {
+                break;
+            }
+            step = self.advance(scaled / n, elapsed, b);
+        }
+        step
+    }
+
+    fn advance(&mut self, dt: f64, elapsed: f64, b: &Bounds) -> OrbitStep {
         if self.exit.is_some() {
             return self.step_exit(dt, b);
         }
@@ -291,7 +330,7 @@ impl CursorOrbit {
         // Đón đầu: bay tới chỗ chuột sắp tới, giảm dần khi đã gần để vào quỹ đạo quanh chỗ chuột thật sự đứng.
         let d_raw = (pet.0 - cur.pos.0).hypot(pet.1 - cur.pos.1);
         let fade = ((d_raw - radius) / (2.0 * radius)).clamp(0.0, 1.0);
-        let lead = (d_raw / cruise).min(CHASE_LEAD_S / 0.6 * 0.8).min(CHASE_LEAD_S) * fade;
+        let lead = (d_raw / cruise).min(CHASE_LEAD_S / 0.6 * 0.8).min(CHASE_LEAD_S) / self.time_scale * fade;
         let predicted = (cur.pos.0 + cur.vel.0 * lead, cur.pos.1 + cur.vel.1 * lead);
         let pad = 0.3 * radius + 12.0;
         let center = fit_center(b, self.half, radius + pad, predicted);
@@ -321,7 +360,7 @@ impl CursorOrbit {
         let loop_time = std::f64::consts::TAU * radius / (ORBIT_SPEED_FACTOR * cruise);
         let timed_out = match self.captured_at {
             None => elapsed >= self.chase_deadline,
-            Some(at) => elapsed - at > 3.0 * loop_time + 1.0,
+            Some(at) => elapsed - at > ((self.loops + 2.0) * loop_time + 1.0) / self.time_scale,
         };
         if self.swept >= std::f64::consts::TAU * self.loops || timed_out {
             self.begin_exit(b);
@@ -612,6 +651,7 @@ pub(crate) fn plan_cursor_orbit(
             half,
             radius,
             cruise,
+            time_scale: 1.0,
             cursor: Some(SmoothedCursor { pos: cursor, vel: (0.0, 0.0) }),
             pos,
             heading,

@@ -85,6 +85,9 @@ pub(crate) const FLY_SINE_CHANCE_DEFAULT: u8 = 33;
 pub(crate) const FLY_CIRCLE_CHANCE_DEFAULT: u8 = 33;
 pub(crate) const FLY_CURSOR_ORBIT_CHANCE_DEFAULT: u8 = 15;
 pub(crate) const FLY_SPEED_PER_SIZE: f64 = 5.0; // tốc độ trung bình = cỡ pet × hệ số này (px/s)
+pub(crate) const FLY_SPEED_PCT_DEFAULT: u16 = 100; // tốc độ bay người dùng chỉnh (%), áp dụng cho mọi kiểu bay
+pub(crate) const FLY_SPEED_PCT_MIN: u16 = 50;
+pub(crate) const FLY_SPEED_PCT_MAX: u16 = 300;
 pub(crate) const FLY_MIN_S: f64 = 1.2; // chuyến bay ngắn nhất / dài nhất (giây)
 pub(crate) const FLY_MAX_S: f64 = 5.0;
 pub(crate) const FLY_BOW_MIN: f64 = 0.10; // độ cong: điểm điều khiển lệch khỏi đường thẳng bấy nhiêu lần chiều dài chuyến bay

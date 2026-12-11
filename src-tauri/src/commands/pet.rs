@@ -158,6 +158,7 @@ pub fn drag_start(app: AppHandle, window: WebviewWindow, state: State<PetState>)
         s.chase = None;
         s.pull = None; // đang bị tơ kéo con trỏ mà cầm pet thì thôi (overlay bị ẩn ngay bên dưới)
         s.dragging = true;
+        s.recall = None;
         s.active = true;
         s.platform = None; // nhấc lên khỏi mép cửa sổ (nếu đang đứng trên đó)
         s.note_user_touch(Instant::now()); // bị cầm = có người chạm: đánh thức nếu đang ngủ (và chào nếu vừa quay lại)
@@ -198,6 +199,7 @@ pub fn drag_end(window: WebviewWindow, state: State<PetState>) {
         s.dragging = false;
         s.active = true;
         s.last_tick = now;
+        s.recall = s.thrown_for_recall(vx, vy).then_some(now);
     }
     emit_surface(&window, None);
     emit_anim(&window, "roll"); // buông ra thì lăn

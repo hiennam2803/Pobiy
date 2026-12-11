@@ -212,6 +212,23 @@ export default function Settings() {
         }).catch(logError("Không lưu được cài đặt bay"));
     };
 
+    const setFlySpeed = (speedPct: number, commit: boolean) => {
+        update({ flySpeedPct: speedPct });
+        invoke("set_fly_speed", { speedPct, commit }).catch(logError("Không lưu được tốc độ bay"));
+    };
+
+    const setFlyExtras = (patch: Partial<Pick<View, "flyOrbitLoops" | "flyTrailStyle" | "flyTrailColor">>, commit: boolean) => {
+        update(patch);
+        const v = { ...data, ...patch };
+        invoke("set_fly_extras", { loops: v.flyOrbitLoops, trailStyle: v.flyTrailStyle, trailColor: v.flyTrailColor, commit })
+            .catch(logError("Không lưu được cài đặt bay"));
+    };
+
+    const setThrowWallStop = (enabled: boolean) => {
+        update({ throwWallStop: enabled });
+        invoke("set_throw_wall_stop", { enabled }).catch(logError("Không lưu được cài đặt ném"));
+    };
+
     const setFlyCursorOrbitChance = (chance: number, commit: boolean) => {
         const nextChance = Math.round(clamp(chance, 0, 100));
         update({ flyCursorOrbitChance: nextChance });
@@ -649,7 +666,7 @@ export default function Settings() {
                     {page === "skills" && (
                         <SkillsPage
                             data={data}
-                            h={{ setSkill, setFlyChance, setFlyRatio, setFlyCircleRadius, setFlyCursorOrbitChance, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
+                            h={{ setSkill, setThrowWallStop, setFlyExtras, setFlySpeed, setFlyChance, setFlyRatio, setFlyCircleRadius, setFlyCursorOrbitChance, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
                         />
                     )}
 

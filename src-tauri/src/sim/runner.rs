@@ -147,6 +147,10 @@ fn publish(
     if let Some(dir) = ev.swing_dir_changed {
         emit_swing_dir(win, dir);
     }
+    // lấy thăng bằng thì đứng thẳng, rồi chuyển sang ảnh bay
+    if let Some(a) = ev.recall_anim {
+        emit_anim(win, a);
+    }
     if let Some(pose) = ev.fly_pose {
         emit_fly_pose(win, &pose);
     }
@@ -292,6 +296,7 @@ pub(crate) fn spawn(app: AppHandle) {
             } else {
                 None
             };
+            let recalling;
             let (active, dragging, pulling, pet_fps, web_fps, facing) = {
                 let mut s = state.0.lock().unwrap();
                 if let (Some(c), Some(geo)) = (cursor_now, s.geo) {
@@ -300,6 +305,7 @@ pub(crate) fn spawn(app: AppHandle) {
                 anim = anim.or(s.behavior_tick(frame_start));
                 // vừa bắt đầu đi (hoặc vừa quay đầu): báo hướng nhìn TRƯỚC khi phát animation đi
                 let facing = s.facing_change();
+                recalling = s.recall.is_some();
                 (s.active, s.dragging, s.pull.is_some(), s.pet_fps, s.web_fps, facing)
             };
             if let Some(f) = facing {
@@ -351,7 +357,7 @@ pub(crate) fn spawn(app: AppHandle) {
                 .unwrap()
                 .flight
                 .map_or(false, |flight| flight.style == crate::skills::fly::FlyStyle::CursorOrbit);
-            let cursor = if dragging || pulling || following_cursor { win.cursor_position().ok() } else { None };
+            let cursor = if dragging || pulling || following_cursor || recalling { win.cursor_position().ok() } else { None };
 
             let mut ev = TickEvents::default();
             let mut walking = false;
@@ -386,6 +392,9 @@ pub(crate) fn spawn(app: AppHandle) {
                     step_walk(&mut s, &geo, &wb, dt, &mut ev);
                     // chạm mép quay đầu / vòng góc có thể đổi hướng nhìn ngay trong tick này
                     ev.facing = s.facing_change();
+                } else if s.recall.is_some() {
+                    let cursor = cursor.map(|c| (c.x / geo.scale, c.y / geo.scale));
+                    s.step_recall(&b, now, dt, cursor, &mut ev);
                 } else {
                     step_physics(&mut s, &b, now, dt, &mut ev);
                 }

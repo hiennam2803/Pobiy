@@ -55,6 +55,11 @@ pub struct SettingsView {
     web_swing_enabled: bool,
     web_swing_chance: u8,
     fly_chance: u8,
+    fly_speed_pct: u16,
+    fly_orbit_loops: u8,
+    fly_trail_style: u8,
+    fly_trail_color: u32,
+    throw_wall_stop: bool,
     fly_arc_chance: u8,
     fly_sine_chance: u8,
     fly_circle_chance: u8,
@@ -112,6 +117,11 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         web_swing_enabled: s.web_swing_enabled,
         web_swing_chance: s.web_swing_chance,
         fly_chance: s.fly_chance,
+        fly_speed_pct: s.fly_speed_pct,
+        fly_orbit_loops: s.fly_orbit_loops,
+        fly_trail_style: s.fly_trail_style,
+        fly_trail_color: s.fly_trail_color,
+        throw_wall_stop: s.throw_wall_stop,
         fly_arc_chance: s.fly_arc_chance,
         fly_sine_chance: s.fly_sine_chance,
         fly_circle_chance: s.fly_circle_chance,
@@ -259,6 +269,11 @@ pub fn reset_skill_settings(app: AppHandle, state: State<PetState>) {
     s.web_swing_enabled = d.web_swing_enabled;
     s.web_swing_chance = d.web_swing_chance;
     s.fly_chance = d.fly_chance;
+    s.fly_speed_pct = d.fly_speed_pct;
+    s.fly_orbit_loops = d.fly_orbit_loops;
+    s.fly_trail_style = d.fly_trail_style;
+    s.fly_trail_color = d.fly_trail_color;
+    s.throw_wall_stop = d.throw_wall_stop;
     s.fly_arc_chance = d.fly_arc_chance;
     s.fly_sine_chance = d.fly_sine_chance;
     s.fly_circle_chance = d.fly_circle_chance;
@@ -430,6 +445,34 @@ pub fn set_fly_settings(
     s.fly_arc_chance = arc_chance;
     s.fly_sine_chance = sine_chance;
     s.fly_circle_chance = circle_chance;
+    if commit {
+        save(&app, &s);
+    }
+}
+
+/// Tốc độ bay (%) cho mọi kiểu bay; có hiệu lực từ chuyến bay kế tiếp.
+#[tauri::command]
+pub fn set_fly_speed(app: AppHandle, state: State<PetState>, speed_pct: u16, commit: bool) {
+    let mut s = state.0.lock().unwrap();
+    s.fly_speed_pct = speed_pct.clamp(FLY_SPEED_PCT_MIN, FLY_SPEED_PCT_MAX);
+    if commit {
+        save(&app, &s);
+    }
+}
+
+#[tauri::command]
+pub fn set_throw_wall_stop(app: AppHandle, state: State<PetState>, enabled: bool) {
+    let mut s = state.0.lock().unwrap();
+    s.throw_wall_stop = enabled;
+    save(&app, &s);
+}
+
+#[tauri::command]
+pub fn set_fly_extras(app: AppHandle, state: State<PetState>, loops: u8, trail_style: u8, trail_color: u32, commit: bool) {
+    let mut s = state.0.lock().unwrap();
+    s.fly_orbit_loops = loops.clamp(1, 5);
+    s.fly_trail_style = trail_style.min(3);
+    s.fly_trail_color = trail_color & 0xFF_FFFF;
     if commit {
         save(&app, &s);
     }

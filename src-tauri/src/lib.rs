@@ -64,6 +64,9 @@ pub fn run() {
             commands::settings::set_activity_level,
             commands::settings::set_web_swing_settings,
             commands::settings::set_fly_settings,
+            commands::settings::set_fly_speed,
+            commands::settings::set_fly_extras,
+            commands::settings::set_throw_wall_stop,
             commands::settings::set_fly_cursor_orbit_chance,
             commands::settings::set_fly_circle_radius,
             commands::settings::set_ceiling_web_settings,
@@ -109,6 +112,13 @@ pub fn run() {
                 s.web_swing_enabled = saved.web_swing_enabled;
                 s.web_swing_chance = saved.web_swing_chance.min(100);
                 s.fly_chance = saved.fly_chance.min(100);
+                s.fly_speed_pct = saved
+                    .fly_speed_pct
+                    .clamp(common::config::FLY_SPEED_PCT_MIN, common::config::FLY_SPEED_PCT_MAX);
+                s.fly_orbit_loops = saved.fly_orbit_loops;
+                s.fly_trail_style = saved.fly_trail_style;
+                s.fly_trail_color = saved.fly_trail_color;
+                s.throw_wall_stop = saved.throw_wall_stop;
                 let (fly_arc_chance, fly_sine_chance, fly_circle_chance) = common::settings::normalize_fly_chances(
                     saved.fly_arc_chance.min(100),
                     saved.fly_sine_chance.min(100),

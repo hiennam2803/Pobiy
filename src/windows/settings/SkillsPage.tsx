@@ -176,6 +176,9 @@ function ResetSkillsCard({ onReset }: { onReset: () => void }) {
 export interface SkillHandlers {
     setSkill: (skill: SkillChoice) => void;
     setFlyChance: (chance: number, commit: boolean) => void;
+    setFlySpeed: (speedPct: number, commit: boolean) => void;
+    setFlyExtras: (patch: Partial<Pick<View, "flyOrbitLoops" | "flyTrailStyle" | "flyTrailColor">>, commit: boolean) => void;
+    setThrowWallStop: (enabled: boolean) => void;
     setFlyRatio: (style: FlyStyle, ratio: number, commit: boolean) => void;
     setFlyCircleRadius: (bound: "min" | "max", radiusPx: number, commit: boolean) => void;
     setFlyCursorOrbitChance: (chance: number, commit: boolean) => void;
@@ -327,6 +330,43 @@ export default function SkillsPage({
 
                 {skill.id === "fly" && (
                     <CardGrid>
+                        <Card title="Tốc độ bay" desc="Áp dụng cho mọi kiểu bay: vòng cung, hình sin, vòng tròn, bay thẳng quãng ngắn và bay quanh chuột." wide>
+                            <Row label="Tốc độ" hint="100% là tốc độ gốc. Có hiệu lực từ chuyến bay kế tiếp.">
+                                <Slider
+                                    label="Tốc độ bay"
+                                    min={50}
+                                    max={300}
+                                    step={10}
+                                    unit="%"
+                                    value={data.flySpeedPct}
+                                    onChange={h.setFlySpeed}
+                                />
+                            </Row>
+                        </Card>
+                        <Card title="Vòng quanh chuột và vệt bay" wide>
+                            <Row label="Số vòng quanh chuột">
+                                <Slider label="Số vòng quanh chuột" min={1} max={5} value={data.flyOrbitLoops}
+                                    onChange={(v, c) => h.setFlyExtras({ flyOrbitLoops: v }, c)} />
+                            </Row>
+                            <Row label="Vệt bay">
+                                <select aria-label="Kiểu vệt bay" value={data.flyTrailStyle}
+                                    onChange={(e) => h.setFlyExtras({ flyTrailStyle: +e.target.value }, true)}>
+                                    {["Tắt", "Khói", "Lấp lánh", "Tia sáng"].map((name, i) => <option key={name} value={i}>{name}</option>)}
+                                </select>
+                                <input type="color" aria-label="Màu vệt bay"
+                                    value={`#${data.flyTrailColor.toString(16).padStart(6, "0")}`}
+                                    onChange={(e) => h.setFlyExtras({ flyTrailColor: parseInt(e.target.value.slice(1), 16) }, true)} />
+                            </Row>
+                        </Card>
+                        <Card title="Ném pet" desc="Ném đủ mạnh thì pet lấy thăng bằng rồi bay về con trỏ." wide>
+                            <Row label="Trúng tường thì không bay về">
+                                <Toggle
+                                    label="Trúng tường thì không bay về"
+                                    checked={data.throwWallStop}
+                                    onChange={h.setThrowWallStop}
+                                />
+                            </Row>
+                        </Card>
                         <Card title="Tỷ lệ bay thường" desc="Tỷ lệ kích hoạt cho các chuyến bay thường. Ba kiểu bay bên dưới luôn cộng lại thành 100%; quãng ngắn sẽ bay thẳng." wide>
                             <Row
                                 label="Kích hoạt bay"

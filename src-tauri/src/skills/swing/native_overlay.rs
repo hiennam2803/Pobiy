@@ -43,6 +43,8 @@ enum Command {
     /// Gốc và kích thước (px vật lý) của work area; tơ được vẽ theo toạ độ tương đối với gốc này.
     Area { x: i32, y: i32, w: i32, h: i32 },
     Draw(SwingLine, WebPaint),
+    /// Vệt bay: các chấm [x, y, bán kính, độ đậm] và màu 0xRRGGBB.
+    Trail(Vec<[f32; 4]>, u32),
     Hide,
     Exit,
 }
@@ -74,6 +76,10 @@ pub(crate) fn draw(mut line: SwingLine, scale: f64, mut paint: WebPaint) {
     line.pet_y *= scale;
     paint.thickness *= scale as f32; // độ dày tính theo px logic → đổi sang px vật lý
     let _ = commands().send(Command::Draw(line, paint));
+}
+
+pub(crate) fn trail(dots: Vec<[f32; 4]>, color: u32) {
+    let _ = commands().send(Command::Trail(dots, color));
 }
 
 pub fn hide() {
@@ -177,6 +183,40 @@ impl Overlay {
         let min_y = ay.min(by).floor() as i32 - pad;
         let w = ax.max(bx).ceil() as i32 + pad - min_x + 1;
         let h = ay.max(by).ceil() as i32 + pad - min_y + 1;
+        self.render(min_x, min_y, w, h, |pixels, stride, touched| {
+            for_each_segment(
+                (ax - min_x as f32, ay - min_y as f32),
+                (bx - min_x as f32, by - min_y as f32),
+                paint.shape,
+                paint.thickness,
+                |x0, y0, x1, y1| draw_segment(pixels, stride, w, h, (x0, y0), (x1, y1), paint.thickness / 2.0, &paint, touched),
+            );
+        });
+    }
+
+    fn draw_trail(&mut self, dots: &[[f32; 4]], color: u32) {
+        if dots.is_empty() {
+            return;
+        }
+        let pad = dots.iter().fold(0.0_f32, |m, d| m.max(d[2])).ceil() as i32 + 2;
+        let (mut lo, mut hi) = ((f32::MAX, f32::MAX), (f32::MIN, f32::MIN));
+        for d in dots {
+            lo = (lo.0.min(d[0]), lo.1.min(d[1]));
+            hi = (hi.0.max(d[0]), hi.1.max(d[1]));
+        }
+        let (min_x, min_y) = (lo.0.floor() as i32 - pad, lo.1.floor() as i32 - pad);
+        let (w, h) = (hi.0.ceil() as i32 + pad - min_x + 1, hi.1.ceil() as i32 + pad - min_y + 1);
+        let [_, r, g, b] = color.to_be_bytes();
+        self.last_key = None;
+        self.render(min_x, min_y, w, h, |pixels, stride, touched| {
+            for d in dots.iter().filter(|d| d[3] > 0.02) {
+                let p = (d[0] - min_x as f32, d[1] - min_y as f32);
+                draw_dot(pixels, stride, (w, h), p, d[2], [r, g, b], d[3], touched);
+            }
+        });
+    }
+
+    fn render(&mut self, min_x: i32, min_y: i32, w: i32, h: i32, paint_into: impl FnOnce(&mut [u32], usize, &mut Vec<u32>)) {
         if w <= 0 || h <= 0 {
             return;
         }
@@ -208,15 +248,7 @@ impl Overlay {
             for idx in self.touched.drain(..) {
                 pixels[idx as usize] = 0;
             }
-            let touched = &mut self.touched;
-            let half = paint.thickness / 2.0;
-            for_each_segment(
-                (ax - min_x as f32, ay - min_y as f32),
-                (bx - min_x as f32, by - min_y as f32),
-                paint.shape,
-                paint.thickness,
-                |x0, y0, x1, y1| draw_segment(pixels, stride, w, h, (x0, y0), (x1, y1), half, &paint, touched),
-            );
+            paint_into(pixels, stride, &mut self.touched);
 
             let dst = POINT { x: self.area.0 + min_x, y: self.area.1 + min_y };
             let size = SIZE { cx: w, cy: h };
@@ -252,6 +284,28 @@ impl Overlay {
 /// Vẽ một đoạn thẳng (hoặc một chấm nếu hai đầu trùng) dày `2 * half` px, khử răng cưa, vào bộ đệm
 /// premultiplied BGRA bằng màu và độ đậm của `paint`.
 /// Pixel nào mới được tô (trước đó trong suốt) thì ghi chỉ số vào `touched` để khung sau xoá lại.
+/// Chấm tròn mép mềm, mỗi pixel chỉ tính một lần.
+fn draw_dot(px: &mut [u32], stride: usize, (w, h): (i32, i32), (cx, cy): (f32, f32), radius: f32, rgb: [u8; 3], opacity: f32, touched: &mut Vec<u32>) {
+    let reach = radius + 0.5;
+    for y in ((cy - reach) as i32).max(0)..((cy + reach) as i32 + 1).min(h) {
+        let dy = y as f32 + 0.5 - cy;
+        let half = (reach * reach - dy * dy).max(0.0).sqrt();
+        for x in ((cx - half) as i32).max(0)..((cx + half) as i32 + 1).min(w) {
+            let dx = x as f32 + 0.5 - cx;
+            let cover = (reach - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0);
+            let a = (cover * opacity * 255.0) as u32;
+            let i = y as usize * stride + x as usize;
+            if a > px[i] >> 24 {
+                if px[i] == 0 {
+                    touched.push(i as u32);
+                }
+                let [r, g, b] = rgb.map(|c| u32::from(c) * a / 255);
+                px[i] = a << 24 | r << 16 | g << 8 | b;
+            }
+        }
+    }
+}
+
 fn draw_segment(
     px: &mut [u32],
     stride: usize,
@@ -333,6 +387,7 @@ fn run_overlay(rx: mpsc::Receiver<Command>) {
     };
     let mut next: Option<Command> = None;
 
+    let mut trailing = false;
     loop {
         let cmd = match next.take() {
             Some(c) => c,
@@ -342,6 +397,10 @@ fn run_overlay(rx: mpsc::Receiver<Command>) {
                 match rx.recv_timeout(wait) {
                     Ok(c) => c,
                     Err(mpsc::RecvTimeoutError::Timeout) => {
+                        if trailing {
+                            ov.hide(); // hết khung vệt mới: chuyến bay đã dừng
+                            trailing = false;
+                        }
                         if !pump_messages() {
                             break;
                         }
@@ -352,12 +411,17 @@ fn run_overlay(rx: mpsc::Receiver<Command>) {
             }
         };
         match cmd {
+            Command::Trail(dots, color) => {
+                ov.draw_trail(&dots, color);
+                trailing = true;
+            }
             Command::Area { x, y, w, h } => {
                 ov.area = (x, y);
                 ov.work = (w.max(1), h.max(1));
                 ov.last_key = None; // gốc toạ độ đổi → bắt buộc vẽ lại
             }
             Command::Draw(mut line, mut paint) => {
+                trailing = false;
                 // Gộp lệnh vẽ dồn ứ: chỉ vẽ khung mới nhất.
                 loop {
                     match rx.try_recv() {

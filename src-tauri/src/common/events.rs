@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 #[derive(Default)]
 pub(crate) struct TickEvents {
     pub(crate) settled_surface: Option<Option<&'static str>>,
+    pub(crate) recall_anim: Option<&'static str>,
     pub(crate) swing_line: Option<SwingLine>,
     /// Hướng đu (±1, theo màn hình) khi đầu tơ phía nhân vật là chính nhân vật (đu/thả dây); `None` với tơ kéo con trỏ.
     pub(crate) swing_dir_now: Option<f64>,

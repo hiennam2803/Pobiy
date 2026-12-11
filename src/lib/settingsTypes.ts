@@ -32,6 +32,12 @@ export interface View {
     webSwingChance: number;
     /** Khả năng cất cánh của kỹ năng Bay (% mỗi lần nhân vật nghỉ xong). */
     flyChance: number;
+    /** Tốc độ bay (%), áp dụng cho mọi kiểu bay. */
+    flySpeedPct: number;
+    flyOrbitLoops: number;
+    flyTrailStyle: number;
+    flyTrailColor: number;
+    throwWallStop: boolean;
     flyArcChance: number;
     flySineChance: number;
     flyCircleChance: number;

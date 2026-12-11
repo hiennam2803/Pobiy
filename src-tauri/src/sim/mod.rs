@@ -40,6 +40,8 @@ pub(crate) struct Sim {
     pub(crate) body: Body,
     pub(crate) active: bool,
     pub(crate) dragging: bool,
+    /// Vừa bị ném (đang chọn kỹ năng Bay): lúc buông tay, để bay quán tính rồi quay về chuột.
+    pub(crate) recall: Option<Instant>,
     pub(crate) drag_offset: (f64, f64),
     pub(crate) samples: VecDeque<(Instant, f64, f64)>,
     /// Theo dõi con trỏ lúc đang cầm pet: quay vòng tròn (hoặc gần tròn) → chóng mặt.
@@ -52,6 +54,12 @@ pub(crate) struct Sim {
     pub(crate) web_swing_enabled: bool,
     pub(crate) web_swing_chance: u8,
     pub(crate) fly_chance: u8,                // % mỗi lần hết giờ nghỉ cất cánh (kỹ năng Bay)
+    pub(crate) fly_speed_pct: u16, // tốc độ bay (%)
+    pub(crate) trail: std::collections::VecDeque<(f64, f64, Instant)>,
+    pub(crate) fly_orbit_loops: u8,
+    pub(crate) fly_trail_style: u8,
+    pub(crate) fly_trail_color: u32,
+    pub(crate) throw_wall_stop: bool, // ném trúng tường thì không bay về
     pub(crate) fly_arc_chance: u8,
     pub(crate) fly_sine_chance: u8,
     pub(crate) fly_circle_chance: u8,
@@ -145,6 +153,7 @@ impl Sim {
             body: Body::at(0.0, 0.0, 0.0, 0.0),
             active: false,
             dragging: false,
+            recall: None,
             drag_offset: (0.0, 0.0),
             samples: VecDeque::new(),
             spin: SpinTracker::default(),
@@ -155,6 +164,12 @@ impl Sim {
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
             fly_chance: FLY_CHANCE_DEFAULT,
+            fly_speed_pct: FLY_SPEED_PCT_DEFAULT,
+            trail: Default::default(),
+            fly_orbit_loops: 1,
+            fly_trail_style: 0,
+            fly_trail_color: 0xFFD54A,
+            throw_wall_stop: true,
             fly_arc_chance: FLY_ARC_CHANCE_DEFAULT,
             fly_sine_chance: FLY_SINE_CHANCE_DEFAULT,
             fly_circle_chance: FLY_CIRCLE_CHANCE_DEFAULT,
@@ -354,6 +369,7 @@ impl Sim {
         if self.dragging {
             return;
         }
+        self.recall = None;
         self.swing = None;
         self.flight = None;
         self.ceiling_web = None;

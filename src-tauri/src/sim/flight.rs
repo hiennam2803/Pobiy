@@ -1,6 +1,7 @@
 //! Bay (phần nối vào `Sim`): bắt đầu một chuyến bay, mỗi tick đặt pet lên đúng điểm của đường cong, báo góc xoay
 //! cho frontend, và đáp xuống mặt đích khi hết chuyến. Hình học thuần nằm ở `skills/fly.rs`.
 
+use crate::sim::physics::{step, Body};
 use crate::common::config::*;
 use crate::common::events::TickEvents;
 use crate::sim::physics::{Bounds, Surface, SurfaceMode};
@@ -33,6 +34,7 @@ impl Sim {
                 r,
                 now,
             ) {
+                let flight = flight.with_speed(f64::from(self.fly_speed_pct) / 100.0);
                 self.start_flight(flight, now);
                 return true;
             }
@@ -68,7 +70,64 @@ impl Sim {
         ) else {
             return false;
         };
+        let flight = flight.with_speed(f64::from(self.fly_speed_pct) / 100.0).with_loops(self.fly_orbit_loops);
         self.start_flight(flight, now);
+        true
+    }
+
+    /// Ném đủ mạnh khi đang chọn kỹ năng Bay thì luôn quay về (không phụ thuộc tỷ lệ).
+    pub(crate) fn thrown_for_recall(&self, vx: f64, vy: f64) -> bool {
+        self.skill == SpecialSkill::Fly && vx.hypot(vy) >= THROW_RECALL_MIN_SPEED
+    }
+
+    /// Sau cú ném: văng theo quán tính → hãm lại, lấy thăng bằng → bay về con trỏ.
+    pub(crate) fn step_recall(&mut self, b: &Bounds, now: Instant, dt: f64, cursor: Option<(f64, f64)>, ev: &mut TickEvents) {
+        let Some(thrown) = self.recall else { return };
+        let t = now.saturating_duration_since(thrown).as_secs_f64();
+        self.active = true;
+        if t < RECALL_INERTIA_S {
+            self.body = step(&self.body, dt, b, &self.cfg);
+            if !self.stopped_by_wall(b, now, ev) {
+                self.body.settled = false;
+            }
+            return;
+        }
+        if t < RECALL_INERTIA_S + RECALL_BALANCE_S {
+            let dt = dt.min(0.05);
+            let k = (-8.0 * dt).exp();
+            let (vx, vy) = (self.body.vx * k, self.body.vy * k);
+            let x = (self.body.x + vx * dt).clamp(b.min_x, b.max_x);
+            let y = (self.body.y + vy * dt).clamp(b.min_y, b.floor_y);
+            self.body = Body::at(x, y, vx, vy);
+            if !self.stopped_by_wall(b, now, ev) {
+                ev.recall_anim = Some("idle");
+            }
+            return;
+        }
+        self.recall = None;
+        if let Some((x, y)) = cursor {
+            self.cursor.note(now, x, y);
+        }
+        self.platform = None;
+        self.body.settled = true; // điều kiện của chuyến bay; start_flight đặt lại ngay
+        if self.try_start_cursor_orbit(now) {
+            ev.recall_anim = Some("fly");
+        } else {
+            self.body.settled = false; // không bay được (chuột ở màn hình khác): rơi như thường
+        }
+    }
+
+    /// Đụng tường trái/phải thì huỷ việc bay về; từ đó vật lý thường lo tiếp (dính hoặc nảy rồi rơi).
+    fn stopped_by_wall(&mut self, b: &Bounds, now: Instant, ev: &mut TickEvents) -> bool {
+        if !self.throw_wall_stop || (self.body.x > b.min_x && self.body.x < b.max_x) {
+            return false;
+        }
+        self.recall = None;
+        if self.body.settled {
+            self.active = false;
+            self.schedule_rest(now);
+            ev.settled_surface = Some(self.body.surface.map(|f| f.as_str()));
+        }
         true
     }
 
@@ -85,6 +144,10 @@ impl Sim {
         self.last_tick = now;
     }
 }
+
+const THROW_RECALL_MIN_SPEED: f64 = 250.0; // px/giây; thả nhẹ tay thì coi như đặt xuống
+const RECALL_INERTIA_S: f64 = 0.7;
+const RECALL_BALANCE_S: f64 = 0.4;
 
 /// Một tick của chuyến bay. Đặt pet lên điểm của đường cong ứng với thời gian đã bay; hết giờ thì đáp xuống.
 pub(crate) fn step_flight(
@@ -149,6 +212,8 @@ pub(crate) fn step_flight(
     s.body.vx = 0.0;
     s.body.vy = 0.0;
     s.body.settled = false;
+
+    crate::skills::trail::feed(s, now);
 
     // chỉ báo frontend khi góc xoay đổi đủ nhiều (đỡ phát sự kiện 60 lần/giây vô ích)
     let changed = |a: f64, b: f64| !((a - b).abs() < FLY_POSE_EPS_DEG); // NaN (chuyến mới) cũng tính là đổi
@@ -301,6 +366,59 @@ mod tests {
         assert!(off_line > 2.0, "đường bay phải cong, lệch tối đa chỉ {off_line:.1}px");
         // góc xoay được báo nhiều lần (bám sát đường cong) nhưng không phải mọi tick
         assert!(pose_events > 5 && pose_events < ticks, "{pose_events} lần báo góc trong {ticks} tick");
+    }
+
+    #[test]
+    fn thrown_pet_balances_then_flies_to_the_cursor() {
+        let t0 = Instant::now();
+        let mut s = sim_on_floor(100.0);
+        s.skill = SpecialSkill::Fly;
+        assert!(s.thrown_for_recall(900.0, -600.0) && !s.thrown_for_recall(20.0, 0.0));
+        s.body = crate::sim::physics::Body::at(300.0, 200.0, 150.0, -600.0);
+        s.recall = Some(t0);
+        let b = s.bounds().unwrap();
+        let mut now = t0;
+        while s.recall.is_some() {
+            now += Duration::from_millis(16);
+            s.step_recall(&b, now, 0.016, Some((700.0, 250.0)), &mut TickEvents::default());
+        }
+        assert!(s.flight.is_some());
+    }
+
+    #[test]
+    fn throwing_into_a_wall_cancels_the_return_only_when_enabled() {
+        for enabled in [true, false] {
+            let t0 = Instant::now();
+            let mut s = sim_on_floor(100.0);
+            s.throw_wall_stop = enabled;
+            let b = s.bounds().unwrap();
+            s.body = crate::sim::physics::Body::at(b.min_x + 5.0, 200.0, -2000.0, 0.0);
+            s.recall = Some(t0);
+            s.step_recall(&b, t0 + Duration::from_millis(16), 0.016, None, &mut TickEvents::default());
+            assert_eq!(s.recall.is_none(), enabled);
+        }
+    }
+
+    #[test]
+    fn fly_speed_changes_how_long_flights_take() {
+        let t0 = Instant::now();
+        let seconds = |pct: u16, orbit: bool| {
+            let mut s = sim_on_floor(100.0);
+            s.fly_speed_pct = pct;
+            s.cursor.note(t0, 700.0, 250.0);
+            assert!(if orbit { s.try_start_cursor_orbit(t0) } else { s.try_start_fly(t0) });
+            let mut now = t0;
+            while let Some(flight) = s.flight.take() {
+                now += Duration::from_millis(16);
+                assert!(now - t0 < Duration::from_secs(60));
+                step_flight(&mut s, flight, now, Some((700.0, 250.0)), &mut TickEvents::default());
+            }
+            (now - t0).as_secs_f64()
+        };
+        for orbit in [false, true] {
+            let (slow, normal, fast) = (seconds(50, orbit), seconds(100, orbit), seconds(300, orbit));
+            assert!(slow > normal * 1.4 && fast < normal * 0.6, "{slow} {normal} {fast}");
+        }
     }
 
     #[test]
