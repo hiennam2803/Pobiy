@@ -235,6 +235,73 @@ impl Default for Saved {
     }
 }
 
+/// Đưa cài đặt đã lưu (hoặc mặc định) vào `Sim`. Dùng chung cho lúc khởi động và khi "Đặt lại tất cả".
+pub(crate) fn apply_saved(s: &mut Sim, saved: &Saved) {
+    s.cfg.surface_mode = crate::sim::physics::SurfaceMode::parse(&saved.mode);
+    s.insets = saved.insets;
+    s.size = saved.size.clamp(SIZE_MIN, SIZE_MAX);
+    s.wander = true; // đi bộ luôn bật
+    s.skill = saved.skill;
+    s.activity_level = saved.activity_level;
+    s.web_swing_enabled = saved.web_swing_enabled;
+    s.web_swing_chance = saved.web_swing_chance.min(100);
+    s.fly_chance = saved.fly_chance.min(100);
+    s.fly_speed_pct = saved
+        .fly_speed_pct
+        .clamp(crate::common::config::FLY_SPEED_PCT_MIN, crate::common::config::FLY_SPEED_PCT_MAX);
+    s.fly_orbit_loops = saved.fly_orbit_loops;
+    s.fly_trail_style = saved.fly_trail_style;
+    s.fly_trail_color = saved.fly_trail_color;
+    s.throw_wall_stop = saved.throw_wall_stop;
+    let (fly_arc_chance, fly_sine_chance, fly_circle_chance) = normalize_fly_chances(
+        saved.fly_arc_chance.min(100),
+        saved.fly_sine_chance.min(100),
+        saved.fly_circle_chance.min(100),
+    );
+    s.fly_arc_chance = fly_arc_chance;
+    s.fly_sine_chance = fly_sine_chance;
+    s.fly_circle_chance = fly_circle_chance;
+    s.fly_cursor_orbit_chance = saved.fly_cursor_orbit_chance.min(100);
+    let (fly_circle_radius_min_px, fly_circle_radius_max_px) =
+        normalize_fly_circle_radii(
+            saved.fly_circle_radius_min_px,
+            saved.fly_circle_radius_max_px,
+        );
+    s.fly_circle_radius_min_px = fly_circle_radius_min_px;
+    s.fly_circle_radius_max_px = fly_circle_radius_max_px;
+    s.ceiling_web_enabled = saved.ceiling_web_enabled;
+    s.ceiling_web_chance = saved.ceiling_web_chance.min(100);
+    s.ceiling_web_break_chance = saved.ceiling_web_break_chance.min(100);
+    s.ceiling_edge_swing_enabled = saved.ceiling_edge_swing_enabled;
+    s.ceiling_edge_swing_chance = saved.ceiling_edge_swing_chance.min(100);
+    s.set_fps(saved.pet_fps, saved.web_fps);
+    s.auto_pause = saved.auto_pause;
+    s.window_perch = saved.window_perch;
+    s.sleep_enabled = saved.sleep_enabled;
+    s.sleep_idle_min = saved.sleep_idle_min.min(crate::common::config::SLEEP_IDLE_MIN_MAX);
+    s.night_sleep = saved.night_sleep;
+    s.night_start = saved.night_start.min(23);
+    s.night_end = saved.night_end.min(23);
+    s.greet_enabled = saved.greet_enabled;
+    s.greet_away_min = saved.greet_away_min.min(crate::common::config::GREET_AWAY_MIN_MAX);
+    s.minimize_enabled = saved.minimize_enabled;
+    s.minimize_chance = saved.minimize_chance.min(100);
+    s.minimize_cd_s = saved.minimize_cd_s.min(crate::common::config::MINIMIZE_CD_S_MAX);
+    s.chase_enabled = saved.chase_enabled;
+    s.chase_chance = saved.chase_chance.min(100);
+    s.chase_max_s = saved.chase_max_s.clamp(crate::common::config::CHASE_MAX_S_MIN, crate::common::config::CHASE_MAX_S_MAX);
+    s.chase_min_s = saved.chase_min_s.clamp(crate::common::config::CHASE_MAX_S_MIN, s.chase_max_s);
+    s.chase_still_s = saved.chase_still_s.clamp(crate::common::config::CHASE_STILL_S_MIN, crate::common::config::CHASE_STILL_S_MAX);
+    s.startle_enabled = saved.startle_enabled;
+    s.web_pull_enabled = saved.web_pull_enabled;
+    s.web_pull_chance = saved.web_pull_chance.min(100);
+    s.cursor_zone_pct = saved.cursor_zone_pct.clamp(crate::common::config::CURSOR_ZONE_PCT_MIN, 100);
+    s.pull_tune = saved.pull_tune.sanitized();
+    // chỉ còn MỘT mức nghỉ chung: file cũ có hai mức thì lấy mức tối thiểu
+    s.reaction_cd_min_s = saved.reaction_cd_min_s.min(crate::common::config::REACTION_CD_S_MAX);
+    s.reaction_cd_max_s = s.reaction_cd_min_s;
+}
+
 pub(crate) fn normalize_fly_chances(arc: u8, sine: u8, circle: u8) -> (u8, u8, u8) {
     let total = u16::from(arc) + u16::from(sine) + u16::from(circle);
     if total == 0 {

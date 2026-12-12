@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import pobiyIcon from "../../assets/pobiycolor.png";
 import ModelSettings from "./model/ModelSettings";
 import SkillsPage from "./pages/SkillsPage";
+import { DayBar } from "../../components/demos";
 import type { ActivityLevel, CursorPatch, FlyStyle, Insets, Mode, PullTune, SkillChoice, View } from "../../lib/settingsTypes";
 import {
     Advanced,
@@ -24,7 +25,7 @@ type PageId = "character" | "behavior" | "skills" | "system";
 
 const PAGES: { id: PageId; label: string; icon: string }[] = [
     { id: "character", label: "Nhân vật", icon: "character" },
-    { id: "behavior", label: "Hành vi", icon: "move" },
+    { id: "behavior", label: "Hành vi", icon: "paw" },
     { id: "skills", label: "Kỹ năng", icon: "skill" },
     { id: "system", label: "Hệ thống", icon: "system" },
 ];
@@ -154,6 +155,7 @@ export default function Settings() {
     const [loadError, setLoadError] = useState("");
     const [appVersion, setAppVersion] = useState("");
     const [checkingUpdate, setCheckingUpdate] = useState(false);
+    const [confirmReset, setConfirmReset] = useState(false);
 
     useEffect(() => {
         invoke<View>("get_settings")
@@ -402,6 +404,18 @@ export default function Settings() {
             .catch(logError("Không khôi phục được cài đặt kỹ năng"));
     };
 
+    /** Đặt lại TẤT CẢ cài đặt về mặc định (giữ nhân vật và ảnh của chúng) rồi nạp lại giao diện. */
+    const resetAllSettings = () => {
+        setConfirmReset(false);
+        invoke("reset_all_settings")
+            .then(() => invoke<View>("get_settings"))
+            .then((v) => {
+                setData(v);
+                setPage("character"); // remount trang để nạp lại mô hình/kích thước
+            })
+            .catch(logError("Không đặt lại được cài đặt"));
+    };
+
     const setAutoPause = (enabled: boolean) => {
         update({ autoPause: enabled });
         void invoke("set_auto_pause", { enabled }).catch(logError("Không đổi được tự ẩn"));
@@ -448,9 +462,7 @@ export default function Settings() {
                                 title={p.label}
                                 onClick={() => setPage(p.id)}
                             >
-                                <span className="nav-ico">
-                                    <Icon name={p.icon} size={16} />
-                                </span>
+                                <span className="nav-ico"><Icon name={p.icon} size={18} /></span>
                                 <span className="nav-label">{p.label}</span>
                             </button>
                         ))}
@@ -470,11 +482,11 @@ export default function Settings() {
 
                     {page === "behavior" && (
                         <>
-                            <PageHeader icon="move" title="Hành vi" desc="Cách nhân vật di chuyển, nghỉ ngơi và phản ứng." />
+                            <PageHeader icon="paw" title="Hành vi" desc="Cách nhân vật di chuyển, nghỉ ngơi và phản ứng." />
 
                             <div className="cgrid cgrid-cols">
                                 <div className="ccol">
-                                <Card title="Di chuyển">
+                                <Card icon="walk" title="Di chuyển" desc="Xem thử: nhân vật đi qua đi lại theo mức hoạt động bạn chọn.">
                                     <span className="sub">Cách di chuyển</span>
                                     <ChoiceCards<Mode>
                                         label="Chế độ di chuyển"
@@ -501,7 +513,8 @@ export default function Settings() {
                                     </Row>
                                 </Card>
 
-                                <Card title="Giấc ngủ" desc="Bấm hoặc kéo nhân vật để đánh thức. Cần ảnh Buồn ngủ và Ngủ ở mục Nhân vật.">
+                                <Card icon="moon" title="Giấc ngủ" desc="Bấm hoặc kéo nhân vật để đánh thức. Cần ảnh Buồn ngủ và Ngủ ở mục Nhân vật.">
+                                    <DayBar start={data.nightStart} end={data.nightEnd} enabled={data.sleepEnabled && data.nightSleep} />
                                     <Row label="Cho phép ngủ">
                                         <Toggle
                                             label="Cho phép ngủ"
@@ -558,6 +571,7 @@ export default function Settings() {
                                 </Card>
 
                                 <Card
+                                    icon="minimize"
                                     title="Bấm nút thu nhỏ"
                                     desc="Khi ứng dụng bạn đang dùng được phóng to (không phải toàn màn hình F11, game hay trình chiếu), thỉnh thoảng nhân vật lao thật nhanh lên trần tới dấu trừ (–) của nó, bấm một cái và ứng dụng bị thu nhỏ xuống thanh tác vụ. Chỉ bấm dấu trừ, không bao giờ bấm nút đóng (X). Bấm hoặc kéo nhân vật giữa chừng thì nó bỏ cuộc. Chỉ chạy trên Windows."
                                 >
@@ -603,6 +617,7 @@ export default function Settings() {
                                 </div>
                                 <div className="ccol">
                                 <Card
+                                    icon="zone"
                                     title="Vùng hoạt động"
                                     desc="Kéo các cạnh khung xanh để chọn khu vực nhân vật được đi. Có hiệu lực ngay."
                                 >
@@ -610,6 +625,46 @@ export default function Settings() {
                                 </Card>
 
                                 <Card
+                                    icon="cursor"
+                                    title="Chạy theo con trỏ"
+                                    desc="Khi con trỏ đứng yên đủ lâu, nhân vật bò theo sàn, tường, trần tới gần rồi dừng."
+                                >
+                                    <Row
+                                        label="Cho phép chạy theo con trỏ"
+                                        hint="Chỉ chạy lại gần khi con trỏ đứng yên; bạn di chuyển chuột lại thì nhân vật dừng. Không chạy khi đang ngủ, đang bị cầm hoặc đứng trên mép cửa sổ."
+                                    >
+                                        <Toggle
+                                            label="Cho phép chạy theo con trỏ"
+                                            checked={data.chaseEnabled}
+                                            onChange={(v) => changeCursor({ chaseEnabled: v })}
+                                        />
+                                    </Row>
+                                    <Row label="Khả năng" hint="Xác suất mỗi lần nhân vật hết thời gian nghỉ." disabled={!data.chaseEnabled}>
+                                        <Slider
+                                            label="Khả năng chạy theo con trỏ"
+                                            min={0}
+                                            max={100}
+                                            step={5}
+                                            unit="%"
+                                            value={data.chaseChance}
+                                            disabled={!data.chaseEnabled}
+                                            onChange={(v, c) => changeCursor({ chaseChance: v }, c)}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Giật mình"
+                                        hint="Chuột lao nhanh về phía nhân vật thì nó dừng lại và phát ảnh Ngạc nhiên (cần ảnh Ngạc nhiên trong mục Nhân vật)."
+                                    >
+                                        <Toggle
+                                            label="Giật mình khi chuột lao tới"
+                                            checked={data.startleEnabled}
+                                            onChange={(v) => changeCursor({ startleEnabled: v })}
+                                        />
+                                    </Row>
+                                </Card>
+
+                                <Card
+                                    icon="chat"
                                     title="Chào hỏi"
                                     desc="Vẫy tay hoặc nhảy cẫng khi mở ứng dụng, khi bạn quay lại sau một lúc, và khi bạn để con trỏ đứng yên gần nhân vật khoảng 3 giây (dùng chung thời gian nghỉ ở mục Phản ứng). Cần ảnh Chào / vẫy tay hoặc Nhảy cẫng ở mục Nhân vật; thiếu thì bỏ qua."
                                 >
@@ -640,8 +695,72 @@ export default function Settings() {
                             </div>
 
                             <Advanced>
+                                <Card icon="timer" title="Chạy theo con trỏ: thời gian và vùng chuột">
+                                    <Row
+                                        label="Chờ chuột đứng yên"
+                                        hint="Con trỏ phải đứng yên ít nhất chừng này thì nhân vật mới có thể chạy lại gần."
+                                        disabled={!data.chaseEnabled}
+                                    >
+                                        <NumberField
+                                            label="Thời gian chờ chuột đứng yên"
+                                            min={1}
+                                            max={60}
+                                            suffix="giây"
+                                            value={data.chaseStillS}
+                                            disabled={!data.chaseEnabled}
+                                            onCommit={(v) => changeCursor({ chaseStillS: v })}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Chạy tối thiểu"
+                                        hint="Mỗi lần chạy kéo dài ngẫu nhiên giữa mức tối thiểu và tối đa."
+                                        disabled={!data.chaseEnabled}
+                                    >
+                                        <NumberField
+                                            label="Thời gian chạy tối thiểu"
+                                            min={1}
+                                            max={60}
+                                            suffix="giây"
+                                            value={data.chaseMinS}
+                                            disabled={!data.chaseEnabled}
+                                            onCommit={(v) => changeCursor({ chaseMinS: v, chaseMaxS: Math.max(data.chaseMaxS, v) })}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Chạy tối đa"
+                                        hint="Hết giờ mà chưa tới gần con trỏ thì nhân vật bỏ cuộc."
+                                        disabled={!data.chaseEnabled}
+                                    >
+                                        <NumberField
+                                            label="Thời gian chạy tối đa"
+                                            min={1}
+                                            max={60}
+                                            suffix="giây"
+                                            value={data.chaseMaxS}
+                                            disabled={!data.chaseEnabled}
+                                            onCommit={(v) => changeCursor({ chaseMaxS: v, chaseMinS: Math.min(data.chaseMinS, v) })}
+                                        />
+                                    </Row>
+                                    <Row
+                                        label="Vùng chuột hoạt động"
+                                        hint="Chỉ chạy lại gần và kéo con trỏ khi nó nằm trong vùng giữa màn hình rộng và cao chừng này (67% ≈ 2/3 màn hình ở giữa, 100% = cả màn hình)."
+                                        disabled={!data.chaseEnabled && !data.webPullEnabled}
+                                    >
+                                        <Slider
+                                            label="Vùng giữa màn hình chuột phải nằm trong"
+                                            min={20}
+                                            max={100}
+                                            step={5}
+                                            unit="%"
+                                            value={data.cursorZonePct}
+                                            disabled={!data.chaseEnabled && !data.webPullEnabled}
+                                            onChange={(v, c) => changeCursor({ cursorZonePct: v }, c)}
+                                        />
+                                    </Row>
+                                </Card>
                                 <Card
                                     wide
+                                    icon="alert"
                                     title="Phản ứng"
                                     desc="Ngạc nhiên khi bạn bấm vào, giật mình khi chuột lao tới, chào khi bạn để chuột đứng yên gần nhân vật 3 giây. Mỗi phản ứng chạy một vòng ảnh rồi nghỉ một lúc. Bấm dồn dập ≥ 3 lần vẫn làm nhân vật tức giận ngay, không bị chặn."
                                 >
@@ -675,7 +794,7 @@ export default function Settings() {
                             <PageHeader icon="system" title="Hệ thống" desc="Khởi động, hiển thị, cập nhật và hiệu năng." />
 
                             <CardGrid>
-                                <Card title="Khởi động và hiển thị">
+                                <Card icon="power" title="Khởi động và hiển thị">
                                     <Row label="Tự khởi động cùng Windows" hint="POBIY sẽ tự mở khi bạn đăng nhập vào Windows.">
                                         <Toggle label="Tự khởi động cùng Windows" checked={data.autostart} onChange={setAutostart} />
                                     </Row>
@@ -685,7 +804,7 @@ export default function Settings() {
                                     <Note>Nhân vật tự hiện lại khi thoát toàn màn hình hoặc mở khóa máy. Nếu bạn đã ẩn nhân vật từ biểu tượng POBIY cạnh đồng hồ, nhân vật vẫn giữ trạng thái ẩn.</Note>
                                 </Card>
 
-                                <Card title="Cập nhật" desc={`${appVersion ? `POBIY v${appVersion}` : "Đang tải phiên bản…"} · Ứng dụng sẽ hỏi trước khi cài đặt.`}>
+                                <Card icon="refresh" title="Cập nhật" desc={`${appVersion ? `POBIY v${appVersion}` : "Đang tải phiên bản…"} · Ứng dụng sẽ hỏi trước khi cài đặt.`}>
                                     <Row label="Phiên bản hiện tại" hint="Chọn “Kiểm tra cập nhật” để tìm phiên bản mới.">
                                         <button className="btn" disabled={checkingUpdate} onClick={checkUpdate}>
                                             {checkingUpdate ? "Đang kiểm tra…" : "Kiểm tra cập nhật"}
@@ -693,7 +812,7 @@ export default function Settings() {
                                     </Row>
                                 </Card>
 
-                                <Card title="Hiệu năng" desc="Tăng giá trị để mượt hơn; giảm để chạy nhẹ hơn. Mặc định là 60.">
+                                <Card icon="gauge" title="Hiệu năng" desc="Tăng giá trị để mượt hơn; giảm để chạy nhẹ hơn. Mặc định là 60.">
                                     <Row label="Tốc độ chuyển động" hint="Điều chỉnh độ mượt khi nhân vật di chuyển.">
                                         <Slider
                                             label="Tốc độ chuyển động"
@@ -714,6 +833,20 @@ export default function Settings() {
                                             onChange={(v, c) => changeFps(data.petFps, v, c)}
                                         />
                                     </Row>
+                                </Card>
+
+                                <Card icon="reset" title="Đặt lại tất cả" desc="Đưa mọi cài đặt về mặc định: hành vi, giấc ngủ, kỹ năng, con trỏ, vùng hoạt động, kích thước và tự khởi động. Nhân vật và ảnh của bạn được giữ nguyên." wide>
+                                    <div className="danger-zone">
+                                        {confirmReset ? (
+                                            <div className="confirm-box" role="alertdialog" aria-label="Xác nhận đặt lại tất cả">
+                                                <span>Chắc chắn đặt lại tất cả cài đặt?</span>
+                                                <button className="btn danger" onClick={resetAllSettings}>Đặt lại luôn</button>
+                                                <button className="btn" onClick={() => setConfirmReset(false)}>Thôi</button>
+                                            </div>
+                                        ) : (
+                                            <button className="btn btn-ico danger" onClick={() => setConfirmReset(true)}><Icon name="reset" size={15} />Đặt lại tất cả</button>
+                                        )}
+                                    </div>
                                 </Card>
                             </CardGrid>
                         </>

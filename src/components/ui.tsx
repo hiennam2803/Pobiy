@@ -3,14 +3,35 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 /* ---------- Icon (SVG nội tuyến, không phụ thuộc thư viện) ---------- */
 
 const ICONS: Record<string, string> = {
-  character: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0",
-  move: "M5 12h14m0 0-5-5m5 5-5 5M5 5v14",
-  screen: "M3 5h18v11H3zM8 20h8m-4-4v4",
-  web: "M12 3v6m0 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 6v6M5 21l7-6 7 6M5 4l7 5 7-5",
-  sleep: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z",
-  perf: "M4 18a8 8 0 1 1 16 0M12 18l4-6",
+  /* điều hướng */
+  character: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
+  paw: "M5.5 9.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2ZM9 5a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 9 5ZM15 5a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 15 5ZM18.5 9.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2ZM12 11c-3 0-5.5 3-5.5 5.5 0 1.9 1.5 2.5 3 2.2.9-.2 1.6-.4 2.5-.4s1.6.2 2.5.4c1.5.3 3-.3 3-2.2C17.5 14 15 11 12 11Z",
+  skill: "M13 2 4 14h7l-1 8 9-12h-7l1-8Z",
   system: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7.5 7.5 0 0 0-2-1.2L14.6 3h-4l-.4 2.6a7.5 7.5 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7.5 7.5 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7.5 7.5 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z",
-  skill: "M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4ZM19 3v4M17 5h4",
+  /* chức năng */
+  walk: "M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4",
+  zone: "M4 6h16v12H4ZM8 10h8v4H8Z",
+  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z",
+  cursor: "m4 4 7 17 2.5-7.5L21 11 4 4Z",
+  chat: "M4 5h16v11H9l-5 4V5Z",
+  minimize: "M4 5h16v14H4ZM8 15h6",
+  alert: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v5M12 16.5h.01",
+  fly: "M21 3 3 10.5l7 2.5 2.5 7L21 3ZM10 13 21 3",
+  route: "M3 18c3-10 15-10 18 0M3 18h.01M21 18h.01",
+  target: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 12h.01",
+  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z",
+  throw: "M5 19 19 5M9 5h10v10",
+  web: "M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4M12 7l4.2 1.8L17 12l-1.8 4.2L12 17l-4.2-1.8L7 12l1.8-4.2L12 7Z",
+  circle: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z",
+  timer: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2",
+  power: "M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0",
+  refresh: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5",
+  reset: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  gauge: "M4 18a8 8 0 1 1 16 0M12 18l4-6",
+  size: "M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7",
+  image: "M3 5h18v14H3ZM3 16l5-5 4 4 3-3 6 6M9 9.5h.01",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+  dice: "M4 4h16v16H4ZM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01",
   back: "M15 6l-6 6 6 6",
   plus: "M12 5v14M5 12h14",
   check: "M5 12.5l4.5 4.5L19 7.5",
@@ -54,6 +75,7 @@ export function PageHeader({ title, desc, icon }: { title: string; desc?: string
 
 export function Card({
   title,
+  icon,
   desc,
   children,
   collapsible,
@@ -61,6 +83,8 @@ export function Card({
   wide,
 }: {
   title?: string;
+  /** tên icon (xem `ICONS`) đặt trước tiêu đề. */
+  icon?: string;
   desc?: string;
   children: ReactNode;
   /** true = thẻ thu gọn dạng dropdown: bấm tiêu đề để xổ ra / gập lại (cần có `title`). */
@@ -80,7 +104,7 @@ export function Card({
           onClick={() => setOpen((o) => !o)}
         >
           <span className="card-toggle-text">
-            <h3>{title}</h3>
+            <h3>{icon && <span className="card-ico"><Icon name={icon} size={16} /></span>}{title}{desc && <span className="row-q" title={desc} aria-label={desc} role="img" tabIndex={0}>?</span>}</h3>
           </span>
           <svg className="card-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
@@ -88,11 +112,6 @@ export function Card({
         </button>
         {open && (
           <>
-            {desc && (
-              <div className="card-head card-head-open">
-                <p>{desc}</p>
-              </div>
-            )}
             <div className="card-body">{children}</div>
           </>
         )}
@@ -103,8 +122,11 @@ export function Card({
     <section className={`card${wide ? " wide" : ""}`}>
       {(title || desc) && (
         <div className="card-head">
-          {title && <h3>{title}</h3>}
-          {desc && <p>{desc}</p>}
+          {title ? (
+            <h3>{icon && <span className="card-ico"><Icon name={icon} size={16} /></span>}{title}{desc && <span className="row-q" title={desc} aria-label={desc} role="img" tabIndex={0}>?</span>}</h3>
+          ) : (
+            <p>{desc}</p>
+          )}
         </div>
       )}
       <div className="card-body">{children}</div>
@@ -358,6 +380,36 @@ export function ChoiceCards<T extends string>({
           <span className="choice-tick">{o.value === value && <Icon name="check" size={12} />}</span>
           <b>{o.title}</b>
           <span>{o.desc}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Nhóm nút bấm chọn một (gọn hơn ChoiceCards, dùng thay cho ô chọn xổ xuống). */
+export function Segmented<T extends string | number>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="seg" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          className={`seg-btn${o.value === value ? " on" : ""}`}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
         </button>
       ))}
     </div>

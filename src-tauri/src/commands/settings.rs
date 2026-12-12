@@ -289,6 +289,31 @@ pub fn reset_skill_settings(app: AppHandle, state: State<PetState>) {
     save(&app, &s);
 }
 
+/// Đặt lại TẤT CẢ cài đặt về mặc định: hành vi, giấc ngủ, kỹ năng, con trỏ, vùng hoạt động, kích thước,
+/// FPS, tự ẩn và tự khởi động cùng Windows (mặc định tắt).
+/// Giữ nguyên: danh sách nhân vật cùng ảnh của chúng, kỹ năng đặc biệt đang chọn và chỗ nhân vật đang đứng.
+#[tauri::command]
+pub fn reset_all_settings(app: AppHandle, state: State<PetState>, models: State<ModelState>) {
+    let defaults = Saved::default();
+    {
+        let mut s = state.0.lock().unwrap();
+        let keep_skill = s.skill; // đổi kỹ năng đặc biệt thuộc về nhân vật, không phải "cài đặt"
+        crate::common::settings::apply_saved(&mut s, &defaults);
+        s.skill = keep_skill;
+        s.cancel_minimize();
+        s.greet_at = None;
+        s.wake(); // huỷ mọi việc đang làm dở (bay, đu tơ, đuổi chuột...) và cho rơi lại theo cấu hình mới
+        save(&app, &s);
+    }
+    // kích thước: đưa cửa sổ pet về cỡ mặc định (đã lưu)
+    let size = defaults.size.clamp(SIZE_MIN, SIZE_MAX).round();
+    let side = models.0.lock().unwrap().window_side(size);
+    resize_window(&app, &state, size, side, true);
+    let _ = app.autolaunch().disable();
+    hide_swing_overlay(&app);
+    emit_upright(&app);
+}
+
 /// Bật/tắt việc đáp lên mép cửa sổ đang mở. Tắt thì pet đang đứng trên cửa sổ sẽ rơi xuống sàn.
 #[tauri::command]
 pub fn set_window_perch(app: AppHandle, state: State<PetState>, enabled: bool) {

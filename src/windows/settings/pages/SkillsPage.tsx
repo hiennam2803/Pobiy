@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import { ThrowDemo, TrailDemo } from "../../../components/demos";
 import type { CursorPatch, FlyStyle, PullTune, SkillChoice, View } from "../../../lib/settingsTypes";
 import WebStyleCard from "../cards/WebStyleCard";
-import { Advanced, Card, CardGrid, NumberField, PageHeader, Row, Slider, Toggle } from "../../../components/ui";
+import { Advanced, Card, CardGrid, ColorField, PageHeader, Row, Segmented, Slider, Toggle } from "../../../components/ui";
 
 // ===== Hình minh họa kỹ năng =====
 /**
@@ -219,52 +220,6 @@ export default function SkillsPage({
 }) {
     const skill = SKILLS.find((s) => s.id === data.skill) ?? SKILLS[0];
 
-    // Thẻ dùng chung: nằm trong lưới của kỹ năng Đu tơ, hoặc đứng riêng ở các kỹ năng khác.
-    const chaseCard = (
-            <Card
-                title="Chạy theo con trỏ chuột"
-                wide
-                desc="Khi con trỏ đứng yên đủ lâu (chỉnh trong Nâng cao), nhân vật bò theo sàn, tường, trần tới gần con trỏ rồi dừng. Con trỏ đang di chuyển thì nhân vật không chạy lại."
-            >
-                <Row
-                    label="Cho phép chạy theo con trỏ"
-                    hint="Chỉ chạy lại gần khi con trỏ đứng yên; bạn di chuyển chuột lại thì nhân vật dừng. Không chạy khi đang ngủ, đang bị cầm hoặc đứng trên mép cửa sổ."
-                >
-                    <Toggle
-                        label="Cho phép chạy theo con trỏ"
-                        checked={data.chaseEnabled}
-                        onChange={(v) => h.setCursor({ chaseEnabled: v })}
-                    />
-                </Row>
-                <Row
-                    label="Khả năng"
-                    hint="Xác suất mỗi lần nhân vật hết thời gian nghỉ."
-                    disabled={!data.chaseEnabled}
-                >
-                    <Slider
-                        label="Khả năng chạy theo con trỏ"
-                        min={0}
-                        max={100}
-                        step={5}
-                        unit="%"
-                        value={data.chaseChance}
-                        disabled={!data.chaseEnabled}
-                        onChange={(v, c) => h.setCursor({ chaseChance: v }, c)}
-                    />
-                </Row>
-                <Row
-                    label="Giật mình"
-                    hint="Chuột lao nhanh về phía nhân vật thì nó dừng lại và phát ảnh Ngạc nhiên (cần ảnh Ngạc nhiên trong mục Nhân vật)."
-                >
-                    <Toggle
-                        label="Giật mình khi chuột lao tới"
-                        checked={data.startleEnabled}
-                        onChange={(v) => h.setCursor({ startleEnabled: v })}
-                    />
-                </Row>
-            </Card>
-    );
-
     return (
         <>
             <PageHeader
@@ -272,20 +227,6 @@ export default function SkillsPage({
                 title="Kỹ năng"
                 desc="Nhân vật luôn đi bộ được. Chọn thêm một kỹ năng đặc biệt."
             />
-
-            <section className="walk-card" style={{ "--c": "#ff9f43" } as React.CSSProperties}>
-                <span className="walk-art always">
-                    <SkillArt id="walk" />
-                </span>
-                <div className="walk-text">
-                    <b>Đi bộ</b>
-                    <span>Đi trên sàn, tường, trần và vòng qua các góc.</span>
-                </div>
-                <span className="chip chip-on pulse">Luôn bật</span>
-            </section>
-
-            {/* Chạy theo con trỏ là hành vi mặc định, luôn chỉnh được dù có chọn kỹ năng đặc biệt hay không */}
-            <CardGrid>{chaseCard}</CardGrid>
 
             <h2 className="group-title">Kỹ năng đặc biệt (chọn một)</h2>
             <div className="skill-grid" role="radiogroup" aria-label="Kỹ năng đặc biệt">
@@ -330,7 +271,20 @@ export default function SkillsPage({
 
                 {skill.id === "fly" && (
                     <CardGrid>
-                        <Card title="Tốc độ bay" desc="Áp dụng cho mọi kiểu bay: vòng cung, hình sin, vòng tròn, bay thẳng quãng ngắn và bay quanh chuột." wide>
+                        <Card icon="fly" title="Bay thường" desc="Cất cánh ngẫu nhiên mỗi lần nhân vật nghỉ xong.">
+                            <Row
+                                label="Khả năng"
+                                hint="Xác suất thử cất cánh mỗi lần nhân vật nghỉ xong. 0% là tắt các chuyến bay thường."
+                            >
+                                <Slider
+                                    label="Tỷ lệ kích hoạt bay"
+                                    min={0}
+                                    max={100}
+                                    unit="%"
+                                    value={data.flyChance}
+                                    onChange={h.setFlyChance}
+                                />
+                            </Row>
                             <Row label="Tốc độ" hint="100% là tốc độ gốc. Có hiệu lực từ chuyến bay kế tiếp.">
                                 <Slider
                                     label="Tốc độ bay"
@@ -343,47 +297,7 @@ export default function SkillsPage({
                                 />
                             </Row>
                         </Card>
-                        <Card title="Vòng quanh chuột và vệt bay" wide>
-                            <Row label="Số vòng quanh chuột">
-                                <Slider label="Số vòng quanh chuột" min={1} max={5} value={data.flyOrbitLoops}
-                                    onChange={(v, c) => h.setFlyExtras({ flyOrbitLoops: v }, c)} />
-                            </Row>
-                            <Row label="Vệt bay">
-                                <select aria-label="Kiểu vệt bay" value={data.flyTrailStyle}
-                                    onChange={(e) => h.setFlyExtras({ flyTrailStyle: +e.target.value }, true)}>
-                                    {["Tắt", "Khói", "Lấp lánh", "Tia sáng"].map((name, i) => <option key={name} value={i}>{name}</option>)}
-                                </select>
-                                <input type="color" aria-label="Màu vệt bay"
-                                    value={`#${data.flyTrailColor.toString(16).padStart(6, "0")}`}
-                                    onChange={(e) => h.setFlyExtras({ flyTrailColor: parseInt(e.target.value.slice(1), 16) }, true)} />
-                            </Row>
-                        </Card>
-                        <Card title="Ném pet" desc="Ném đủ mạnh thì pet lấy thăng bằng rồi bay về con trỏ." wide>
-                            <Row
-                                label="Chạm tường thì dính, không bay về"
-                                hint="Ném mà chạm tường, trần hoặc sàn thì pet dính luôn ở đó. Chỉ khi không chạm gì thì mới bay về con trỏ."
-                            >
-                                <Toggle
-                                    label="Chạm tường thì dính, không bay về"
-                                    checked={data.throwWallStop}
-                                    onChange={h.setThrowWallStop}
-                                />
-                            </Row>
-                        </Card>
-                        <Card title="Tỷ lệ bay thường" desc="Tỷ lệ kích hoạt cho các chuyến bay thường. Ba kiểu bay bên dưới luôn cộng lại thành 100%; quãng ngắn sẽ bay thẳng." wide>
-                            <Row
-                                label="Kích hoạt bay"
-                                hint="Xác suất thử cất cánh mỗi lần nhân vật nghỉ xong. 0% là tắt các chuyến bay thường."
-                            >
-                                <Slider
-                                    label="Tỷ lệ kích hoạt bay"
-                                    min={0}
-                                    max={100}
-                                    unit="%"
-                                    value={data.flyChance}
-                                    onChange={h.setFlyChance}
-                                />
-                            </Row>
+                        <Card icon="route" title="Kiểu đường bay" desc="Ba kiểu luôn cộng lại thành 100%; quãng ngắn thì bay thẳng.">
                             <Row label="Bay vòng cung" hint="Phần trăm trong các chuyến bay không ngắn.">
                                 <Slider
                                     label="Tỷ lệ bay vòng cung"
@@ -418,13 +332,9 @@ export default function SkillsPage({
                                 />
                             </Row>
                         </Card>
-                        <Card
-                            title="Bay vòng quanh chuột"
-                            desc="Pet bay đuổi theo con trỏ với tốc độ giới hạn; nếu tiếp cận được, pet sẽ lượn tròn một vòng rồi tiếp tục bay thẳng theo quán tính tới mặt đầu tiên gặp để đáp. Nếu không đuổi kịp trong 5 giây, pet bay thẳng theo hướng đuổi để đáp."
-                            wide
-                        >
+                        <Card icon="target" title="Bay quanh chuột" desc="Bay tới con trỏ, lượn vài vòng rồi đáp xuống mặt gần nhất.">
                             <Row
-                                label="Tỷ lệ kích hoạt chế độ"
+                                label="Khả năng"
                                 hint="Xác suất thử bay vòng quanh chuột mỗi lần nhân vật nghỉ xong. Độc lập với tỷ lệ bay thường; con trỏ cần nằm trong vùng màn hình."
                             >
                                 <Slider
@@ -437,40 +347,38 @@ export default function SkillsPage({
                                     onChange={h.setFlyCursorOrbitChance}
                                 />
                             </Row>
+                            <Row label="Số vòng quanh chuột">
+                                <Slider label="Số vòng quanh chuột" min={1} max={5} value={data.flyOrbitLoops}
+                                    onChange={(v, c) => h.setFlyExtras({ flyOrbitLoops: v }, c)} />
+                            </Row>
                         </Card>
-                        <Card
-                            title="Kích thước vòng tròn"
-                            desc="Mỗi vòng tròn chọn ngẫu nhiên một bán kính trong khoảng này. Nếu vượt vùng bay, vòng tròn sẽ tự thu nhỏ để vừa màn hình."
-                            wide
-                        >
-                            <Row label="Bán kính nhỏ nhất" hint="Đơn vị là px. Không thể lớn hơn bán kính lớn nhất.">
-                                <Slider
-                                    label="Bán kính nhỏ nhất của vòng tròn"
-                                    min={20}
-                                    max={data.flyCircleRadiusMaxPx}
-                                    step={5}
-                                    unit=" px"
-                                    value={data.flyCircleRadiusMinPx}
-                                    onChange={(v, c) => h.setFlyCircleRadius("min", v, c)}
+                        <Card icon="sparkle" title="Vệt bay" desc="Dấu vết để lại khi bay; mỗi vòng xem thử đổi một kiểu đường bay.">
+                            <TrailDemo style={data.flyTrailStyle} color={data.flyTrailColor} speedPct={data.flySpeedPct} />
+                            <Row label="Kiểu vệt">
+                                <Segmented
+                                    label="Kiểu vệt bay"
+                                    value={data.flyTrailStyle}
+                                    options={["Tắt", "Khói", "Lấp lánh", "Tia sáng"].map((label, value) => ({ value, label }))}
+                                    onChange={(v) => h.setFlyExtras({ flyTrailStyle: v }, true)}
                                 />
                             </Row>
-                            <Row label="Bán kính lớn nhất" hint="Đơn vị là px. Không thể nhỏ hơn bán kính nhỏ nhất.">
-                                <Slider
-                                    label="Bán kính lớn nhất của vòng tròn"
-                                    min={data.flyCircleRadiusMinPx}
-                                    max={400}
-                                    step={5}
-                                    unit=" px"
-                                    value={data.flyCircleRadiusMaxPx}
-                                    onChange={(v, c) => h.setFlyCircleRadius("max", v, c)}
+                            <Row label="Màu vệt" disabled={data.flyTrailStyle === 0}>
+                                <ColorField
+                                    label="Màu vệt bay"
+                                    value={`#${data.flyTrailColor.toString(16).padStart(6, "0")}`}
+                                    swatches={["#9AA7FF", "#FF8A24", "#2FD0A0", "#FF5C8A", "#FFC832", "#FFFFFF"]}
+                                    onChange={(hex, commit) => h.setFlyExtras({ flyTrailColor: parseInt(hex.slice(1), 16) }, commit)}
                                 />
                             </Row>
-                            <FlyCircleRadiusPreview
-                                screenW={data.screenW}
-                                screenH={data.screenH}
-                                minRadiusPx={data.flyCircleRadiusMinPx}
-                                maxRadiusPx={data.flyCircleRadiusMaxPx}
-                            />
+                        </Card>
+                        <Card icon="throw" title="Ném pet" desc="Ném đủ mạnh thì pet lấy thăng bằng rồi bay về con trỏ.">
+                            <ThrowDemo stick={data.throwWallStop} />
+                            <Row
+                                label="Chạm là dính"
+                                hint="Ném mà chạm tường, trần hoặc sàn thì pet dính luôn ở đó. Chỉ khi không chạm gì thì mới bay về con trỏ."
+                            >
+                                <Toggle label="Chạm tường thì dính, không bay về" checked={data.throwWallStop} onChange={h.setThrowWallStop} />
+                            </Row>
                         </Card>
                     </CardGrid>
                 )}
@@ -478,7 +386,7 @@ export default function SkillsPage({
                 {skill.id === "swing" && (
                     <CardGrid>
                         <WebStyleCard />
-                        <Card title="Đu dây tơ từ tường" desc="Khi bám vào tường, nhân vật có thể đu sang phía đối diện.">
+                        <Card icon="web" title="Đu dây tơ từ tường" desc="Khi bám vào tường, nhân vật có thể đu sang phía đối diện.">
                             <Row label="Cho phép đu dây tơ">
                                 <Toggle
                                     label="Cho phép đu dây tơ từ tường"
@@ -498,7 +406,7 @@ export default function SkillsPage({
                                 />
                             </Row>
                         </Card>
-                        <Card title="Thả dây tơ từ trần" desc="Nhân vật có thể thả dây ngay; dây dài tối đa bằng 1/3 chiều cao màn hình.">
+                        <Card icon="web" title="Thả dây tơ từ trần" desc="Nhân vật có thể thả dây ngay; dây dài tối đa bằng 1/3 chiều cao màn hình.">
                             <Row label="Cho phép thả dây tơ">
                                 <Toggle
                                     label="Cho phép thả dây tơ từ trần"
@@ -536,6 +444,7 @@ export default function SkillsPage({
                             </Row>
                         </Card>
                         <Card
+                            icon="web"
                             title="Bắn dây tơ từ sàn lên trần"
                             desc="Nhân vật có thể bắn dây tơ lên trần khi đang ở sàn."
                         >
@@ -559,6 +468,7 @@ export default function SkillsPage({
                             </Row>
                         </Card>
                         <Card
+                            icon="cursor"
                             title="Tơ kéo con trỏ chuột"
                             desc="Nhân vật bắn tơ dính vào con trỏ rồi kéo từ từ về phía mình. Chuột đi lúc tơ mới bắn thì tơ trượt; giật mạnh khi đang bị kéo thì tơ đứt và nhân vật bị quăng. Tạm chiếm quyền con trỏ, có thể không chạy trên một số hệ thống Linux dùng Wayland."
                         >
@@ -599,72 +509,46 @@ export default function SkillsPage({
                 )}
             </div>
 
-            <Advanced>
-                <Card title="Chạy theo con trỏ: thời gian và vùng chuột">
-                <Row
-                    label="Chờ chuột đứng yên"
-                    hint="Con trỏ phải đứng yên ít nhất chừng này thì nhân vật mới có thể chạy lại gần."
-                    disabled={!data.chaseEnabled}
-                >
-                    <NumberField
-                        label="Thời gian chờ chuột đứng yên"
-                        min={1}
-                        max={60}
-                        suffix="giây"
-                        value={data.chaseStillS}
-                        disabled={!data.chaseEnabled}
-                        onCommit={(v) => h.setCursor({ chaseStillS: v })}
-                    />
-                </Row>
-                <Row
-                    label="Chạy tối thiểu"
-                    hint="Mỗi lần chạy kéo dài ngẫu nhiên giữa mức tối thiểu và tối đa."
-                    disabled={!data.chaseEnabled}
-                >
-                    <NumberField
-                        label="Thời gian chạy tối thiểu"
-                        min={1}
-                        max={60}
-                        suffix="giây"
-                        value={data.chaseMinS}
-                        disabled={!data.chaseEnabled}
-                        onCommit={(v) => h.setCursor({ chaseMinS: v, chaseMaxS: Math.max(data.chaseMaxS, v) })}
-                    />
-                </Row>
-                <Row
-                    label="Chạy tối đa"
-                    hint="Hết giờ mà chưa tới gần con trỏ thì nhân vật bỏ cuộc."
-                    disabled={!data.chaseEnabled}
-                >
-                    <NumberField
-                        label="Thời gian chạy tối đa"
-                        min={1}
-                        max={60}
-                        suffix="giây"
-                        value={data.chaseMaxS}
-                        disabled={!data.chaseEnabled}
-                        onCommit={(v) => h.setCursor({ chaseMaxS: v, chaseMinS: Math.min(data.chaseMinS, v) })}
-                    />
-                </Row>
-                <Row
-                    label="Vùng chuột hoạt động"
-                    hint="Chỉ chạy lại gần và kéo con trỏ khi nó nằm trong vùng giữa màn hình rộng và cao chừng này (67% ≈ 2/3 màn hình ở giữa, 100% = cả màn hình)."
-                    disabled={!data.chaseEnabled && !data.webPullEnabled}
-                >
-                    <Slider
-                        label="Vùng giữa màn hình chuột phải nằm trong"
-                        min={20}
-                        max={100}
-                        step={5}
-                        unit="%"
-                        value={data.cursorZonePct}
-                        disabled={!data.chaseEnabled && !data.webPullEnabled}
-                        onChange={(v, c) => h.setCursor({ cursorZonePct: v }, c)}
-                    />
-                </Row>
-                </Card>
-                {skill.id === "swing" && (
-                <Card title="Tinh chỉnh tơ kéo con trỏ">
+            {(skill.id === "fly" || skill.id === "swing") && (
+                <Advanced>
+                    {skill.id === "fly" && (
+                        <Card
+                            icon="circle"
+                            title="Kích thước vòng tròn"
+                            desc="Mỗi vòng tròn chọn ngẫu nhiên một bán kính trong khoảng này. Nếu vượt vùng bay, vòng tròn sẽ tự thu nhỏ để vừa màn hình."
+                        >
+                            <Row label="Bán kính nhỏ nhất" hint="Đơn vị là px. Không thể lớn hơn bán kính lớn nhất.">
+                                <Slider
+                                    label="Bán kính nhỏ nhất của vòng tròn"
+                                    min={20}
+                                    max={data.flyCircleRadiusMaxPx}
+                                    step={5}
+                                    unit=" px"
+                                    value={data.flyCircleRadiusMinPx}
+                                    onChange={(v, c) => h.setFlyCircleRadius("min", v, c)}
+                                />
+                            </Row>
+                            <Row label="Bán kính lớn nhất" hint="Đơn vị là px. Không thể nhỏ hơn bán kính nhỏ nhất.">
+                                <Slider
+                                    label="Bán kính lớn nhất của vòng tròn"
+                                    min={data.flyCircleRadiusMinPx}
+                                    max={400}
+                                    step={5}
+                                    unit=" px"
+                                    value={data.flyCircleRadiusMaxPx}
+                                    onChange={(v, c) => h.setFlyCircleRadius("max", v, c)}
+                                />
+                            </Row>
+                            <FlyCircleRadiusPreview
+                                screenW={data.screenW}
+                                screenH={data.screenH}
+                                minRadiusPx={data.flyCircleRadiusMinPx}
+                                maxRadiusPx={data.flyCircleRadiusMaxPx}
+                            />
+                        </Card>
+                    )}
+                    {skill.id === "swing" && (
+                <Card icon="gauge" title="Tinh chỉnh tơ kéo con trỏ">
                     <Row label="Tốc độ kéo" hint="Càng thấp con trỏ trôi càng chậm." disabled={!data.webPullEnabled}>
                         <Slider
                             label="Tốc độ kéo"
@@ -718,8 +602,9 @@ export default function SkillsPage({
                         />
                     </Row>
                 </Card>
-                )}
-            </Advanced>
+                    )}
+                </Advanced>
+            )}
 
             <ResetSkillsCard onReset={h.resetSkillSettings} />
         </>

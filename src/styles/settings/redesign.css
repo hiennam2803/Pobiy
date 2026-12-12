@@ -1,0 +1,182 @@
+/* ==========================================================================
+   POBIY – Cài đặt: giao diện mới (nạp SAU cùng để ghi đè)
+   Ý tưởng: mỗi mục có sân khấu xem thử; nút to, icon emoji, ngôn ngữ đời thường.
+   ========================================================================== */
+.settings .side { width: 168px; gap: 6px; padding: 14px 10px; }
+.settings .side-logo { animation: pobiy-wob 3.2s ease-in-out infinite; transform-origin: 50% 88%; }
+@keyframes pobiy-wob { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+.settings .nav { font-size: 14px; font-weight: 800; padding: 9px 10px; border-radius: 14px; }
+.settings .mood {
+  position: relative; margin: auto 0 4px; padding: 7px 9px; text-align: center; font-size: 12px; font-weight: 800;
+  background: var(--sunk); border: 2.5px solid var(--ink); border-radius: 14px; animation: pobiy-pop .35s cubic-bezier(.34, 1.8, .64, 1);
+}
+.settings .mood::before { content: ""; position: absolute; top: -9px; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: var(--ink); }
+@keyframes pobiy-pop { from { transform: scale(.85); opacity: 0; } }
+
+/* tiêu đề trang */
+.settings .page-head-ico { font-size: 26px; width: 46px; height: 46px; display: grid; place-items: center; background: var(--lime); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink); transform: rotate(-5deg); }
+.settings .page-head h1 { font-size: 26px; }
+
+/* thẻ */
+.settings .card { border: 3px solid var(--ink); border-radius: 18px; box-shadow: 3px 3px 0 var(--ink); }
+.settings .card-head h3 { font-size: 16px; font-weight: 900; }
+
+/* sân khấu xem thử */
+.settings .stage {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: 3px solid var(--ink); border-radius: 14px;
+  background: linear-gradient(#CFEFFF, #EAF8FF);
+}
+.settings .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.settings .stage-tag { position: absolute; left: 8px; top: 8px; padding: 1px 9px; font-size: 11px; font-weight: 800; background: var(--surface); border: 2px solid var(--ink); border-radius: 999px; }
+.settings .demo-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 8px; }
+.settings .demo-side { display: flex; flex-direction: column; gap: 10px; }
+.settings .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings .demo-say { margin: 0; padding: 8px 10px; font-size: 12.5px; font-weight: 600; background: var(--sunk); border: 2.5px dashed var(--ink); border-radius: 12px; }
+.settings .demo-block { margin-bottom: 10px; }
+@media (max-width: 760px) { .settings .demo-split { grid-template-columns: 1fr; } }
+
+/* thanh 24 giờ */
+.settings .daybar { margin: 4px 0 6px; }
+.settings .daybar-fill { height: 22px; border: 3px solid var(--ink); border-radius: 99px; }
+.settings .daybar-ticks { display: flex; justify-content: space-between; margin-top: 2px; font-size: 10.5px; font-weight: 700; color: var(--muted); }
+
+/* khu vực nguy hiểm: đặt lại tất cả */
+.settings .danger-card { border-color: var(--danger); box-shadow: 3px 3px 0 var(--danger); }
+.settings .btn.danger { background: var(--danger); color: #fff; }
+.settings .btn.danger:hover:not(:disabled) { background: #d82a49; }
+.settings .confirm-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 3px dashed var(--danger); border-radius: 14px; background: var(--sunk); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) { .settings .side-logo, .settings .mood { animation: none; } }
+.resizing .settings .side-logo { animation: none; }
+.settings .side-ver{margin-top:0}
+
+/* icon trong tiêu đề thẻ và nút */
+.settings .card-head h3, .settings .card-toggle h3 { display: flex; align-items: center; gap: 8px; }
+.settings .card-ico { display: grid; place-items: center; width: 26px; height: 26px; flex: none; color: var(--ink); background: var(--yellow, #ffc832); border: 2.5px solid var(--ink); border-radius: 9px; }
+.settings .card-ico svg { display: block; }
+.settings .btn-ico { display: inline-flex; align-items: center; gap: 6px; }
+/* sân khấu gọn: thẻ nào cũng dùng khung 2:1, nút và lời thoại xếp dưới */
+.settings .card .stage { aspect-ratio: 2 / 1; margin-bottom: 8px; }
+.settings .demo-split { grid-template-columns: 1fr; gap: 8px; }
+
+/* nhân vật trong sân khấu xem thử: thẻ <img> chồng lên canvas (GIF chạy đúng animation) */
+.settings .stage-sprite { position: absolute; left: 0; top: 0; height: auto; max-width: none; pointer-events: none; user-select: none; opacity: 0; will-change: transform; image-rendering: auto; }
+
+/* nhóm nút chọn một */
+.settings .seg { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.settings .seg-btn {
+  padding: 4px 11px; font: inherit; font-size: 12px; font-weight: 800; color: var(--ink); cursor: pointer;
+  background: #fff; border: var(--bw) solid var(--ink); border-radius: 999px; box-shadow: 2px 2px 0 var(--ink);
+  transition: transform .12s, box-shadow .12s, background .15s;
+}
+.settings .seg-btn:hover { transform: translate(-1px, -1px); }
+.settings .seg-btn.on { background: var(--lime); transform: translate(1px, 1px); box-shadow: none; }
+.settings .row:has(.seg) { flex-direction: column; align-items: stretch; gap: 6px; }
+.settings .row:has(.seg) .row-control { justify-content: flex-start; }
+.settings .row:has(.seg) .seg { justify-content: flex-start; }
+
+/* ==========================================================================
+   ĐƠN GIẢN HOÁ: phẳng, ít viền dày, ít bóng, ít trang trí (nạp cuối cùng)
+   ========================================================================== */
+.settings .side-logo { animation: none; }
+.settings .nav:hover:not(.on) { transform: none; }
+.settings .nav:hover .nav-ico, .settings .nav.on .nav-ico { transform: none; }
+
+/* tiêu đề trang: chỉ icon + chữ */
+.settings .page-head-ico { width: auto; height: auto; background: none; border: 0; box-shadow: none; transform: none; color: var(--blue); }
+.settings .group-title::before, .settings .group-title::after { display: none; }
+
+/* thẻ phẳng */
+.settings .card { border: 2px solid var(--edge); border-radius: 14px; box-shadow: none; }
+.settings .card:hover { transform: none; box-shadow: none; }
+.settings .card-head h3::before, .settings .card-toggle h3::before { display: none; }
+.settings .card-head h3 { font-size: 14.5px; font-weight: 800; }
+.settings .card-ico { width: auto; height: auto; background: none; border: 0; border-radius: 0; color: var(--blue); }
+.settings .card-head p {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px;
+}
+.settings .card-head p:hover { -webkit-line-clamp: unset; }
+.settings .row { border-top: 1px solid var(--line-2); }
+.settings .card-collapsible.open .card-toggle { border-bottom: 1px solid var(--line); }
+
+/* nút phẳng */
+.settings .btn, .settings .seg-btn { box-shadow: none; }
+.settings .btn:hover:not(:disabled), .settings .seg-btn:hover { transform: none; box-shadow: none; }
+.settings .btn:active:not(:disabled) { transform: none; }
+.settings .seg-btn { border-width: 2px; }
+.settings .seg-btn.on { transform: none; }
+
+/* sân khấu xem thử: gọn, không nhãn */
+.settings .stage { border: 2px solid var(--edge); border-radius: 12px; }
+.settings .card .stage { aspect-ratio: 16 / 7; }
+.settings .stage-tag { display: none; }
+.settings .demo-say { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 600; }
+.settings .daybar-fill { border-width: 2px; height: 16px; }
+.settings .confirm-box { border-width: 2px; background: none; }
+.settings .danger-card { box-shadow: none; }
+
+/* ô kỹ năng: gọn, bỏ nhãn "Chọn / Đang dùng" (đang chọn đã tô nổi) */
+.settings .skill-tile { box-shadow: none; }
+.settings .skill-tile:hover:not(.on) { transform: none; }
+.settings .skill-tile.on { box-shadow: none; }
+.settings .skill-tile .chip:not(.chip-soon) { display: none; }
+.settings .skill-art-wrap svg { width: 34px; height: 34px; }
+
+/* ==========================================================================
+   GIAO DIỆN TỐI GIẢN: nền trung tính, một màu nhấn (cam), viền mảnh, không bóng cứng,
+   không chữ mô tả (mô tả nằm trong dấu "?").
+   ========================================================================== */
+.settings {
+  --ink: #2A3042;
+  --paper: #F4F5F9;
+  --surface: #FFFFFF;
+  --sunk: #ECEEF4;
+  --pill: #ECEEF4;
+  --line: #E1E4EC;
+  --line-2: #ECEEF3;
+  --edge: #C4CAD8;
+  --muted: #8089A0;
+  --bw: 1.5px;
+  --hard: none;
+  --r-sm: 8px; --r: 10px; --r-lg: 14px;
+  --gap: 10px; --pad: 14px;
+}
+.settings .window-titlebar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.settings .side { width: 150px; border-right: 1px solid var(--line); gap: 4px; }
+.settings .side-logo { width: 64px; margin: 2px auto 10px; }
+.settings .nav-pill { background: #E8F3FD; border-color: transparent; box-shadow: none; }
+.settings .nav.on { color: var(--blue); }
+.settings .nav { font-weight: 700; }
+.settings .nav-ico { background: none; border: 0; color: inherit; width: 22px; }
+.settings .nav.on .nav-ico { background: none; }
+
+/* trang: chỉ tiêu đề; không chữ mô tả phụ */
+.settings .content { padding: 18px 22px 28px; }
+.settings .page-head p, .settings .skill-desc { display: none; }
+.settings .page-head { margin-bottom: 12px; }
+.settings .page-head h1 { font-size: 19px; }
+.settings .group-title { margin: 14px 0 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+
+/* thẻ */
+.settings .card { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.settings .card-head { padding-top: 12px; }
+.settings .card-head h3 { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800; }
+.settings .card-head h3 .row-q { margin-left: 2px; }
+.settings .card-ico { color: var(--muted); }
+.settings .row { border-top: 1px solid var(--line-2); min-height: 38px; }
+.settings .row-label { font-weight: 600; }
+
+/* điều khiển nhẹ hơn */
+.settings .btn { border: 1.5px solid var(--edge); background: #fff; font-weight: 700; }
+.settings .btn:hover:not(:disabled) { background: var(--sunk); }
+.settings .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.settings .btn.danger:hover:not(:disabled) { background: #e0304f; }
+.settings .seg-btn { border: 1.5px solid var(--edge); font-weight: 700; }
+.settings .seg-btn.on { background: var(--lime); border-color: var(--lime); color: #fff; }
+.settings .swatch { border-width: 1.5px; }
+.settings .skill-grid { gap: 8px; }
+.settings .skill-tile { border: 1.5px solid var(--line); background: var(--surface); }
+.settings .skill-tile.on { border-color: var(--lime); background: #FFF4E8; }
+.settings .skill-tile b { font-weight: 700; }
+.settings .stage { border: 1px solid var(--line); background: linear-gradient(#EAF4FD, #F6FAFE); }
+.settings .confirm-box { border: 1px solid var(--danger); }
