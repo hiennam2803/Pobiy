@@ -5,6 +5,15 @@ use crate::skills::fly::FlyPose;
 use crate::skills::swing::wall::SwingLine;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
+/// Một khung hiệu ứng chớp sáng của Dịch chuyển, đã đổi sang px vật lý trong khung lớp phủ.
+pub(crate) struct FlashFrame {
+    /// (x, y, rộng, cao) của vùng làm việc, px vật lý.
+    pub(crate) area: (f64, f64, f64, f64),
+    /// (x, y, bán kính, độ đậm) từng chấm.
+    pub(crate) dots: Vec<[f32; 4]>,
+    pub(crate) color: u32,
+}
+
 /// Những gì xảy ra trong một tick mô phỏng; vòng lặp dùng để phát sự kiện/vẽ sau khi nhả khoá.
 #[derive(Default)]
 pub(crate) struct TickEvents {
@@ -35,6 +44,10 @@ pub(crate) struct TickEvents {
     pub(crate) cursor_set: Option<(f64, f64)>,
     pub(crate) pull_finished: bool,
     pub(crate) flung: bool,
+    /// Dịch chuyển: vừa vào pha "out" (mờ đi) hoặc "in" (hiện lại) kéo dài `ms` mili-giây.
+    pub(crate) tele_phase: Option<(&'static str, u64)>,
+    /// Dịch chuyển: khung chớp sáng của tick này.
+    pub(crate) flash: Option<FlashFrame>,
 }
 
 pub(crate) fn emit_surface(w: &WebviewWindow, s: Option<&str>) {
@@ -61,6 +74,16 @@ pub(crate) fn emit_swing_dir(w: &WebviewWindow, dir: f64) {
 /// Đang bay: góc xoay sprite theo đường cong (độ) + hướng nhìn trên màn hình. Frontend xoay/lật ảnh theo đó.
 pub(crate) fn emit_fly_pose(w: &WebviewWindow, pose: &FlyPose) {
     let _ = w.emit("pet-fly", pose);
+}
+
+/// Dịch chuyển: giao diện mờ/thu nhỏ nhân vật (`out`) rồi hiện lại (`in`) trong `ms` mili-giây.
+pub(crate) fn emit_teleport(w: &WebviewWindow, phase: &str, ms: u64) {
+    #[derive(serde::Serialize, Clone)]
+    struct Payload<'a> {
+        phase: &'a str,
+        ms: u64,
+    }
+    let _ = w.emit("pet-teleport", Payload { phase, ms });
 }
 
 pub(crate) fn emit_flight_bump(w: &WebviewWindow, duration_ms: u64) {

@@ -50,14 +50,14 @@ function pickSprite(m: ModelView | null, pose: Pose): { src: string; key: string
 interface Sprite {
   ref: React.RefObject<HTMLImageElement>;
   /** Đặt nhân vật: tâm (cx, cy), cạnh `size` px, xoay `rot` rad, lật `flip` (1/-1), tư thế `pose`. */
-  set: (pose: Pose, cx: number, cy: number, size: number, rot?: number, flip?: 1 | -1) => void;
+  set: (pose: Pose, cx: number, cy: number, size: number, rot?: number, flip?: 1 | -1, opacity?: number, scale?: number) => void;
 }
 
 function useSprite(m: ModelView | null): Sprite {
   const ref = useRef<HTMLImageElement>(null);
   const mm = useRef(m);
   mm.current = m;
-  const set: Sprite["set"] = (pose, cx, cy, size, rot = 0, flip = 1) => {
+  const set: Sprite["set"] = (pose, cx, cy, size, rot = 0, flip = 1, opacity = 1, scale = 1) => {
     const el = ref.current;
     if (!el) return;
     const model = mm.current;
@@ -69,9 +69,9 @@ function useSprite(m: ModelView | null): Sprite {
     const look = model && key ? lookOf(model, key) : null;
     const f = model ? facingFlip(model, flip) : flip;
     el.style.width = `${size}px`;
-    el.style.opacity = "1";
+    el.style.opacity = String(opacity);
     el.style.transform =
-      `translate(${cx - size / 2}px, ${cy}px) translateY(-50%) rotate(${rot}rad) scaleX(${f})` +
+      `translate(${cx - size / 2}px, ${cy}px) translateY(-50%) rotate(${rot}rad) scaleX(${f}) scale(${scale})` +
       (look ? ` rotate(${look.rotation}deg) scaleX(${look.flip ? -1 : 1})` : "");
   };
   return { ref, set };
@@ -250,4 +250,74 @@ export function DayBar({ start, end, enabled }: { start: number; end: number; en
       <div className="daybar-ticks"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
     </div>
   );
+}
+
+/* ---------- Dịch chuyển: mờ đi ở A, nháy sáng, hiện ra ở B ---------- */
+
+const FLASH_LIFE = 0.45;
+
+/** Chấm sáng của các chớp còn sống (cùng công thức với Rust: skills/teleport.rs). */
+function flashDots(list: { x: number; y: number; t0: number; to?: [number, number] }[], t: number, style: number, size: number) {
+  const out: [number, number, number, number][] = [];
+  if (style === 0) return out;
+  for (const f of list) {
+    const u = (t - f.t0) / FLASH_LIFE;
+    if (u < 0 || u >= 1) continue;
+    const fade = 1 - u;
+    if (style === 3) {
+      for (let i = 0; i < 14; i++) {
+        const ang = f.x * 0.37 + f.y * 0.11 + i * 2.399963;
+        const reach = size * (0.15 + 0.75 * u) * (0.55 + 0.45 * (Math.sin(i * 1.7) * 0.5 + 0.5));
+        out.push([f.x + Math.cos(ang) * reach, f.y + Math.sin(ang) * reach, size * 0.045 * fade + 1, i % 2 ? fade * 0.6 : fade]);
+      }
+    } else {
+      out.push([f.x, f.y, size * (0.1 + 0.5 * fade), 0.9 * fade]);
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4, reach = size * (0.25 + 0.7 * u);
+        out.push([f.x + Math.cos(ang) * reach, f.y + Math.sin(ang) * reach, size * 0.07 * fade + 0.5, fade]);
+      }
+      if (style === 2 && f.to) {
+        for (let i = 0; i <= 18; i++) {
+          const k = i / 18;
+          out.push([f.x + (f.to[0] - f.x) * k, f.y + (f.to[1] - f.y) * k, size * 0.09 * fade * (0.4 + 0.6 * k) + 0.5, fade * (0.35 + 0.65 * k)]);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Xem thử hiệu ứng dịch chuyển: nhân vật mờ đi ở bên này, nháy sáng, hiện ra ở bên kia (rồi quay lại). */
+export function TeleportDemo({ style, color }: { style: number; color: number }) {
+  const model = useCurrentModel();
+  const sp = useSprite(model);
+  const col = `#${color.toString(16).padStart(6, "0")}`;
+  const ref = useStage((c, w, h, now) => {
+    const P = 3.0, OUT = 0.14, FADE = 0.18, HOLD = 0.6;
+    const cyc = Math.floor(now / 1000 / P), t = (now / 1000) % P, ltr = cyc % 2 === 0;
+    const size = Math.min(w, h) * 0.42;
+    const A: [number, number] = [w * (ltr ? 0.2 : 0.8), h * 0.62], B: [number, number] = [w * (ltr ? 0.8 : 0.2), h * 0.42];
+    const jump = HOLD + OUT;
+    const flashes = [{ x: A[0], y: A[1], t0: HOLD, to: B }, { x: B[0], y: B[1], t0: jump }];
+    for (const [x, y, r, a] of flashDots(flashes, t, style, size)) {
+      c.globalAlpha = Math.max(0, Math.min(1, a));
+      c.fillStyle = col;
+      c.shadowColor = col;
+      c.shadowBlur = r * 2;
+      c.beginPath();
+      c.arc(x, y, Math.max(0.5, r), 0, 7);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    c.shadowBlur = 0;
+    if (t < HOLD) sp.set("idle", A[0], A[1], size, 0, ltr ? 1 : -1);
+    else if (t < jump) {
+      const k = (t - HOLD) / OUT;
+      sp.set("idle", A[0], A[1], size, 0, ltr ? 1 : -1, 1 - k, 1 - 0.65 * k);
+    } else {
+      const k = Math.min(1, (t - jump) / FADE);
+      sp.set("idle", B[0], B[1], size, 0, ltr ? 1 : -1, k, 0.35 + 0.65 * k);
+    }
+  });
+  return <Stage canvas={ref} sprite={sp} />;
 }

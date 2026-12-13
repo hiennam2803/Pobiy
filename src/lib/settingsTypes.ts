@@ -37,6 +37,20 @@ export interface View {
     flyOrbitLoops: number;
     flyTrailStyle: number;
     flyTrailColor: number;
+    /** Dịch chuyển: xác suất (%) mỗi lần nhân vật nghỉ xong cho từng kiểu. */
+    teleNormalChance: number;
+    teleComboChance: number;
+    /** Số lần nhảy của một combo. */
+    teleComboHops: number;
+    teleCursorChance: number;
+    /** Lơ lửng theo con trỏ bao nhiêu giây, và cứ mỗi bao nhiêu giây thì lấy lại vị trí con trỏ. */
+    teleHoverS: number;
+    telePollS: number;
+    teleSwapEnabled: boolean;
+    teleSwapChance: number;
+    /** 0 tắt, 1 chớp, 2 vệt sáng, 3 lấp lánh. */
+    teleFlashStyle: number;
+    teleFlashColor: number;
     throwWallStop: boolean;
     flyArcChance: number;
     flySineChance: number;

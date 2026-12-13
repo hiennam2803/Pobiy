@@ -59,6 +59,16 @@ pub struct SettingsView {
     fly_orbit_loops: u8,
     fly_trail_style: u8,
     fly_trail_color: u32,
+    tele_normal_chance: u8,
+    tele_combo_chance: u8,
+    tele_combo_hops: u8,
+    tele_cursor_chance: u8,
+    tele_hover_s: u8,
+    tele_poll_s: u8,
+    tele_swap_enabled: bool,
+    tele_swap_chance: u8,
+    tele_flash_style: u8,
+    tele_flash_color: u32,
     throw_wall_stop: bool,
     fly_arc_chance: u8,
     fly_sine_chance: u8,
@@ -102,6 +112,7 @@ pub struct SettingsView {
 
 pub mod fly;
 pub mod swing;
+pub mod teleport;
 
 #[tauri::command]
 pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
@@ -124,6 +135,16 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         fly_orbit_loops: s.fly_orbit_loops,
         fly_trail_style: s.fly_trail_style,
         fly_trail_color: s.fly_trail_color,
+        tele_normal_chance: s.tele_normal_chance,
+        tele_combo_chance: s.tele_combo_chance,
+        tele_combo_hops: s.tele_combo_hops,
+        tele_cursor_chance: s.tele_cursor_chance,
+        tele_hover_s: s.tele_hover_s,
+        tele_poll_s: s.tele_poll_s,
+        tele_swap_enabled: s.tele_swap_enabled,
+        tele_swap_chance: s.tele_swap_chance,
+        tele_flash_style: s.tele_flash_style,
+        tele_flash_color: s.tele_flash_color,
         throw_wall_stop: s.throw_wall_stop,
         fly_arc_chance: s.fly_arc_chance,
         fly_sine_chance: s.fly_sine_chance,
@@ -264,6 +285,16 @@ pub fn reset_skill_settings(app: AppHandle, state: State<PetState>) {
     s.fly_orbit_loops = d.fly_orbit_loops;
     s.fly_trail_style = d.fly_trail_style;
     s.fly_trail_color = d.fly_trail_color;
+    s.tele_normal_chance = d.tele_normal_chance;
+    s.tele_combo_chance = d.tele_combo_chance;
+    s.tele_combo_hops = d.tele_combo_hops;
+    s.tele_cursor_chance = d.tele_cursor_chance;
+    s.tele_hover_s = d.tele_hover_s;
+    s.tele_poll_s = d.tele_poll_s;
+    s.tele_swap_enabled = d.tele_swap_enabled;
+    s.tele_swap_chance = d.tele_swap_chance;
+    s.tele_flash_style = d.tele_flash_style;
+    s.tele_flash_color = d.tele_flash_color;
     s.throw_wall_stop = d.throw_wall_stop;
     s.fly_arc_chance = d.fly_arc_chance;
     s.fly_sine_chance = d.fly_sine_chance;
@@ -394,6 +425,10 @@ pub fn set_skill(app: AppHandle, state: State<PetState>, skill: SpecialSkill) {
         let leaving_swing = s.skill == SpecialSkill::Swing && skill != SpecialSkill::Swing;
         if s.skill == SpecialSkill::Fly && skill != SpecialSkill::Fly && s.flight.take().is_some() {
             s.active = true; // đang bay mà đổi kỹ năng: thả rơi xuống
+        }
+        if s.skill == SpecialSkill::Teleport && skill != SpecialSkill::Teleport && s.teleport.take().is_some() {
+            s.active = true; // đang dịch chuyển/lơ lửng mà đổi kỹ năng: thả rơi xuống
+            s.body.settled = false;
         }
         s.skill = skill;
         if leaving_swing {

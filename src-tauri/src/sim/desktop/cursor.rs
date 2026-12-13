@@ -208,7 +208,10 @@ impl Sim {
     pub(crate) fn wants_cursor(&self) -> bool {
         let cursor_orbit = (self.skill == SpecialSkill::Fly && self.fly_cursor_orbit_chance > 0)
             || self.flight.map_or(false, |flight| flight.style == crate::skills::fly::FlyStyle::CursorOrbit);
-        (self.chase_enabled || self.startle_enabled || self.greet_enabled || cursor_orbit)
+        let cursor_teleport = self.teleport.is_some()
+            || (self.skill == SpecialSkill::Teleport
+                && (self.tele_cursor_chance > 0 || (self.tele_swap_enabled && self.tele_swap_chance > 0)));
+        (self.chase_enabled || self.startle_enabled || self.greet_enabled || cursor_orbit || cursor_teleport)
             && !self.paused
             && !self.auto_paused
             && !self.dragging

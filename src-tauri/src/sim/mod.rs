@@ -6,6 +6,7 @@ pub(crate) mod runner;
 mod motion;
 pub(crate) use motion::physics;
 pub(crate) use motion::flight;
+pub(crate) use motion::teleport;
 pub(crate) use motion::geometry;
 mod reactions;
 pub(crate) use reactions::sleep;
@@ -26,6 +27,7 @@ use crate::sim::dizzy::SpinTracker;
 use crate::sim::minimize::MinHunt;
 use crate::sim::sleep::SleepStage;
 use crate::skills::fly::Flight;
+use crate::skills::teleport::{Flash, Teleport};
 use crate::skills::swing::wall::WebSwing;
 use crate::skills::SpecialSkill;
 use std::{
@@ -68,6 +70,19 @@ pub(crate) struct Sim {
     pub(crate) fly_cursor_orbit_chance: u8,
     pub(crate) fly_circle_radius_min_px: u16,
     pub(crate) fly_circle_radius_max_px: u16,
+    // --- Dịch chuyển (kỹ năng Teleport) ---
+    pub(crate) tele_normal_chance: u8,
+    pub(crate) tele_combo_chance: u8,
+    pub(crate) tele_combo_hops: u8,
+    pub(crate) tele_cursor_chance: u8,
+    pub(crate) tele_hover_s: u8,
+    pub(crate) tele_poll_s: u8,
+    pub(crate) tele_swap_enabled: bool,
+    pub(crate) tele_swap_chance: u8,
+    pub(crate) tele_flash_style: u8,
+    pub(crate) tele_flash_color: u32,
+    pub(crate) teleport: Option<Teleport>,     // lần dịch chuyển đang diễn ra
+    pub(crate) tele_flashes: Vec<Flash>,       // các chớp sáng còn sống
     pub(crate) ceiling_web_enabled: bool,
     pub(crate) ceiling_web_chance: u8,
     pub(crate) ceiling_web_break_chance: u8,
@@ -178,6 +193,18 @@ impl Sim {
             fly_cursor_orbit_chance: FLY_CURSOR_ORBIT_CHANCE_DEFAULT,
             fly_circle_radius_min_px: FLY_CIRCLE_RADIUS_MIN_PX,
             fly_circle_radius_max_px: FLY_CIRCLE_RADIUS_MAX_PX,
+            tele_normal_chance: TELE_NORMAL_CHANCE_DEFAULT,
+            tele_combo_chance: TELE_COMBO_CHANCE_DEFAULT,
+            tele_combo_hops: TELE_COMBO_HOPS_DEFAULT,
+            tele_cursor_chance: TELE_CURSOR_CHANCE_DEFAULT,
+            tele_hover_s: TELE_HOVER_S_DEFAULT,
+            tele_poll_s: TELE_POLL_S_DEFAULT,
+            tele_swap_enabled: false,
+            tele_swap_chance: TELE_SWAP_CHANCE_DEFAULT,
+            tele_flash_style: TELE_FLASH_STYLE_DEFAULT,
+            tele_flash_color: TELE_FLASH_COLOR_DEFAULT,
+            teleport: None,
+            tele_flashes: Vec::new(),
             ceiling_web_enabled: true,
             ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
             ceiling_web_break_chance: 10,
@@ -298,6 +325,30 @@ impl Sim {
         changed
     }
 
+    /// Mặt (sàn / tường / trần) mà một nhân vật đặt tại (x, y) sẽ bám vào; `None` nếu đang lơ lửng giữa màn hình.
+    pub(crate) fn surface_at(&self, x: f64, y: f64) -> Option<crate::sim::physics::Surface> {
+        use crate::sim::physics::Surface;
+        let b = self.bounds()?;
+        let (x, y) = (x.clamp(b.min_x, b.max_x), y.clamp(b.min_y, b.floor_y));
+        const EPS: f64 = 1.5;
+        if y >= b.floor_y - EPS {
+            Some(Surface::Floor)
+        } else if x <= b.min_x + EPS {
+            Some(Surface::Left)
+        } else if x >= b.max_x - EPS {
+            Some(Surface::Right)
+        } else if y <= b.min_y + EPS {
+            Some(Surface::Ceiling)
+        } else {
+            None
+        }
+    }
+
+    /// Mặt này có được báo cho giao diện không: chế độ nảy thì đứng trên sàn coi như không bám mặt nào.
+    pub(crate) fn shown_surface(&self, sf: crate::sim::physics::Surface) -> bool {
+        !(sf == crate::sim::physics::Surface::Floor && self.cfg.surface_mode == crate::sim::physics::SurfaceMode::Bounce)
+    }
+
     /// Đặt nhân vật ngay tại (x, y) (kẹp vào vùng hoạt động). Nếu vị trí nằm đúng trên sàn / tường / trần
     /// thì đứng yên luôn ở đó (không rơi); còn lại (lơ lửng, hoặc đứng trên mép cửa sổ) thì rơi từ đúng chỗ đó.
     /// Trả mặt đang bám (nếu có) để báo cho giao diện.
@@ -308,18 +359,7 @@ impl Sim {
             return None;
         };
         let (x, y) = (x.clamp(b.min_x, b.max_x), y.clamp(b.min_y, b.floor_y));
-        const EPS: f64 = 1.5;
-        let surface = if y >= b.floor_y - EPS {
-            Some(Surface::Floor)
-        } else if x <= b.min_x + EPS {
-            Some(Surface::Left)
-        } else if x >= b.max_x - EPS {
-            Some(Surface::Right)
-        } else if y <= b.min_y + EPS {
-            Some(Surface::Ceiling)
-        } else {
-            None
-        };
+        let surface = self.surface_at(x, y);
         let mut body = Body::at(x, y, 0.0, 0.0);
         let mut shown = None;
         if let Some(sf) = surface {
@@ -335,6 +375,7 @@ impl Sim {
         self.platform = None;
         self.swing = None;
         self.flight = None;
+        self.teleport = None;
         self.ceiling_web = None;
         self.chase = None;
         self.pull = None;
@@ -355,6 +396,7 @@ impl Sim {
         }
         self.swing = None;
         self.flight = None;
+        self.teleport = None;
         self.ceiling_web = None;
         self.chase = None;
         self.pull = None;
@@ -374,6 +416,7 @@ impl Sim {
         self.recall = None;
         self.swing = None;
         self.flight = None;
+        self.teleport = None;
         self.ceiling_web = None;
         self.chase = None;
         self.platform = None; // rơi lại từ vị trí hiện tại (có thể đáp lại lên cửa sổ)

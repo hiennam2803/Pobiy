@@ -117,7 +117,7 @@ export const EXTRA_LABELS: Record<ExtraKey, { label: string; hint: string }> = {
     label: "Đu dây",
     hint: "Phát khi nhân vật đu tơ (bắn tơ rồi đu qua lại giữa hai tường hoặc thả dây từ trần). Nếu thiếu, nhân vật treo trên dây bằng ảnh đứng yên.",
   },
-  sk_teleport: { label: "Dịch chuyển", hint: "Phát khi nhân vật dịch chuyển. Kỹ năng này chưa có trong bản hiện tại; ảnh sẽ được dùng khi có." },
+  sk_teleport: { label: "Dịch chuyển", hint: "Phát khi nhân vật dịch chuyển, cùng lúc nhân vật mờ đi rồi hiện lại." },
   sk_fly: {
     label: "Bay",
     hint: "Phát khi nhân vật bay vòng cung từ cạnh màn hình này sang cạnh khác; ảnh tự xoay theo đường bay nên hãy vẽ nhân vật ở tư thế bay, mũi hướng sang phải (hoặc bật “quay mặt sang trái” ở Góc nhìn). Nếu thiếu, dùng ảnh đứng yên.",

@@ -7,7 +7,7 @@
 //!               `sleep` (buồn ngủ / ngủ), `perch` + `window_scan` (đáp lên mép cửa sổ đang mở),
 //!               `runner` (vòng lặp mô phỏng thread nền)
 //! - `skills/`   kỹ năng di chuyển: `walk` (đi bộ), `swing/` (đu tơ: wall / ceiling / style / overlay),
-//!               `fly` (bay vòng cung), `planned` (dịch chuyển – chưa làm)
+//!               `fly` (bay vòng cung), `teleport` (dịch chuyển)
 //! - `models/`   mô hình nhân vật: `mod.rs` (models.json, thư mục models/model_N, kiểm tra file),
 //!               `select` (chọn model có trọng số, chọn động tác đứng yên; có test)
 //! - `commands/` lệnh Tauri: `pet`, `settings`, `models`
@@ -64,6 +64,7 @@ pub fn run() {
             commands::settings::fly::set_fly_settings,
             commands::settings::fly::set_fly_speed,
             commands::settings::fly::set_fly_extras,
+            commands::settings::teleport::set_teleport_settings,
             commands::settings::fly::set_throw_wall_stop,
             commands::settings::fly::set_fly_cursor_orbit_chance,
             commands::settings::fly::set_fly_circle_radius,

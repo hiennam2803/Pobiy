@@ -29,7 +29,7 @@ impl Sim {
             self.cancel_minimize();
             return None;
         }
-        if self.swing.is_some() || self.ceiling_web.is_some() || self.flight.is_some() {
+        if self.swing.is_some() || self.ceiling_web.is_some() || self.flight.is_some() || self.teleport.is_some() {
             return None;
         }
         let grounded = self.body.settled;
@@ -92,6 +92,9 @@ impl Sim {
             if self.rnd() * 100.0 < f64::from(self.fly_chance) && self.try_start_fly(now) {
                 return Some("fly");
             }
+        }
+        if self.skill == SpecialSkill::Teleport && self.try_start_teleport(now) {
+            return Some("idle"); // hiệu ứng mờ/hiện do giao diện tự chạy theo sự kiện dịch chuyển
         }
         if self.body.settled
             && matches!(self.body.surface, None | Some(Surface::Floor))

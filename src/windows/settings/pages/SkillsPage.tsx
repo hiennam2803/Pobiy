@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ThrowDemo, TrailDemo } from "../../../components/demos";
+import { TeleportDemo, ThrowDemo, TrailDemo } from "../../../components/demos";
 import type { CursorPatch, FlyStyle, PullTune, SkillChoice, View } from "../../../lib/settingsTypes";
 import WebStyleCard from "../cards/WebStyleCard";
 import { Advanced, Card, CardGrid, ColorField, PageHeader, Row, Segmented, Slider, Toggle } from "../../../components/ui";
@@ -176,6 +176,7 @@ function ResetSkillsCard({ onReset }: { onReset: () => void }) {
 // ===== Trang Kỹ năng =====
 export interface SkillHandlers {
     setSkill: (skill: SkillChoice) => void;
+    setTeleport: (patch: Partial<Pick<View, "teleNormalChance" | "teleComboChance" | "teleComboHops" | "teleCursorChance" | "teleHoverS" | "telePollS" | "teleSwapEnabled" | "teleSwapChance" | "teleFlashStyle" | "teleFlashColor">>, commit: boolean) => void;
     setFlyChance: (chance: number, commit: boolean) => void;
     setFlySpeed: (speedPct: number, commit: boolean) => void;
     setFlyExtras: (patch: Partial<Pick<View, "flyOrbitLoops" | "flyTrailStyle" | "flyTrailColor">>, commit: boolean) => void;
@@ -207,7 +208,7 @@ interface SkillInfo {
 const SKILLS: SkillInfo[] = [
     { id: "none", name: "Không dùng", desc: "Nhân vật chỉ đi bộ, không có kỹ năng bổ sung.", color: "#b9bfe6", ready: true },
     { id: "swing", name: "Đu tơ", desc: "Cho phép nhân vật đu dây tơ, thả dây từ trần hoặc bắn dây lên trần.", color: "#ff9f43", ready: true },
-    { id: "teleport", name: "Dịch chuyển", desc: "Nhân vật biến mất ở vị trí hiện tại và xuất hiện ở vị trí khác.", color: "#63d5b8", ready: false },
+    { id: "teleport", name: "Dịch chuyển", desc: "Nhân vật biến mất ở vị trí hiện tại rồi hiện ra ở nơi khác, kèm tia chớp sáng.", color: "#63d5b8", ready: true },
     { id: "fly", name: "Bay", desc: "Nhân vật bay vòng cung nhẹ từ cạnh màn hình này sang cạnh khác; ảnh xoay theo đường bay.", color: "#63d5b8", ready: true },
 ];
 
@@ -494,6 +495,64 @@ export default function SkillsPage({
                                     disabled={!data.webPullEnabled}
                                     onChange={(v, c) => h.setCursor({ webPullChance: v }, c)}
                                 />
+                            </Row>
+                        </Card>
+                    </CardGrid>
+                )}
+
+                {skill.id === "teleport" && (
+                    <CardGrid>
+                        <Card icon="teleport" title="Dịch chuyển thường" desc="Biến mất rồi hiện ra ở một điểm bất kỳ trên cạnh màn hình (sàn, hai tường, trần).">
+                            <Row label="Khả năng" hint="Xác suất mỗi lần nhân vật nghỉ xong. 0% là tắt kiểu này.">
+                                <Slider label="Khả năng dịch chuyển thường" min={0} max={100} step={1} unit="%" value={data.teleNormalChance}
+                                    onChange={(v, c) => h.setTeleport({ teleNormalChance: v }, c)} />
+                            </Row>
+                        </Card>
+                        <Card icon="teleport" title="Liên hoàn" desc="Nhảy liên tiếp khắp màn hình thành một combo rồi đáp xuống một cạnh.">
+                            <Row label="Khả năng" hint="Xác suất mỗi lần nhân vật nghỉ xong. 0% là tắt kiểu này.">
+                                <Slider label="Khả năng dịch chuyển liên hoàn" min={0} max={100} step={1} unit="%" value={data.teleComboChance}
+                                    onChange={(v, c) => h.setTeleport({ teleComboChance: v }, c)} />
+                            </Row>
+                            <Row label="Số lần nhảy" disabled={data.teleComboChance === 0}>
+                                <Slider label="Số lần nhảy của combo" min={2} max={8} step={1} unit="" value={data.teleComboHops}
+                                    disabled={data.teleComboChance === 0} onChange={(v, c) => h.setTeleport({ teleComboHops: v }, c)} />
+                            </Row>
+                        </Card>
+                        <Card icon="cursor" title="Tới con trỏ" desc="Dịch chuyển tới con trỏ rồi lơ lửng theo nó một lúc, sau đó rơi xuống.">
+                            <Row label="Khả năng" hint="Xác suất mỗi lần nhân vật nghỉ xong, khi con trỏ đang nằm trong màn hình.">
+                                <Slider label="Khả năng dịch chuyển tới con trỏ" min={0} max={100} step={1} unit="%" value={data.teleCursorChance}
+                                    onChange={(v, c) => h.setTeleport({ teleCursorChance: v }, c)} />
+                            </Row>
+                            <Row label="Lơ lửng" hint="Thời gian nhân vật bay lơ lửng theo con trỏ trước khi rơi." disabled={data.teleCursorChance === 0}>
+                                <Slider label="Thời gian lơ lửng" min={1} max={10} step={1} unit="s" value={data.teleHoverS}
+                                    disabled={data.teleCursorChance === 0} onChange={(v, c) => h.setTeleport({ teleHoverS: v }, c)} />
+                            </Row>
+                            <Row label="Cập nhật vị trí" hint="Cứ chừng này giây nhân vật mới lấy lại vị trí con trỏ để bay theo." disabled={data.teleCursorChance === 0}>
+                                <Slider label="Chu kỳ cập nhật vị trí con trỏ" min={1} max={5} step={1} unit="s" value={data.telePollS}
+                                    disabled={data.teleCursorChance === 0} onChange={(v, c) => h.setTeleport({ telePollS: v }, c)} />
+                            </Row>
+                        </Card>
+                        <Card icon="swap" title="Hoán đổi vị trí" desc="Đổi chỗ với con trỏ: nhân vật tới chỗ con trỏ, con trỏ sang chỗ nhân vật. Con trỏ ở trên không thì nhân vật rơi xuống bình thường.">
+                            <Row label="Cho phép hoán đổi" hint="Mặc định tắt vì kiểu này tự dời con trỏ của bạn.">
+                                <Toggle label="Cho phép hoán đổi vị trí với con trỏ" checked={data.teleSwapEnabled}
+                                    onChange={(v) => h.setTeleport({ teleSwapEnabled: v }, true)} />
+                            </Row>
+                            <Row label="Khả năng" disabled={!data.teleSwapEnabled}>
+                                <Slider label="Khả năng hoán đổi vị trí" min={0} max={100} step={1} unit="%" value={data.teleSwapChance}
+                                    disabled={!data.teleSwapEnabled} onChange={(v, c) => h.setTeleport({ teleSwapChance: v }, c)} />
+                            </Row>
+                        </Card>
+                        <Card icon="sparkle" title="Nháy sáng" desc="Chớp sáng ở chỗ biến mất và chỗ hiện ra; vệt sáng nối hai điểm.">
+                            <TeleportDemo style={data.teleFlashStyle} color={data.teleFlashColor} />
+                            <Row label="Kiểu">
+                                <Segmented label="Kiểu nháy sáng" value={data.teleFlashStyle}
+                                    options={["Tắt", "Chớp", "Vệt sáng", "Lấp lánh"].map((label, value) => ({ value, label }))}
+                                    onChange={(v) => h.setTeleport({ teleFlashStyle: v }, true)} />
+                            </Row>
+                            <Row label="Màu" disabled={data.teleFlashStyle === 0}>
+                                <ColorField label="Màu nháy sáng" value={`#${data.teleFlashColor.toString(16).padStart(6, "0")}`}
+                                    swatches={["#7DE3FF", "#FFFFFF", "#FF8A24", "#FF5C8A", "#B58CFF", "#2FD0A0"]}
+                                    onChange={(hex, commit) => h.setTeleport({ teleFlashColor: parseInt(hex.slice(1), 16) }, commit)} />
                             </Row>
                         </Card>
                     </CardGrid>

@@ -126,6 +126,16 @@ pub(crate) struct Saved {
     pub(crate) fly_orbit_loops: u8,
     pub(crate) fly_trail_style: u8,
     pub(crate) fly_trail_color: u32,
+    pub(crate) tele_normal_chance: u8,
+    pub(crate) tele_combo_chance: u8,
+    pub(crate) tele_combo_hops: u8,
+    pub(crate) tele_cursor_chance: u8,
+    pub(crate) tele_hover_s: u8,
+    pub(crate) tele_poll_s: u8,
+    pub(crate) tele_swap_enabled: bool,
+    pub(crate) tele_swap_chance: u8,
+    pub(crate) tele_flash_style: u8,
+    pub(crate) tele_flash_color: u32,
     pub(crate) throw_wall_stop: bool,
     pub(crate) fly_arc_chance: u8,
     pub(crate) fly_sine_chance: u8,
@@ -191,6 +201,16 @@ impl Default for Saved {
             fly_orbit_loops: 1,
             fly_trail_style: 0,
             fly_trail_color: 0xFFD54A,
+            tele_normal_chance: TELE_NORMAL_CHANCE_DEFAULT,
+            tele_combo_chance: TELE_COMBO_CHANCE_DEFAULT,
+            tele_combo_hops: TELE_COMBO_HOPS_DEFAULT,
+            tele_cursor_chance: TELE_CURSOR_CHANCE_DEFAULT,
+            tele_hover_s: TELE_HOVER_S_DEFAULT,
+            tele_poll_s: TELE_POLL_S_DEFAULT,
+            tele_swap_enabled: false,
+            tele_swap_chance: TELE_SWAP_CHANCE_DEFAULT,
+            tele_flash_style: TELE_FLASH_STYLE_DEFAULT,
+            tele_flash_color: TELE_FLASH_COLOR_DEFAULT,
             throw_wall_stop: true,
             fly_arc_chance: FLY_ARC_CHANCE_DEFAULT,
             fly_sine_chance: FLY_SINE_CHANCE_DEFAULT,
@@ -252,6 +272,19 @@ pub(crate) fn apply_saved(s: &mut Sim, saved: &Saved) {
     s.fly_orbit_loops = saved.fly_orbit_loops;
     s.fly_trail_style = saved.fly_trail_style;
     s.fly_trail_color = saved.fly_trail_color;
+    {
+        use crate::common::config::*;
+        s.tele_normal_chance = saved.tele_normal_chance.min(100);
+        s.tele_combo_chance = saved.tele_combo_chance.min(100);
+        s.tele_combo_hops = saved.tele_combo_hops.clamp(TELE_COMBO_HOPS_MIN, TELE_COMBO_HOPS_MAX);
+        s.tele_cursor_chance = saved.tele_cursor_chance.min(100);
+        s.tele_hover_s = saved.tele_hover_s.clamp(1, TELE_HOVER_S_MAX);
+        s.tele_poll_s = saved.tele_poll_s.clamp(1, TELE_POLL_S_MAX);
+        s.tele_swap_enabled = saved.tele_swap_enabled;
+        s.tele_swap_chance = saved.tele_swap_chance.min(100);
+        s.tele_flash_style = saved.tele_flash_style.min(3);
+        s.tele_flash_color = saved.tele_flash_color & 0xFF_FFFF;
+    }
     s.throw_wall_stop = saved.throw_wall_stop;
     let (fly_arc_chance, fly_sine_chance, fly_circle_chance) = normalize_fly_chances(
         saved.fly_arc_chance.min(100),
@@ -334,8 +367,9 @@ pub(crate) fn load_saved(app: &AppHandle) -> Saved {
         .unwrap_or_default()
 }
 
-pub(crate) fn save(app: &AppHandle, s: &Sim) {
-    let saved = Saved {
+/// Ảnh chụp cài đặt hiện tại của `Sim` ở dạng ghi xuống đĩa.
+pub(crate) fn saved_from(s: &Sim) -> Saved {
+    Saved {
         mode: s.cfg.surface_mode.as_str().into(),
         insets: s.insets,
         size: s.size,
@@ -349,6 +383,16 @@ pub(crate) fn save(app: &AppHandle, s: &Sim) {
         fly_orbit_loops: s.fly_orbit_loops,
         fly_trail_style: s.fly_trail_style,
         fly_trail_color: s.fly_trail_color,
+        tele_normal_chance: s.tele_normal_chance,
+        tele_combo_chance: s.tele_combo_chance,
+        tele_combo_hops: s.tele_combo_hops,
+        tele_cursor_chance: s.tele_cursor_chance,
+        tele_hover_s: s.tele_hover_s,
+        tele_poll_s: s.tele_poll_s,
+        tele_swap_enabled: s.tele_swap_enabled,
+        tele_swap_chance: s.tele_swap_chance,
+        tele_flash_style: s.tele_flash_style,
+        tele_flash_color: s.tele_flash_color,
         throw_wall_stop: s.throw_wall_stop,
         fly_arc_chance: s.fly_arc_chance,
         fly_sine_chance: s.fly_sine_chance,
@@ -389,7 +433,11 @@ pub(crate) fn save(app: &AppHandle, s: &Sim) {
         reaction_cd_max_s: s.reaction_cd_max_s,
         last_x: s.current_resting_pos().map(|p| p.0),
         last_y: s.current_resting_pos().map(|p| p.1),
-    };
+    }
+}
+
+pub(crate) fn save(app: &AppHandle, s: &Sim) {
+    let saved = saved_from(s);
     if let (Some(p), Ok(t)) = (settings_path(app), serde_json::to_string_pretty(&saved)) {
         let _ = std::fs::write(p, t);
     }

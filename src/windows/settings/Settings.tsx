@@ -226,6 +226,25 @@ export default function Settings() {
             .catch(logError("Không lưu được cài đặt bay"));
     };
 
+    const TELE_KEYS = ["teleNormalChance", "teleComboChance", "teleComboHops", "teleCursorChance", "teleHoverS", "telePollS", "teleSwapEnabled", "teleSwapChance", "teleFlashStyle", "teleFlashColor"] as const;
+    const setTeleport = (patch: Partial<Pick<View, (typeof TELE_KEYS)[number]>>, commit: boolean) => {
+        update(patch);
+        const v = { ...data, ...patch };
+        invoke("set_teleport_settings", {
+            normalChance: v.teleNormalChance,
+            comboChance: v.teleComboChance,
+            comboHops: v.teleComboHops,
+            cursorChance: v.teleCursorChance,
+            hoverS: v.teleHoverS,
+            pollS: v.telePollS,
+            swapEnabled: v.teleSwapEnabled,
+            swapChance: v.teleSwapChance,
+            flashStyle: v.teleFlashStyle,
+            flashColor: v.teleFlashColor,
+            commit,
+        }).catch(logError("Không lưu được cài đặt dịch chuyển"));
+    };
+
     const setThrowWallStop = (enabled: boolean) => {
         update({ throwWallStop: enabled });
         invoke("set_throw_wall_stop", { enabled }).catch(logError("Không lưu được cài đặt ném"));
@@ -785,7 +804,7 @@ export default function Settings() {
                     {page === "skills" && (
                         <SkillsPage
                             data={data}
-                            h={{ setSkill, setThrowWallStop, setFlyExtras, setFlySpeed, setFlyChance, setFlyRatio, setFlyCircleRadius, setFlyCursorOrbitChance, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
+                            h={{ setSkill, setTeleport, setThrowWallStop, setFlyExtras, setFlySpeed, setFlyChance, setFlyRatio, setFlyCircleRadius, setFlyCursorOrbitChance, setWebSwing, setCeilingWeb, setCeilingEdge, setCursor: changeCursor, setPullTune: changePullTune, resetSkillSettings }}
                         />
                     )}
 

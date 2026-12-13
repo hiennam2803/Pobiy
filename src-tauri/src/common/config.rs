@@ -212,3 +212,17 @@ pub(crate) const PULL_MAX_STEP_PX: f64 = 3.0;
 pub(crate) const PULL_SLOW_ZONE_PX: f64 = 80.0;
 pub(crate) const PULL_MIN_SLOW: f64 = 0.25;
 pub(crate) const PULL_ARRIVE_PX: f64 = 6.0;
+// --- Dịch chuyển (kỹ năng Teleport) ---
+pub(crate) const TELE_NORMAL_CHANCE_DEFAULT: u8 = 10; // % mỗi lần hết giờ nghỉ: dịch chuyển tới một điểm bất kỳ trên cạnh màn hình
+pub(crate) const TELE_COMBO_CHANCE_DEFAULT: u8 = 10;  // % mỗi lần hết giờ nghỉ: liên hoàn nhiều lần
+pub(crate) const TELE_COMBO_HOPS_DEFAULT: u8 = 4;     // số lần nhảy của một combo
+pub(crate) const TELE_COMBO_HOPS_MIN: u8 = 2;
+pub(crate) const TELE_COMBO_HOPS_MAX: u8 = 8;
+pub(crate) const TELE_CURSOR_CHANCE_DEFAULT: u8 = 8;  // % mỗi lần hết giờ nghỉ: tới con trỏ rồi lơ lửng theo nó
+pub(crate) const TELE_HOVER_S_DEFAULT: u8 = 3;        // lơ lửng theo con trỏ bao lâu (giây)
+pub(crate) const TELE_HOVER_S_MAX: u8 = 10;
+pub(crate) const TELE_POLL_S_DEFAULT: u8 = 1;         // cập nhật lại vị trí con trỏ mỗi bao lâu (giây)
+pub(crate) const TELE_POLL_S_MAX: u8 = 5;
+pub(crate) const TELE_SWAP_CHANCE_DEFAULT: u8 = 5;    // % mỗi lần hết giờ nghỉ: hoán đổi chỗ với con trỏ (mặc định TẮT)
+pub(crate) const TELE_FLASH_STYLE_DEFAULT: u8 = 2;    // 0 tắt, 1 chớp, 2 vệt sáng, 3 lấp lánh
+pub(crate) const TELE_FLASH_COLOR_DEFAULT: u32 = 0x7DE3FF;

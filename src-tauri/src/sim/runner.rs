@@ -6,7 +6,7 @@ use crate::common::config::*;
 use crate::common::perf;
 use crate::common::events::{
     emit_anim, emit_facing, emit_flight_bump, emit_fly_pose, emit_greet, emit_startle, emit_surface,
-    emit_swing_dir, TickEvents,
+    emit_swing_dir, emit_teleport, TickEvents,
 };
 use crate::sim::geometry::{put, Geo};
 use crate::skills::swing::overlay::{hide_swing_overlay, setup_swing_overlay};
@@ -14,6 +14,7 @@ use crate::models::ModelState;
 use crate::sim::physics::{clamp, step, Bounds};
 use crate::sim::{PetState, Sim};
 use crate::sim::flight::step_flight;
+use crate::sim::teleport::step_teleport;
 use crate::skills::walk::step_walk;
 use crate::skills::swing::anchor::WebAnchor;
 use crate::skills::swing::wall::step_swing;
@@ -125,6 +126,15 @@ fn publish(
     }
     if let Some(pose) = ev.fly_pose {
         emit_fly_pose(win, &pose);
+    }
+    if let Some((phase, ms)) = ev.tele_phase {
+        emit_teleport(win, phase, ms);
+    }
+    if let Some(frame) = ev.flash {
+        // chớp sáng của Dịch chuyển vẽ trên lớp phủ trong suốt (cùng lớp với vệt bay); lớp phủ tự ẩn khi hết khung
+        let (x, y, w, h) = frame.area;
+        native_overlay::show(x, y, w, h);
+        native_overlay::trail(frame.dots, frame.color);
     }
     if let Some(facing) = ev.facing {
         emit_facing(win, facing);
@@ -352,6 +362,8 @@ pub(crate) fn spawn(app: AppHandle) {
                     s.step_pull(&geo, now, c, &mut ev);
                 } else if let Some(web) = s.ceiling_web.take() {
                     step_ceiling_web(&mut s, web, &geo, now, &mut ev);
+                } else if let Some(tele) = s.teleport.take() {
+                    step_teleport(&mut s, tele, now, dt, &mut ev);
                 } else if let Some(flight) = s.flight.take() {
                     let cursor = cursor.map(|c| (c.x / geo.scale, c.y / geo.scale));
                     step_flight(&mut s, flight, now, cursor, &mut ev);

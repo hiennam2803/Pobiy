@@ -163,6 +163,7 @@ pub fn drag_start(app: AppHandle, window: WebviewWindow, state: State<PetState>)
         s.walk_dir = 0.0; // đang đi mà bị cầm thì thôi đi
         s.swing = None;
         s.flight = None; // cầm pet đang bay thì thôi bay: buông ra là rơi như bình thường
+        s.teleport = None;
         s.ceiling_web = None;
         s.last_tick = Instant::now();
     }

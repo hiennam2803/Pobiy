@@ -258,11 +258,15 @@ export default function App() {
   const [fly, setFly] = useState<FlyPose>({ side: 0, lean: 0, dir: 1 });
   // Chỉ lúc cất cánh / hạ cánh mới cho `rotate` chuyển từ từ (từ mặt đang bám sang góc bay và ngược lại)
   const [easing, setEasing] = useState(false);
+  // Dịch chuyển: "out" = mờ đi/thu nhỏ ở điểm xuất phát, "in" = hiện lại ở điểm đến (ms = thời gian chuyển)
+  const [tele, setTele] = useState<{ phase: "out" | "in"; ms: number } | null>(null);
+  const teleTimer = useRef<number | undefined>(undefined);
   const prevAnim = useRef<Anim>("idle");
   const easeTimer = useRef(0);
   // Góc xoay đang áp lên sprite (độ). Mọi lần đổi góc chọn góc tương đương gần góc cũ nhất để xoay đường ngắn nhất.
   const rotRef = useRef(0);
   const [model, setModel] = useState<ModelView | null>(null);
+  const teleSprite = !!tele && !!model?.extra?.sk_teleport;
   // Buồn ngủ đã phát đủ vòng và chuyển sang ảnh ngủ (để hiện chữ Z z z giống lúc ngủ)
   const [drowsyAsleep, setDrowsyAsleep] = useState(false);
   const startP = useRef<Promise<unknown>>(Promise.resolve());
@@ -375,6 +379,13 @@ export default function App() {
         setAnim(draggingRef.current && e.payload === "idle" ? heldAnim() : e.payload);
       });
       // Cài đặt đổi model/thông số → cập nhật ngay, không cần khởi động lại
+      const uTele = await listen<{ phase: "out" | "in"; ms: number }>("pet-teleport", (e) => {
+        window.clearTimeout(teleTimer.current);
+        setTele(e.payload);
+        // hiện xong thì bỏ trạng thái; "out" mà không có "in" theo sau (bị huỷ giữa chừng) thì tự hiện lại
+        teleTimer.current = window.setTimeout(() => setTele(null), e.payload.ms + (e.payload.phase === "out" ? 500 : 60));
+      });
+      unlistens.push(uTele);
       const u3 = await listen("models-changed", () => void loadModel());
       const u4 = await listen<IdleAction>("pet-greet", (e) => void greetRef.current(e.payload));
       const u5 = await listen<number>("pet-startle", (e) => startleRef.current(e.payload));
@@ -553,6 +564,11 @@ export default function App() {
       <div
         className={`sprite${anim === "puzzled" || anim === "angry" ? " breaking" : ""}${easing ? " easing" : ""}`}
         style={{
+          ...(tele?.phase === "out"
+            ? { opacity: 0, transform: "scale(0.35)", filter: "brightness(2.6) saturate(0.4)", transition: `opacity ${tele.ms}ms ease-in, transform ${tele.ms}ms ease-in, filter ${tele.ms}ms ease-in` }
+            : tele?.phase === "in"
+              ? { opacity: 1, transform: "scale(1)", filter: "none", transition: `opacity ${tele.ms}ms ease-out, transform ${tele.ms}ms cubic-bezier(.2,1.6,.4,1), filter ${tele.ms}ms ease-out` }
+              : {}),
           // `rotate` (xoay theo mặt bám) và `scale` (lật theo hướng nhìn, chỉ kiểu "mặt bên") là hai thuộc tính
           // riêng: lật trong hệ trục sprite rồi mới xoay, và chỉ `rotate` có transition nên lật là tức thì.
           // Cùng một góc nhìn cho mọi hành động; đang đu dây thì lật theo hướng đu, còn lại theo hướng đi.
@@ -561,12 +577,22 @@ export default function App() {
           scale: `${anim === "fly" ? facingFlip(model, fly.dir) : anim === "swing" ? facingFlip(model, swingFacing(model, swingDir)) : facingFlip(model, facing)} 1`,
         }}
       >
-        {model && anim === "idle" && !reaction && greeting && (
+        {model && anim === "idle" && !teleSprite && !reaction && greeting && (
           // chào khi mở app / quay lại: một vòng GIF rồi về PNG
           <Pic src={greeting.url} percent={percentOf(model, greeting.scale)} alt="POBIY chào" tf={tfOf(model, greeting.key)} />
         )}
-        {model && anim === "idle" && !reaction && !greeting && <IdleSprite model={model} />}
-        {model && anim === "idle" && reaction && (
+        {model && anim === "idle" && teleSprite && (
+          // dịch chuyển: dùng ảnh Dịch chuyển (sk_teleport) trong lúc mờ đi / hiện lại
+          <AnimPic
+            model={model}
+            path={model.extra?.sk_teleport ?? null}
+            scale={model.extraScales?.sk_teleport ?? 1}
+            alt="POBIY dịch chuyển"
+            lookKey="sk_teleport"
+          />
+        )}
+        {model && anim === "idle" && !teleSprite && !reaction && !greeting && <IdleSprite model={model} />}
+        {model && anim === "idle" && !teleSprite && reaction && (
           // phản ứng khi bị bấm / giật mình: đúng một vòng GIF; vẫn xoay theo mặt đang bám
           <Pic
             src={reaction.url}

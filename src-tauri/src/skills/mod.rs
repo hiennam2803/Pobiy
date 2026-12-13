@@ -4,7 +4,7 @@
 //! - `swing`     đu tơ: `wall` (đu giữa hai tường, co dây lên trần), `ceiling` (thả dây từ trần),
 //!               `overlay` / `native_overlay` (vẽ sợi tơ)
 //! - `fly`       bay: từ cạnh màn hình này sang cạnh khác theo vòng cung nhẹ (phần thuần; phần nối vào `Sim` ở `sim/flight.rs`)
-//! - `planned`   dịch chuyển (chưa làm)
+//! - `teleport`  dịch chuyển: biến mất ở A, hiện ra ở B (phần thuần; phần nối vào `Sim` ở `sim/motion/teleport.rs`)
 
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +22,7 @@ pub(crate) enum SpecialSkill {
 }
 
 pub(crate) mod fly;
-pub(crate) mod planned;
+pub(crate) mod teleport;
 pub(crate) mod trail;
 pub(crate) mod swing;
 pub(crate) mod walk;
