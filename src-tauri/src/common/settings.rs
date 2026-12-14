@@ -132,8 +132,8 @@ pub(crate) struct Saved {
     pub(crate) tele_cursor_chance: u8,
     pub(crate) tele_hover_s: u8,
     pub(crate) tele_poll_s: u8,
-    pub(crate) tele_swap_enabled: bool,
-    pub(crate) tele_swap_chance: u8,
+    pub(crate) tele_carry_enabled: bool,
+    pub(crate) tele_carry_chance: u8,
     pub(crate) tele_flash_style: u8,
     pub(crate) tele_flash_color: u32,
     pub(crate) throw_wall_stop: bool,
@@ -207,8 +207,8 @@ impl Default for Saved {
             tele_cursor_chance: TELE_CURSOR_CHANCE_DEFAULT,
             tele_hover_s: TELE_HOVER_S_DEFAULT,
             tele_poll_s: TELE_POLL_S_DEFAULT,
-            tele_swap_enabled: false,
-            tele_swap_chance: TELE_SWAP_CHANCE_DEFAULT,
+            tele_carry_enabled: false,
+            tele_carry_chance: TELE_CARRY_CHANCE_DEFAULT,
             tele_flash_style: TELE_FLASH_STYLE_DEFAULT,
             tele_flash_color: TELE_FLASH_COLOR_DEFAULT,
             throw_wall_stop: true,
@@ -280,8 +280,8 @@ pub(crate) fn apply_saved(s: &mut Sim, saved: &Saved) {
         s.tele_cursor_chance = saved.tele_cursor_chance.min(100);
         s.tele_hover_s = saved.tele_hover_s.clamp(1, TELE_HOVER_S_MAX);
         s.tele_poll_s = saved.tele_poll_s.clamp(1, TELE_POLL_S_MAX);
-        s.tele_swap_enabled = saved.tele_swap_enabled;
-        s.tele_swap_chance = saved.tele_swap_chance.min(100);
+        s.tele_carry_enabled = saved.tele_carry_enabled;
+        s.tele_carry_chance = saved.tele_carry_chance.min(100);
         s.tele_flash_style = saved.tele_flash_style.min(3);
         s.tele_flash_color = saved.tele_flash_color & 0xFF_FFFF;
     }
@@ -389,8 +389,8 @@ pub(crate) fn saved_from(s: &Sim) -> Saved {
         tele_cursor_chance: s.tele_cursor_chance,
         tele_hover_s: s.tele_hover_s,
         tele_poll_s: s.tele_poll_s,
-        tele_swap_enabled: s.tele_swap_enabled,
-        tele_swap_chance: s.tele_swap_chance,
+        tele_carry_enabled: s.tele_carry_enabled,
+        tele_carry_chance: s.tele_carry_chance,
         tele_flash_style: s.tele_flash_style,
         tele_flash_color: s.tele_flash_color,
         throw_wall_stop: s.throw_wall_stop,

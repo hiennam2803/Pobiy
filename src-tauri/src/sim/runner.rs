@@ -52,10 +52,16 @@ fn step_drag(
 }
 
 /// Rơi / nảy / trượt theo vật lý.
-fn step_physics(s: &mut Sim, b: &Bounds, now: Instant, dt: f64, ev: &mut TickEvents) {
+pub(crate) fn step_physics(s: &mut Sim, b: &Bounds, now: Instant, dt: f64, ev: &mut TickEvents) {
     let prev = (s.body.x, s.body.y);
     let was_settled = s.body.settled;
-    s.body = step(&s.body, dt, b, &s.cfg);
+    // quăng/rơi: va chạm tính theo HÌNH nhân vật (vùng nới ra ngoài màn hình đúng bằng khe trong suốt của ảnh),
+    // nên chạm tường là lúc hình thật sự chạm, không phải lúc cửa sổ chạm mép
+    let air = b.padded(s.pad_air);
+    s.body = step(&s.body, dt, &air, &s.cfg);
+    if s.body.settled {
+        s.snap_to_edges(); // dính vào tường/trần thì cửa sổ về sát mép thật (hình xoay chân về phía mép)
+    }
     // vừa rơi cắt qua mép trên một cửa sổ đang mở → đáp lên đó
     let landed_on_window = s.try_land_on_window(prev, now);
     if s.body.settled {
@@ -279,17 +285,24 @@ pub(crate) fn spawn(app: AppHandle) {
                 None
             };
             let recalling;
+            let tele_art_pending;
             let (active, dragging, pulling, pet_fps, web_fps, facing) = {
                 let mut s = state.0.lock().unwrap();
                 if let (Some(c), Some(geo)) = (cursor_now, s.geo) {
                     s.note_cursor(frame_start, c.x / geo.scale, c.y / geo.scale);
                 }
                 anim = anim.or(s.behavior_tick(frame_start));
+                tele_art_pending = std::mem::take(&mut s.tele_art_pending);
                 // vừa bắt đầu đi (hoặc vừa quay đầu): báo hướng nhìn TRƯỚC khi phát animation đi
                 let facing = s.facing_change();
                 recalling = s.recall.is_some();
                 (s.active, s.dragging, s.pull.is_some(), s.pet_fps, s.web_fps, facing)
             };
+            if tele_art_pending {
+                // vừa bắt đầu dịch chuyển: hỏi độ dài ảnh Dịch chuyển để phát đủ một vòng (hai khoá lấy lần lượt)
+                let ms = app.state::<ModelState>().0.lock().unwrap().teleport_ms();
+                state.0.lock().unwrap().tele_art_ms = ms;
+            }
             if let Some(f) = facing {
                 emit_facing(&win, f);
             }
@@ -356,7 +369,9 @@ pub(crate) fn spawn(app: AppHandle) {
                 s.last_tick = now;
 
                 if s.dragging {
-                    step_drag(&mut s, &geo, &b, now, cursor, &mut ev);
+                    // lúc bị cầm vùng nới ra ngoài màn hình đúng bằng khe trong suốt của ảnh → HÌNH chạm sát mép
+                    let held = b.padded(s.pad_held);
+                    step_drag(&mut s, &geo, &held, now, cursor, &mut ev);
                 } else if s.pull.is_some() {
                     let c = cursor.map(|c| (c.x / geo.scale, c.y / geo.scale));
                     s.step_pull(&geo, now, c, &mut ev);
@@ -378,7 +393,8 @@ pub(crate) fn spawn(app: AppHandle) {
                     ev.facing = s.facing_change();
                 } else if s.recall.is_some() {
                     let cursor = cursor.map(|c| (c.x / geo.scale, c.y / geo.scale));
-                    s.step_recall(&b, now, dt, cursor, &mut ev);
+                    let air = b.padded(s.pad_air);
+                    s.step_recall(&air, now, dt, cursor, &mut ev);
                 } else {
                     step_physics(&mut s, &b, now, dt, &mut ev);
                 }
@@ -447,3 +463,5 @@ pub(crate) fn spawn(app: AppHandle) {
         }
     });
 }
+#[cfg(test)]
+mod tests;

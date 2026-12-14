@@ -210,7 +210,7 @@ impl Sim {
             || self.flight.map_or(false, |flight| flight.style == crate::skills::fly::FlyStyle::CursorOrbit);
         let cursor_teleport = self.teleport.is_some()
             || (self.skill == SpecialSkill::Teleport
-                && (self.tele_cursor_chance > 0 || (self.tele_swap_enabled && self.tele_swap_chance > 0)));
+                && (self.tele_cursor_chance > 0 || (self.tele_carry_enabled && self.tele_carry_chance > 0)));
         (self.chase_enabled || self.startle_enabled || self.greet_enabled || cursor_orbit || cursor_teleport)
             && !self.paused
             && !self.auto_paused

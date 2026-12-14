@@ -226,7 +226,7 @@ export default function Settings() {
             .catch(logError("Không lưu được cài đặt bay"));
     };
 
-    const TELE_KEYS = ["teleNormalChance", "teleComboChance", "teleComboHops", "teleCursorChance", "teleHoverS", "telePollS", "teleSwapEnabled", "teleSwapChance", "teleFlashStyle", "teleFlashColor"] as const;
+    const TELE_KEYS = ["teleNormalChance", "teleComboChance", "teleComboHops", "teleCursorChance", "teleHoverS", "telePollS", "teleCarryEnabled", "teleCarryChance", "teleFlashStyle", "teleFlashColor"] as const;
     const setTeleport = (patch: Partial<Pick<View, (typeof TELE_KEYS)[number]>>, commit: boolean) => {
         update(patch);
         const v = { ...data, ...patch };
@@ -237,8 +237,8 @@ export default function Settings() {
             cursorChance: v.teleCursorChance,
             hoverS: v.teleHoverS,
             pollS: v.telePollS,
-            swapEnabled: v.teleSwapEnabled,
-            swapChance: v.teleSwapChance,
+            carryEnabled: v.teleCarryEnabled,
+            carryChance: v.teleCarryChance,
             flashStyle: v.teleFlashStyle,
             flashColor: v.teleFlashColor,
             commit,

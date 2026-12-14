@@ -28,6 +28,7 @@ pub fn pet_ready(
         "[POBIY] đo 1 lần: scale={} cửa sổ={:.1}x{:.1} work_area={:.0}x{:.0}",
         geo.scale, geo.pw, geo.ph, geo.width, geo.height
     );
+    let (held_pad, air_pad) = models.0.lock().unwrap().sprite_pads(geo.pw);
     let (b, last_pos) = {
         let s = state.0.lock().unwrap();
         (geo.bounds(&s.insets), s.last_pos)
@@ -45,6 +46,7 @@ pub fn pet_ready(
     let surface = {
         let mut s = state.0.lock().unwrap();
         s.geo = Some(geo);
+        s.set_sprite_pads(held_pad, air_pad);
         s.dragging = false;
         let surface = if last_pos.is_some() {
             s.place_at(x, y) // đứng yên tại chỗ cũ nếu là sàn/tường/trần

@@ -5,7 +5,7 @@
 //! - `Normal`   tới một điểm bất kỳ trên cạnh màn hình (sàn, hai tường, trần);
 //! - `Combo`    liên hoàn: nhảy n lần khắp màn hình rồi đáp xuống một cạnh;
 //! - `ToCursor` tới con trỏ rồi lơ lửng theo nó một lúc (vị trí con trỏ được lấy lại theo chu kỳ), sau đó rơi;
-//! - `Swap`     hoán đổi chỗ với con trỏ: nhân vật tới chỗ con trỏ, con trỏ sang chỗ nhân vật (mặc định tắt).
+//! - `Carry`    mang con trỏ đi: dịch chuyển tới con trỏ, nắm lấy nó rồi cùng dịch chuyển tới một chỗ khác (mặc định tắt).
 
 use crate::sim::physics::{Bounds, Surface};
 use std::time::Instant;
@@ -20,6 +20,10 @@ pub(crate) const IN_HOP_MS: u64 = 120;
 pub(crate) const FADE_IN_MS: u64 = 180;
 /// Nghỉ giữa hai lần nhảy của combo.
 pub(crate) const HOP_GAP_MS: u64 = 40;
+/// Kiểu `Carry`: khoảng "nắm lấy con trỏ" giữa lúc tới nơi và lúc dịch chuyển đi cùng nó.
+pub(crate) const CARRY_GRAB_MS: u64 = 350;
+/// Ảnh Dịch chuyển (sk_teleport) dài nhất được chờ: phát đủ một vòng nhưng không kéo quá lâu.
+pub(crate) const ART_MAX_MS: u64 = 1200;
 /// Đời của một chớp sáng (giây).
 pub(crate) const FLASH_LIFE_S: f64 = 0.45;
 
@@ -28,7 +32,7 @@ pub(crate) enum TeleKind {
     Normal,
     Combo,
     ToCursor,
-    Swap,
+    Carry,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -64,13 +68,15 @@ pub(crate) struct Teleport {
     pub(crate) to: (f64, f64),
     /// Số lần nhảy còn lại SAU lần nhảy hiện tại (combo).
     pub(crate) hops_left: u8,
-    /// Hoán đổi: tâm pet lúc xuất phát = chỗ con trỏ sẽ bị chuyển tới.
-    pub(crate) swap_cursor: Option<(f64, f64)>,
+    /// Lần nhảy này mang theo con trỏ (kiểu `Carry`, chặng 2): con trỏ bị giữ ở nhân vật rồi tới chỗ mới cùng nó.
+    pub(crate) carry: bool,
     pub(crate) hover_until: Instant,
     pub(crate) next_poll: Instant,
     pub(crate) hover_target: (f64, f64),
     /// Vị trí lơ lửng đang trượt dần tới `hover_target` (cộng thêm dao động nhẹ khi hiển thị).
     pub(crate) hover_pos: (f64, f64),
+    /// Đã tới con trỏ và đang trong thời gian lơ lửng (kiểu `ToCursor`); các lần cập nhật vị trí sau đó cũng là dịch chuyển.
+    pub(crate) hovering: bool,
 }
 
 /// Điểm ở khoảng `u` ∈ [0,1) dọc chu vi vùng hoạt động: sàn (trái→phải), tường phải (dưới→trên),

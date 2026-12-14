@@ -33,8 +33,18 @@ fn refit_window(app: &AppHandle) {
     resize_window(app, &pet, size, side, false);
 }
 
+/// Tính lại khe trong suốt của ảnh nhân vật (xem `Pad`) theo model và cỡ cửa sổ hiện tại.
+pub(crate) fn refresh_sprite_pads(app: &AppHandle) {
+    let pet = app.state::<PetState>();
+    let models = app.state::<ModelState>();
+    let Some(side) = pet.0.lock().unwrap().geo.map(|g| g.pw) else { return };
+    let (held, air) = models.0.lock().unwrap().sprite_pads(side);
+    pet.0.lock().unwrap().set_sprite_pads(held, air);
+}
+
 fn after_change(app: &AppHandle) {
     refit_window(app);
+    refresh_sprite_pads(app); // cửa sổ đã đúng cỡ thì refit không làm gì, nhưng ảnh/scale có thể đã đổi
     let models = app.state::<ModelState>();
     let current = models.0.lock().unwrap().current;
     let _ = app.emit("models-changed", current);

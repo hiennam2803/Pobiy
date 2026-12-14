@@ -65,8 +65,8 @@ pub struct SettingsView {
     tele_cursor_chance: u8,
     tele_hover_s: u8,
     tele_poll_s: u8,
-    tele_swap_enabled: bool,
-    tele_swap_chance: u8,
+    tele_carry_enabled: bool,
+    tele_carry_chance: u8,
     tele_flash_style: u8,
     tele_flash_color: u32,
     throw_wall_stop: bool,
@@ -141,8 +141,8 @@ pub fn get_settings(app: AppHandle, state: State<PetState>) -> SettingsView {
         tele_cursor_chance: s.tele_cursor_chance,
         tele_hover_s: s.tele_hover_s,
         tele_poll_s: s.tele_poll_s,
-        tele_swap_enabled: s.tele_swap_enabled,
-        tele_swap_chance: s.tele_swap_chance,
+        tele_carry_enabled: s.tele_carry_enabled,
+        tele_carry_chance: s.tele_carry_chance,
         tele_flash_style: s.tele_flash_style,
         tele_flash_color: s.tele_flash_color,
         throw_wall_stop: s.throw_wall_stop,
@@ -291,8 +291,8 @@ pub fn reset_skill_settings(app: AppHandle, state: State<PetState>) {
     s.tele_cursor_chance = d.tele_cursor_chance;
     s.tele_hover_s = d.tele_hover_s;
     s.tele_poll_s = d.tele_poll_s;
-    s.tele_swap_enabled = d.tele_swap_enabled;
-    s.tele_swap_chance = d.tele_swap_chance;
+    s.tele_carry_enabled = d.tele_carry_enabled;
+    s.tele_carry_chance = d.tele_carry_chance;
     s.tele_flash_style = d.tele_flash_style;
     s.tele_flash_color = d.tele_flash_color;
     s.throw_wall_stop = d.throw_wall_stop;
@@ -499,10 +499,13 @@ pub(crate) fn resize_window(
         return (side, side);
     };
     apply_size(&win, side);
+    // khe trong suốt của ảnh phụ thuộc cạnh cửa sổ; lấy trước khi khoá pet (không giữ hai khoá cùng lúc)
+    let (held, air) = app.state::<ModelState>().0.lock().unwrap().sprite_pads(side);
 
     let out;
     {
         let mut s = state.0.lock().unwrap();
+        s.set_sprite_pads(held, air);
         s.size = size;
         if let Some(mut g) = s.geo {
             if let Some((pw, ph)) = measure_size(&win, g.scale) {

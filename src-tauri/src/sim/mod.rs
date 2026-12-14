@@ -19,7 +19,7 @@ pub(crate) use desktop::minimize;
 use crate::skills::swing::ceiling::CeilingWeb;
 use crate::common::config::*;
 use crate::sim::geometry::Geo;
-use crate::sim::physics::{Body, Bounds, Config};
+use crate::sim::physics::{Body, Bounds, Config, Pad};
 use crate::sim::perch::Platform;
 use crate::common::settings::{ActivityLevel, Insets};
 use crate::sim::cursor::{Chase, CursorTrack, Pull};
@@ -77,11 +77,15 @@ pub(crate) struct Sim {
     pub(crate) tele_cursor_chance: u8,
     pub(crate) tele_hover_s: u8,
     pub(crate) tele_poll_s: u8,
-    pub(crate) tele_swap_enabled: bool,
-    pub(crate) tele_swap_chance: u8,
+    pub(crate) tele_carry_enabled: bool,
+    pub(crate) tele_carry_chance: u8,
     pub(crate) tele_flash_style: u8,
     pub(crate) tele_flash_color: u32,
     pub(crate) teleport: Option<Teleport>,     // lần dịch chuyển đang diễn ra
+    pub(crate) pad_held: Pad,                  // khe trong suốt của ảnh lúc bị cầm (xem `Pad`)
+    pub(crate) pad_air: Pad,                   // khe trong suốt của ảnh lúc bị quăng / rơi
+    pub(crate) tele_art_ms: Option<u64>,       // độ dài một vòng ảnh Dịch chuyển của nhân vật (None = không có ảnh)
+    pub(crate) tele_art_pending: bool,         // vừa bắt đầu dịch chuyển: runner cần hỏi lại độ dài ảnh
     pub(crate) tele_flashes: Vec<Flash>,       // các chớp sáng còn sống
     pub(crate) ceiling_web_enabled: bool,
     pub(crate) ceiling_web_chance: u8,
@@ -199,11 +203,15 @@ impl Sim {
             tele_cursor_chance: TELE_CURSOR_CHANCE_DEFAULT,
             tele_hover_s: TELE_HOVER_S_DEFAULT,
             tele_poll_s: TELE_POLL_S_DEFAULT,
-            tele_swap_enabled: false,
-            tele_swap_chance: TELE_SWAP_CHANCE_DEFAULT,
+            tele_carry_enabled: false,
+            tele_carry_chance: TELE_CARRY_CHANCE_DEFAULT,
             tele_flash_style: TELE_FLASH_STYLE_DEFAULT,
             tele_flash_color: TELE_FLASH_COLOR_DEFAULT,
             teleport: None,
+            pad_held: Pad::default(),
+            pad_air: Pad::default(),
+            tele_art_ms: None,
+            tele_art_pending: false,
             tele_flashes: Vec::new(),
             ceiling_web_enabled: true,
             ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
@@ -283,6 +291,29 @@ impl Sim {
 
     pub(crate) fn bounds(&self) -> Option<Bounds> {
         self.geo.map(|g| g.bounds(&self.insets))
+    }
+
+    /// Vùng cho cửa sổ khi đang bị cầm: lấn ra ngoài màn hình để HÌNH nhân vật chạm sát mép hai bên và trần.
+    pub(crate) fn held_bounds(&self) -> Option<Bounds> {
+        self.bounds().map(|b| b.padded(self.pad_held))
+    }
+
+    /// Vùng cho cửa sổ khi bị quăng / rơi: như `held_bounds` nhưng theo ảnh Lăn.
+    pub(crate) fn air_bounds(&self) -> Option<Bounds> {
+        self.bounds().map(|b| b.padded(self.pad_air))
+    }
+
+    /// Vừa dính vào tường / trần: đưa CỬA SỔ về sát mép thật (hình xoay chân về phía mép, nên cửa sổ phải sát mép).
+    pub(crate) fn snap_to_edges(&mut self) {
+        if let Some(b) = self.bounds() {
+            self.body.x = self.body.x.clamp(b.min_x, b.max_x);
+            self.body.y = self.body.y.clamp(b.min_y, b.floor_y);
+        }
+    }
+
+    pub(crate) fn set_sprite_pads(&mut self, held: Pad, air: Pad) {
+        self.pad_held = held;
+        self.pad_air = air;
     }
 
     /// Số ngẫu nhiên [0,1) bằng xorshift64 (không cần thêm thư viện).

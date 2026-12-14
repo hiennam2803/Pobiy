@@ -223,6 +223,6 @@ pub(crate) const TELE_HOVER_S_DEFAULT: u8 = 3;        // lơ lửng theo con tr�
 pub(crate) const TELE_HOVER_S_MAX: u8 = 10;
 pub(crate) const TELE_POLL_S_DEFAULT: u8 = 1;         // cập nhật lại vị trí con trỏ mỗi bao lâu (giây)
 pub(crate) const TELE_POLL_S_MAX: u8 = 5;
-pub(crate) const TELE_SWAP_CHANCE_DEFAULT: u8 = 5;    // % mỗi lần hết giờ nghỉ: hoán đổi chỗ với con trỏ (mặc định TẮT)
+pub(crate) const TELE_CARRY_CHANCE_DEFAULT: u8 = 5;    // % mỗi lần hết giờ nghỉ: mang con trỏ đi (mặc định TẮT)
 pub(crate) const TELE_FLASH_STYLE_DEFAULT: u8 = 2;    // 0 tắt, 1 chớp, 2 vệt sáng, 3 lấp lánh
 pub(crate) const TELE_FLASH_COLOR_DEFAULT: u32 = 0x7DE3FF;

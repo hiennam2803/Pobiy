@@ -261,6 +261,7 @@ export default function App() {
   // Dịch chuyển: "out" = mờ đi/thu nhỏ ở điểm xuất phát, "in" = hiện lại ở điểm đến (ms = thời gian chuyển)
   const [tele, setTele] = useState<{ phase: "out" | "in"; ms: number } | null>(null);
   const teleTimer = useRef<number | undefined>(undefined);
+  const [teleSeq, setTeleSeq] = useState(0); // đổi mỗi pha để ảnh Dịch chuyển phát lại từ đầu
   const prevAnim = useRef<Anim>("idle");
   const easeTimer = useRef(0);
   // Góc xoay đang áp lên sprite (độ). Mọi lần đổi góc chọn góc tương đương gần góc cũ nhất để xoay đường ngắn nhất.
@@ -382,6 +383,7 @@ export default function App() {
       const uTele = await listen<{ phase: "out" | "in"; ms: number }>("pet-teleport", (e) => {
         window.clearTimeout(teleTimer.current);
         setTele(e.payload);
+        setTeleSeq((n) => n + 1);
         // hiện xong thì bỏ trạng thái; "out" mà không có "in" theo sau (bị huỷ giữa chừng) thì tự hiện lại
         teleTimer.current = window.setTimeout(() => setTele(null), e.payload.ms + (e.payload.phase === "out" ? 500 : 60));
       });
@@ -564,7 +566,8 @@ export default function App() {
       <div
         className={`sprite${anim === "puzzled" || anim === "angry" ? " breaking" : ""}${easing ? " easing" : ""}`}
         style={{
-          ...(tele?.phase === "out"
+          // có ảnh Dịch chuyển thì ảnh tự lo hiệu ứng (phát đủ một vòng); không có mới mờ/thu nhỏ ảnh đứng yên
+          ...(teleSprite ? {} : tele?.phase === "out"
             ? { opacity: 0, transform: "scale(0.35)", filter: "brightness(2.6) saturate(0.4)", transition: `opacity ${tele.ms}ms ease-in, transform ${tele.ms}ms ease-in, filter ${tele.ms}ms ease-in` }
             : tele?.phase === "in"
               ? { opacity: 1, transform: "scale(1)", filter: "none", transition: `opacity ${tele.ms}ms ease-out, transform ${tele.ms}ms cubic-bezier(.2,1.6,.4,1), filter ${tele.ms}ms ease-out` }
@@ -584,6 +587,7 @@ export default function App() {
         {model && anim === "idle" && teleSprite && (
           // dịch chuyển: dùng ảnh Dịch chuyển (sk_teleport) trong lúc mờ đi / hiện lại
           <AnimPic
+            key={teleSeq}
             model={model}
             path={model.extra?.sk_teleport ?? null}
             scale={model.extraScales?.sk_teleport ?? 1}

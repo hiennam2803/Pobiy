@@ -16,7 +16,8 @@ pub(crate) mod select;
 use crate::common::config::SIZE_MIN;
 use crate::models::select::{pick_one, IdlePicker};
 pub(crate) use files::{ExtraSlot, Slot};
-use files::{gif_duration_ms, validate_upload, GIF_FALLBACK_MS, GIF_MAX_MS, GIF_MIN_MS};
+use files::{gif_duration_ms, image_dims, validate_upload, GIF_FALLBACK_MS, GIF_MAX_MS, GIF_MIN_MS};
+use crate::sim::physics::Pad;
 use crate::skills::swing::anchor::WebAnchor;
 use crate::skills::swing::style::{
     fix_opacity, fix_thickness, normalize_hex, parse_hex, WebPaint, WebShape, COLOR_DEFAULT, OPACITY_DEFAULT,
@@ -372,6 +373,16 @@ struct ModelFiles {
 }
 
 /// Scale tổng lớn nhất trong các hình model thật sự dùng (PNG luôn tính vì là hình dự phòng).
+/// Khe giữa cửa sổ (vuông, cạnh `window_side`) và hình nhìn thấy: hình nằm trong ô `side` × `side` (phần cạnh cửa sổ),
+/// khớp theo tỉ lệ ảnh (`object-fit: contain`), căn đáy–giữa. Không biết tỉ lệ ảnh thì coi như vuông.
+pub(crate) fn sprite_pad(side: f64, dims: Option<(u32, u32)>, window_side: f64) -> Pad {
+    let b = side.clamp(0.0, 1.0) * window_side;
+    let (w, h) = dims.map_or((1.0, 1.0), |(w, h)| (f64::from(w), f64::from(h)));
+    let (vw, vh) = if h > w { (b * w / h, b) } else { (b, b * h / w) };
+    let lr = ((window_side - vw) / 2.0).max(0.0);
+    Pad { left: lr, right: lr, top: (window_side - vh).max(0.0) }
+}
+
 fn max_total_scale(c: &ModelConfig, f: &ModelFiles) -> f64 {
     // Mỗi ảnh chiếm scale × hệ số nới theo góc xoay riêng của nó.
     let mut m = c.scale_idle * rotation_factor(c.look("idle_png").rotation);
@@ -698,6 +709,22 @@ impl ModelStore {
         Ok(())
     }
 
+    /// Khe trong suốt giữa mép cửa sổ và hình nhân vật (xem `Pad`): `.0` khi đang bị cầm (ảnh Sợ hãi, thiếu thì PNG đứng
+    /// yên), `.1` khi bị quăng/rơi (ảnh Lăn, thiếu thì PNG đứng yên). `window_side` = cạnh cửa sổ pet hiện tại (px).
+    pub(crate) fn sprite_pads(&self, window_side: f64) -> (Pad, Pad) {
+        let Some(c) = self.current_model() else { return (Pad::default(), Pad::default()) };
+        let files = self.scan(c.id);
+        let ratio = max_total_scale(c, &files).max(0.01);
+        let dir = self.model_dir(c.id);
+        let pad_for = |present: bool, slot: Slot, scale: f64| -> Pad {
+            let (slot, scale) = if present { (slot, scale) } else { (Slot::IdlePng, c.scale_idle) };
+            let head = fs::read(dir.join(slot.file_name())).ok().map(|b| b.into_iter().take(24).collect::<Vec<u8>>());
+            let dims = head.and_then(|h| image_dims(&h));
+            sprite_pad((c.scale * scale / ratio).min(1.0), dims, window_side)
+        };
+        (pad_for(files.has_scare, Slot::Scare, c.scale_scare), pad_for(files.has_roll, Slot::Roll, c.scale_roll))
+    }
+
     /// Cạnh cửa sổ pet (logical px): cỡ gốc × scale tổng lớn nhất của model hiện tại.
     pub(crate) fn window_side(&self, size: f64) -> f64 {
         let ratio = self
@@ -905,6 +932,14 @@ impl ModelStore {
         let files = self.scan(id);
         files.extra[ExtraSlot::Dizzy.index()]
             .then(|| Self::gif_ms(&self.model_dir(id).join(Slot::Extra(ExtraSlot::Dizzy).file_name())))
+    }
+
+    /// Thời lượng MỘT vòng `sk_teleport.gif` của model hiện tại; `None` nếu model không có ảnh Dịch chuyển.
+    pub(crate) fn teleport_ms(&self) -> Option<u64> {
+        let id = self.current?;
+        let files = self.scan(id);
+        files.extra[ExtraSlot::SkillTeleport.index()]
+            .then(|| Self::gif_ms(&self.model_dir(id).join(Slot::Extra(ExtraSlot::SkillTeleport).file_name())))
     }
 
     /// Thời lượng MỘT vòng `drowsy.gif` của model hiện tại; `None` nếu model không có ảnh buồn ngủ.

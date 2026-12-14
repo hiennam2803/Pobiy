@@ -46,8 +46,8 @@ export interface View {
     /** Lơ lửng theo con trỏ bao nhiêu giây, và cứ mỗi bao nhiêu giây thì lấy lại vị trí con trỏ. */
     teleHoverS: number;
     telePollS: number;
-    teleSwapEnabled: boolean;
-    teleSwapChance: number;
+    teleCarryEnabled: boolean;
+    teleCarryChance: number;
     /** 0 tắt, 1 chớp, 2 vệt sáng, 3 lấp lánh. */
     teleFlashStyle: number;
     teleFlashColor: number;

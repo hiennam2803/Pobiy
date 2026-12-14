@@ -3,6 +3,21 @@
 
 use super::MAX_FILE_BYTES;
 
+/// Rộng × cao của PNG/GIF, đọc từ phần đầu file (24 byte). `None` nếu không nhận ra.
+pub(crate) fn image_dims(head: &[u8]) -> Option<(u32, u32)> {
+    if head.len() >= 24 && head.starts_with(&PNG_MAGIC) {
+        let w = u32::from_be_bytes([head[16], head[17], head[18], head[19]]);
+        let h = u32::from_be_bytes([head[20], head[21], head[22], head[23]]);
+        return (w > 0 && h > 0).then_some((w, h));
+    }
+    if head.len() >= 10 && (head.starts_with(b"GIF87a") || head.starts_with(b"GIF89a")) {
+        let w = u32::from(u16::from_le_bytes([head[6], head[7]]));
+        let h = u32::from(u16::from_le_bytes([head[8], head[9]]));
+        return (w > 0 && h > 0).then_some((w, h));
+    }
+    None
+}
+
 /// Thời lượng dự phòng khi không đọc được GIF (ms) và giới hạn an toàn.
 pub(super) const GIF_FALLBACK_MS: u64 = 2_000;
 pub(super) const GIF_MIN_MS: u64 = 100;

@@ -561,3 +561,32 @@ fn swing_anchor_is_scaled_by_the_visible_image_and_follows_the_style() {
     assert!(st.swing_anchor().forward);
     let _ = fs::remove_dir_all(root);
 }
+#[test]
+fn image_dims_reads_png_and_gif_headers() {
+    let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R'];
+    png.extend_from_slice(&120u32.to_be_bytes());
+    png.extend_from_slice(&80u32.to_be_bytes());
+    assert_eq!(files::image_dims(&png), Some((120, 80)));
+    let mut gif = b"GIF89a".to_vec();
+    gif.extend_from_slice(&64u16.to_le_bytes());
+    gif.extend_from_slice(&96u16.to_le_bytes());
+    gif.extend_from_slice(&[0; 14]);
+    assert_eq!(files::image_dims(&gif), Some((64, 96)));
+    assert_eq!(files::image_dims(b"hello"), None);
+    assert_eq!(files::image_dims(&png[..20]), None, "thiếu byte thì không đoán");
+}
+
+#[test]
+fn sprite_pad_is_the_transparent_gap_around_the_picture() {
+    use crate::sim::physics::Pad;
+    // ảnh vuông chiếm nửa cạnh cửa sổ 100px: căn đáy-giữa → mỗi bên 25, trên 50, dưới 0
+    assert_eq!(sprite_pad(0.5, None, 100.0), Pad { left: 25.0, right: 25.0, top: 50.0 });
+    // ảnh vừa khít cửa sổ: không có khe
+    assert_eq!(sprite_pad(1.0, Some((50, 50)), 100.0), Pad::default());
+    // ảnh cao (1:2) vừa khít ô: hẹp lại hai bên, đầy chiều cao
+    assert_eq!(sprite_pad(1.0, Some((50, 100)), 100.0), Pad { left: 25.0, right: 25.0, top: 0.0 });
+    // ảnh rộng (2:1): đầy chiều rộng, thấp hơn nên có khe phía trên
+    assert_eq!(sprite_pad(1.0, Some((100, 50)), 100.0), Pad { left: 0.0, right: 0.0, top: 50.0 });
+    // tỉ lệ ngoài khoảng được kẹp, không ra số âm
+    assert_eq!(sprite_pad(3.0, Some((10, 10)), 100.0), Pad::default());
+}

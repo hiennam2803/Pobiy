@@ -81,6 +81,23 @@ pub struct Bounds {
     pub floor_y: f64, // sàn (cạnh trên của cửa sổ khi đứng trên sàn)
 }
 
+/// Phần trong suốt (px) giữa mép cửa sổ pet và hình nhân vật đang hiện, ở hai bên và phía trên.
+/// Cửa sổ được nới theo ảnh LỚN nhất của model còn ảnh đang hiện thường nhỏ hơn và căn đáy–giữa, nên sàn không có
+/// khe còn hai bên và trần thì có. Vùng kéo/quăng được nới ra ngoài màn hình đúng bằng khe này để HÌNH chạm mép.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pad {
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
+}
+
+impl Bounds {
+    /// Vùng cho CỬA SỔ khi hình nhân vật cần chạm đúng mép màn hình: lấn ra ngoài `pad` ở hai bên và trần (sàn giữ nguyên).
+    pub fn padded(&self, pad: Pad) -> Bounds {
+        Bounds { min_x: self.min_x - pad.left, max_x: self.max_x + pad.right, min_y: self.min_y - pad.top, floor_y: self.floor_y }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
     pub x: f64,

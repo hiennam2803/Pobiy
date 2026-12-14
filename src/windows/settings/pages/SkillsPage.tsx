@@ -176,7 +176,7 @@ function ResetSkillsCard({ onReset }: { onReset: () => void }) {
 // ===== Trang Kỹ năng =====
 export interface SkillHandlers {
     setSkill: (skill: SkillChoice) => void;
-    setTeleport: (patch: Partial<Pick<View, "teleNormalChance" | "teleComboChance" | "teleComboHops" | "teleCursorChance" | "teleHoverS" | "telePollS" | "teleSwapEnabled" | "teleSwapChance" | "teleFlashStyle" | "teleFlashColor">>, commit: boolean) => void;
+    setTeleport: (patch: Partial<Pick<View, "teleNormalChance" | "teleComboChance" | "teleComboHops" | "teleCursorChance" | "teleHoverS" | "telePollS" | "teleCarryEnabled" | "teleCarryChance" | "teleFlashStyle" | "teleFlashColor">>, commit: boolean) => void;
     setFlyChance: (chance: number, commit: boolean) => void;
     setFlySpeed: (speedPct: number, commit: boolean) => void;
     setFlyExtras: (patch: Partial<Pick<View, "flyOrbitLoops" | "flyTrailStyle" | "flyTrailColor">>, commit: boolean) => void;
@@ -532,14 +532,14 @@ export default function SkillsPage({
                                     disabled={data.teleCursorChance === 0} onChange={(v, c) => h.setTeleport({ telePollS: v }, c)} />
                             </Row>
                         </Card>
-                        <Card icon="swap" title="Hoán đổi vị trí" desc="Đổi chỗ với con trỏ: nhân vật tới chỗ con trỏ, con trỏ sang chỗ nhân vật. Con trỏ ở trên không thì nhân vật rơi xuống bình thường.">
-                            <Row label="Cho phép hoán đổi" hint="Mặc định tắt vì kiểu này tự dời con trỏ của bạn.">
-                                <Toggle label="Cho phép hoán đổi vị trí với con trỏ" checked={data.teleSwapEnabled}
-                                    onChange={(v) => h.setTeleport({ teleSwapEnabled: v }, true)} />
+                        <Card icon="swap" title="Mang con trỏ đi" desc="Dịch chuyển tới con trỏ, nắm lấy nó rồi cùng dịch chuyển tới một chỗ khác trong màn hình. Chỗ mới ở trên không thì nhân vật rơi xuống bình thường.">
+                            <Row label="Cho phép mang con trỏ đi" hint="Mặc định tắt vì kiểu này tự dời con trỏ của bạn.">
+                                <Toggle label="Cho phép mang con trỏ đi" checked={data.teleCarryEnabled}
+                                    onChange={(v) => h.setTeleport({ teleCarryEnabled: v }, true)} />
                             </Row>
-                            <Row label="Khả năng" disabled={!data.teleSwapEnabled}>
-                                <Slider label="Khả năng hoán đổi vị trí" min={0} max={100} step={1} unit="%" value={data.teleSwapChance}
-                                    disabled={!data.teleSwapEnabled} onChange={(v, c) => h.setTeleport({ teleSwapChance: v }, c)} />
+                            <Row label="Khả năng" disabled={!data.teleCarryEnabled}>
+                                <Slider label="Khả năng mang con trỏ đi" min={0} max={100} step={1} unit="%" value={data.teleCarryChance}
+                                    disabled={!data.teleCarryEnabled} onChange={(v, c) => h.setTeleport({ teleCarryChance: v }, c)} />
                             </Row>
                         </Card>
                         <Card icon="sparkle" title="Nháy sáng" desc="Chớp sáng ở chỗ biến mất và chỗ hiện ra; vệt sáng nối hai điểm.">

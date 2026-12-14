@@ -13,8 +13,8 @@ fn sim() -> Sim {
     s.tele_normal_chance = 0;
     s.tele_combo_chance = 0;
     s.tele_cursor_chance = 0;
-    s.tele_swap_enabled = false;
-    s.tele_swap_chance = 0;
+    s.tele_carry_enabled = false;
+    s.tele_carry_chance = 0;
     s
 }
 
@@ -148,8 +148,16 @@ fn to_cursor_needs_a_cursor_and_falls_back_to_other_modes() {
     assert_eq!(s.teleport.unwrap().kind, TeleKind::Normal);
 }
 
+fn tick(s: &mut Sim, now: &mut Instant) -> TickEvents {
+    let t = s.teleport.take().expect("phải còn đang dịch chuyển");
+    *now += Duration::from_millis(16);
+    let mut ev = TickEvents::default();
+    step_teleport(s, t, *now, 0.016, &mut ev);
+    ev
+}
+
 #[test]
-fn to_cursor_hovers_follows_the_cursor_each_second_then_drops() {
+fn to_cursor_hovers_and_follows_the_cursor_by_teleporting_each_second_then_drops() {
     let t0 = Instant::now();
     let mut s = sim();
     s.tele_cursor_chance = 100;
@@ -158,93 +166,196 @@ fn to_cursor_hovers_follows_the_cursor_each_second_then_drops() {
     s.cursor.note(t0, 300.0, 200.0);
     assert!(s.try_start_teleport(t0));
     assert_eq!(s.teleport.unwrap().kind, TeleKind::ToCursor);
-    // chạy tới lúc bắt đầu lơ lửng
+
+    // tới con trỏ rồi vào chế độ lơ lửng; lúc đó dùng ảnh đứng yên (PNG), KHÔNG dùng ảnh bay
     let mut now = t0;
+    let mut hover_anim = None;
     while s.teleport.map_or(false, |t| t.stage != TeleStage::Hover) {
-        let t = s.teleport.take().unwrap();
-        now += Duration::from_millis(16);
-        step_teleport(&mut s, t, now, 0.016, &mut TickEvents::default());
+        let ev = tick(&mut s, &mut now);
+        hover_anim = ev.recall_anim.or(hover_anim);
     }
+    assert_eq!(hover_anim, Some("idle"), "lơ lửng phải gọi ảnh đứng yên, không phải ảnh bay");
     let t = s.teleport.expect("phải đang lơ lửng");
-    assert_eq!(t.stage, TeleStage::Hover);
     assert!((s.body.x - 280.0).abs() < 1.0 && (s.body.y - 180.0).abs() < 4.0, "tâm pet phải ở đúng con trỏ, đang ở ({}, {})", s.body.x, s.body.y);
     assert!(!s.body.settled, "lơ lửng: không đứng trên mặt nào");
     let hover_started = now;
     assert_eq!(t.hover_until, hover_started + Duration::from_secs(3));
 
-    // con trỏ dời chỗ: pet KHÔNG đổi ngay mà chỉ cập nhật theo chu kỳ 1 giây
+    // con trỏ dời chỗ: trong chu kỳ 1 giây pet đứng yên tại chỗ, không trượt/bay về phía con trỏ
     s.cursor.note(now, 700.0, 400.0);
-    for _ in 0..20 {
-        let t = s.teleport.take().unwrap();
-        now += Duration::from_millis(16);
-        step_teleport(&mut s, t, now, 0.016, &mut TickEvents::default());
+    while now < hover_started + Duration::from_millis(900) {
+        let ev = tick(&mut s, &mut now);
+        assert!(ev.tele_phase.is_none(), "chưa tới kỳ cập nhật thì chưa dịch chuyển");
+        assert!((s.body.x - 280.0).abs() < 1.0, "đứng lơ lửng tại chỗ, x = {}", s.body.x);
     }
-    assert!(s.body.x < 400.0, "chưa tới kỳ cập nhật 1 giây nên chưa đi theo con trỏ mới (x = {})", s.body.x);
-    while now < hover_started + Duration::from_millis(2500) {
-        let t = s.teleport.take().unwrap();
-        now += Duration::from_millis(16);
-        step_teleport(&mut s, t, now, 0.016, &mut TickEvents::default());
-    }
-    assert!((s.body.x - 680.0).abs() < 30.0 && (s.body.y - 380.0).abs() < 30.0, "đã bám theo con trỏ mới, đang ở ({}, {})", s.body.x, s.body.y);
 
-    // hết 3 giây: thả rơi
-    let mut ev = TickEvents::default();
-    while s.teleport.is_some() {
-        let t = s.teleport.take().unwrap();
-        now += Duration::from_millis(16);
-        ev = TickEvents::default();
-        step_teleport(&mut s, t, now, 0.016, &mut ev);
+    // tới kỳ cập nhật: DỊCH CHUYỂN (mờ đi → nhảy → hiện lại), vị trí chỉ có hai giá trị: chỗ cũ hoặc chỗ mới
+    let mut phases = Vec::new();
+    while now < hover_started + Duration::from_millis(1700) {
+        let ev = tick(&mut s, &mut now);
+        if let Some(p) = ev.tele_phase {
+            phases.push(p.0);
+        }
+        let near_old = (s.body.x - 280.0).abs() < 1.0;
+        let near_new = (s.body.x - 680.0).abs() < 1.0;
+        assert!(near_old || near_new, "không được trượt giữa hai chỗ, x = {}", s.body.x);
     }
-    assert!(now >= hover_started + Duration::from_secs(3));
+    assert_eq!(phases, ["out", "in"], "mỗi lần cập nhật vị trí là một lần dịch chuyển có hiệu ứng");
+    assert!((s.body.x - 680.0).abs() < 1.0 && (s.body.y - 380.0).abs() < 4.0, "đã dịch chuyển tới con trỏ mới, đang ở ({}, {})", s.body.x, s.body.y);
+    assert!(s.teleport.is_some(), "vẫn đang lơ lửng, chưa hết 3 giây");
+
+    // hết 3 giây (tính từ lúc tới con trỏ lần đầu, các lần dịch chuyển theo sau không kéo dài thêm): thả rơi
+    let mut last = TickEvents::default();
+    while s.teleport.is_some() {
+        last = tick(&mut s, &mut now);
+    }
+    assert!(now >= hover_started + Duration::from_secs(3) && now < hover_started + Duration::from_millis(3100));
     assert!(s.active && !s.body.settled, "hết giờ lơ lửng thì rơi xuống như bình thường");
-    assert_eq!(ev.recall_anim, Some("roll"));
+    assert_eq!(last.recall_anim, Some("idle"), "rơi xuống vẫn dùng ảnh đứng yên");
 }
 
 #[test]
-fn swap_is_off_by_default_and_needs_the_switch() {
+fn hovering_does_not_move_when_the_cursor_stayed_put() {
+    let t0 = Instant::now();
+    let mut s = sim();
+    s.tele_cursor_chance = 100;
+    s.cursor.note(t0, 300.0, 200.0);
+    assert!(s.try_start_teleport(t0));
+    let mut now = t0;
+    while s.teleport.map_or(false, |t| t.stage != TeleStage::Hover) {
+        tick(&mut s, &mut now);
+    }
+    let start = now;
+    let mut phases = 0;
+    while now < start + Duration::from_millis(2500) {
+        phases += usize::from(tick(&mut s, &mut now).tele_phase.is_some());
+    }
+    assert_eq!(phases, 0, "con trỏ không đi đâu thì không cần dịch chuyển lại");
+}
+
+#[test]
+fn teleport_art_sets_how_long_each_phase_plays() {
+    for (art, expect_out, expect_in) in [(None, OUT_MS, FADE_IN_MS), (Some(700u64), 700, 700), (Some(60), OUT_MS, IN_MS), (Some(9000), 1200, 1200)] {
+        let t0 = Instant::now();
+        let mut s = sim();
+        s.tele_normal_chance = 100;
+        s.tele_art_ms = art;
+        assert!(s.try_start_teleport(t0));
+        let mut now = t0;
+        let (mut out, mut inn, mut jumped_at) = (None, None, None);
+        while s.teleport.is_some() {
+            let ev = tick(&mut s, &mut now);
+            match ev.tele_phase {
+                Some(("out", ms)) => out = Some(ms),
+                Some(("in", ms)) => {
+                    inn = Some(ms);
+                    jumped_at = Some(now.duration_since(t0).as_millis() as u64);
+                }
+                _ => {}
+            }
+        }
+        assert_eq!((out, inn), (Some(expect_out), Some(expect_in)), "ảnh dài {art:?}");
+        assert!(jumped_at.unwrap() >= expect_out, "chỉ nhảy sau khi pha mờ đi xong ({art:?})");
+    }
+}
+
+#[test]
+fn carry_is_off_by_default_and_needs_the_switch() {
     let now = Instant::now();
     let mut s = sim();
-    assert!(!s.tele_swap_enabled, "mặc định tắt");
-    assert!(!Sim::new(1).tele_swap_enabled);
-    s.tele_swap_chance = 100;
+    assert!(!s.tele_carry_enabled, "mặc định tắt");
+    assert!(!Sim::new(1).tele_carry_enabled);
+    s.tele_carry_chance = 100;
     s.cursor.note(now, 300.0, 300.0);
-    assert!(!s.try_start_teleport(now), "chưa bật công tắc thì không hoán đổi");
-    s.tele_swap_enabled = true;
+    assert!(!s.try_start_teleport(now), "chưa bật công tắc thì không mang con trỏ đi");
+    s.tele_carry_enabled = true;
     assert!(s.try_start_teleport(now));
-    assert_eq!(s.teleport.unwrap().kind, TeleKind::Swap);
+    assert_eq!(s.teleport.unwrap().kind, TeleKind::Carry);
 }
 
 #[test]
-fn swap_puts_the_pet_on_the_cursor_and_the_cursor_on_the_pet() {
+fn carry_teleports_to_the_cursor_then_takes_it_to_another_place() {
     let t0 = Instant::now();
     let mut s = sim();
-    s.tele_swap_enabled = true;
-    s.tele_swap_chance = 100;
+    s.tele_carry_enabled = true;
+    s.tele_carry_chance = 100;
     let b = s.bounds().unwrap();
-    let old_center = (s.body.x + 20.0, s.body.y + 20.0);
-    // con trỏ nằm sát sàn: pet đáp xuống sàn luôn
-    let cursor = (300.0, b.floor_y + 20.0);
+    let cursor = (300.0, 200.0);
     s.cursor.note(t0, cursor.0, cursor.1);
     assert!(s.try_start_teleport(t0));
-    let (_, last, _) = run(&mut s, t0, 2000);
-    assert_eq!(last.cursor_set, Some(old_center), "con trỏ phải sang chỗ pet vừa đứng (tâm pet)");
-    assert!((s.body.x - 280.0).abs() < 1.0 && (s.body.y - b.floor_y).abs() < 1.6, "pet đứng đúng chỗ con trỏ cũ");
-    assert!(s.body.settled);
+    assert_eq!(s.teleport.unwrap().kind, TeleKind::Carry);
+
+    let center = |s: &Sim| (s.body.x + 20.0, s.body.y + 20.0);
+    let mut now = t0;
+    let mut phases = Vec::new();
+    let mut jumps: Vec<(f64, f64)> = Vec::new(); // tâm nhân vật sau mỗi lần nhảy
+    let mut cursor_sets: Vec<(f64, f64)> = Vec::new();
+    let mut pinned_before_second_jump = false;
+    while s.teleport.is_some() {
+        let ev = tick(&mut s, &mut now);
+        if let Some(p) = ev.tele_phase {
+            phases.push(p.0);
+            if p.0 == "in" {
+                jumps.push(center(&s));
+            }
+        }
+        if let Some(c) = ev.cursor_set {
+            if jumps.len() == 1 && phases.last() != Some(&"in") {
+                pinned_before_second_jump = true;
+                assert_eq!(c, jumps[0], "đang nắm con trỏ: nó phải dính ngay tại nhân vật");
+            }
+            cursor_sets.push(c);
+        }
+    }
+    assert_eq!(phases, ["out", "in", "out", "in"], "hai lần dịch chuyển liên tiếp: tới con trỏ, rồi mang nó đi");
+    assert_eq!(jumps[0], cursor, "chặng 1: nhân vật dịch chuyển tới đúng chỗ con trỏ");
+    assert!(pinned_before_second_jump, "giữa hai chặng phải giữ con trỏ dính vào nhân vật");
+    let second = jumps[1];
+    assert!((second.0 - cursor.0).hypot(second.1 - cursor.1) > 150.0, "chặng 2: tới một chỗ khác, xa chỗ con trỏ cũ");
+    assert!(second.0 >= b.min_x && second.0 <= b.max_x + 40.0, "vẫn nằm trong màn hình");
+    assert_eq!(cursor_sets.last(), Some(&second), "con trỏ tới chỗ mới cùng nhân vật");
+    assert!(s.teleport.is_none());
 }
 
 #[test]
-fn swap_with_the_cursor_in_mid_air_makes_the_pet_fall_normally() {
+fn carry_leaves_the_pet_to_fall_normally_when_the_new_place_is_in_mid_air() {
     let t0 = Instant::now();
     let mut s = sim();
-    s.tele_swap_enabled = true;
-    s.tele_swap_chance = 100;
+    s.tele_carry_enabled = true;
+    s.tele_carry_chance = 100;
     s.cursor.note(t0, 500.0, 200.0);
     assert!(s.try_start_teleport(t0));
-    let (_, last, _) = run(&mut s, t0, 2000);
-    assert!(s.teleport.is_none());
-    assert!(!s.body.settled && s.active, "con trỏ ở trên không → pet rơi xuống như bình thường");
-    assert_eq!(last.recall_anim, Some("roll"));
-    assert!((s.body.x - 480.0).abs() < 1.0 && (s.body.y - 180.0).abs() < 1.0);
+    let mut now = t0;
+    let mut last = TickEvents::default();
+    while s.teleport.is_some() {
+        last = tick(&mut s, &mut now);
+    }
+    if s.body.settled {
+        assert!(last.settled_surface.is_some(), "đáp trên cạnh thì phải đứng yên báo mặt bám");
+    } else {
+        assert!(s.active, "ở giữa không trung thì rơi xuống như bình thường");
+        assert_eq!(last.recall_anim, Some("idle"), "rơi xuống vẫn dùng ảnh đứng yên");
+    }
+}
+
+#[test]
+fn carry_takes_the_cursor_only_while_carrying() {
+    // các kiểu khác không bao giờ đụng vào con trỏ
+    for kind in 0..3 {
+        let t0 = Instant::now();
+        let mut s = sim();
+        s.cursor.note(t0, 300.0, 200.0);
+        match kind {
+            0 => s.tele_normal_chance = 100,
+            1 => s.tele_combo_chance = 100,
+            _ => s.tele_cursor_chance = 100,
+        }
+        assert!(s.try_start_teleport(t0));
+        let mut now = t0;
+        while s.teleport.as_ref().map_or(false, |t| t.stage != TeleStage::Hover) {
+            assert!(tick(&mut s, &mut now).cursor_set.is_none(), "kiểu {kind} không được dời con trỏ");
+        }
+    }
 }
 
 #[test]
@@ -285,9 +396,9 @@ fn wants_the_cursor_only_when_a_cursor_mode_can_fire() {
     s.tele_cursor_chance = 8;
     assert!(s.wants_cursor());
     s.tele_cursor_chance = 0;
-    s.tele_swap_chance = 5;
-    assert!(!s.wants_cursor(), "hoán đổi đang tắt");
-    s.tele_swap_enabled = true;
+    s.tele_carry_chance = 5;
+    assert!(!s.wants_cursor(), "mang con trỏ đi đang tắt");
+    s.tele_carry_enabled = true;
     assert!(s.wants_cursor());
 }
 
@@ -307,11 +418,12 @@ fn edge_landings_use_real_surfaces() {
             from: (480.0, b.floor_y),
             to,
             hops_left: 0,
-            swap_cursor: None,
+            carry: false,
             hover_until: t0,
             next_poll: t0,
             hover_target: to,
             hover_pos: to,
+            hovering: false,
         });
         let (_, last, _) = run(&mut s, t0, 2000);
         assert_eq!(last.settled_surface, Some(Some(expected.as_str())));
@@ -323,7 +435,7 @@ fn edge_landings_use_real_surfaces() {
 fn defaults_match_the_design() {
     let s = Sim::new(1);
     assert_eq!(
-        (s.tele_normal_chance, s.tele_combo_chance, s.tele_cursor_chance, s.tele_swap_chance, s.tele_swap_enabled),
+        (s.tele_normal_chance, s.tele_combo_chance, s.tele_cursor_chance, s.tele_carry_chance, s.tele_carry_enabled),
         (10, 10, 8, 5, false)
     );
     assert_eq!((s.tele_hover_s, s.tele_poll_s, s.tele_combo_hops), (3, 1, 4));
@@ -336,7 +448,7 @@ fn old_save_files_without_teleport_fields_load_with_the_defaults() {
     let mut s = Sim::new(1);
     s.tele_normal_chance = 77; // phải bị ghi đè bằng mặc định
     crate::common::settings::apply_saved(&mut s, &saved);
-    assert_eq!((s.tele_normal_chance, s.tele_combo_chance, s.tele_cursor_chance, s.tele_swap_enabled), (10, 10, 8, false));
+    assert_eq!((s.tele_normal_chance, s.tele_combo_chance, s.tele_cursor_chance, s.tele_carry_enabled), (10, 10, 8, false));
 }
 
 #[test]
@@ -358,14 +470,14 @@ fn out_of_range_saved_values_are_clamped() {
 #[test]
 fn teleport_settings_round_trip_through_the_save_file() {
     let mut s = Sim::new(1);
-    s.tele_swap_enabled = true;
+    s.tele_carry_enabled = true;
     s.tele_flash_color = 0xABCDEF;
     s.tele_hover_s = 7;
     let json = serde_json::to_string(&crate::common::settings::saved_from(&s)).unwrap();
     let back: crate::common::settings::Saved = serde_json::from_str(&json).unwrap();
     let mut t = Sim::new(2);
     crate::common::settings::apply_saved(&mut t, &back);
-    assert_eq!((t.tele_swap_enabled, t.tele_flash_color, t.tele_hover_s), (true, 0xABCDEF, 7));
+    assert_eq!((t.tele_carry_enabled, t.tele_flash_color, t.tele_hover_s), (true, 0xABCDEF, 7));
 }
 
 /// Tick chuyển từ "mờ đi" sang "hiện lại": trả sự kiện của tick đó.
@@ -391,11 +503,12 @@ fn plan_to(s: &mut Sim, kind: TeleKind, to: (f64, f64), hops_left: u8, t0: Insta
         from: (480.0, s.bounds().unwrap().floor_y),
         to,
         hops_left,
-        swap_cursor: None,
+        carry: false,
         hover_until: t0,
         next_poll: t0,
         hover_target: to,
         hover_pos: to,
+        hovering: false,
     });
 }
 
