@@ -142,8 +142,9 @@
 /* Tên nhóm */
 .settings .group-title {
   display: flex; align-items: center; gap: 10px; margin-block: 18px 6px; font-size: var(--fs-group); font-weight: 900;
-  text-transform: uppercase; letter-spacing: 1px; color: var(--ink);
+  text-transform: uppercase; letter-spacing: 1px; color: #000;
 }
+.settings .group-title .row-q { letter-spacing: 0; text-transform: none; }
 .settings .group-title::before { content: ""; width: 8px; height: 8px; flex: none; background: var(--blue); border: 1.5px solid var(--ink); border-radius: 3px; transform: rotate(45deg); }
 .settings .group-title::after { content: ""; flex: 1; border-top: 2px dashed var(--line); }
 .settings .page-head + .group-title { margin-top: 4px; }

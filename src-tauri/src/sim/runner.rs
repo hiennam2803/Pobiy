@@ -15,6 +15,7 @@ use crate::sim::physics::{clamp, step, Bounds};
 use crate::sim::{PetState, Sim};
 use crate::sim::flight::step_flight;
 use crate::sim::teleport::step_teleport;
+use crate::skills::teleport::ART_MAX_MS;
 use crate::skills::walk::step_walk;
 use crate::skills::swing::anchor::WebAnchor;
 use crate::skills::swing::wall::step_swing;
@@ -60,7 +61,7 @@ pub(crate) fn step_physics(s: &mut Sim, b: &Bounds, now: Instant, dt: f64, ev: &
     let air = b.padded(s.pad_air);
     s.body = step(&s.body, dt, &air, &s.cfg);
     if s.body.settled {
-        s.snap_to_edges(); // dính vào tường/trần thì cửa sổ về sát mép thật (hình xoay chân về phía mép)
+        s.snap_to_edges(now); // dính vào tường/trần thì cửa sổ về sát mép thật (hình xoay chân về phía mép)
     }
     // vừa rơi cắt qua mép trên một cửa sổ đang mở → đáp lên đó
     let landed_on_window = s.try_land_on_window(prev, now);
@@ -134,7 +135,8 @@ fn publish(
         emit_fly_pose(win, &pose);
     }
     if let Some((phase, ms)) = ev.tele_phase {
-        emit_teleport(win, phase, ms);
+        let art_ms = app.state::<PetState>().0.lock().unwrap().tele_art_ms.map(|a| a.clamp(1, ART_MAX_MS));
+        emit_teleport(win, phase, ms, art_ms);
     }
     if let Some(frame) = ev.flash {
         // chớp sáng của Dịch chuyển vẽ trên lớp phủ trong suốt (cùng lớp với vệt bay); lớp phủ tự ẩn khi hết khung
@@ -301,7 +303,10 @@ pub(crate) fn spawn(app: AppHandle) {
             if tele_art_pending {
                 // vừa bắt đầu dịch chuyển: hỏi độ dài ảnh Dịch chuyển để phát đủ một vòng (hai khoá lấy lần lượt)
                 let ms = app.state::<ModelState>().0.lock().unwrap().teleport_ms();
-                state.0.lock().unwrap().tele_art_ms = ms;
+                let mut s = state.0.lock().unwrap();
+                // giao diện đã đo đúng một vòng ảnh bằng trình duyệt thì dùng số đó (khớp tốc độ phát thật)
+                let measured = s.tele_art_override;
+                s.tele_art_ms = ms.map(|parsed| measured.unwrap_or(parsed));
             }
             if let Some(f) = facing {
                 emit_facing(&win, f);
@@ -339,6 +344,13 @@ pub(crate) fn spawn(app: AppHandle) {
                     let mut s = state.0.lock().unwrap();
                     if s.remember_position() {
                         crate::common::settings::save(&app, &s);
+                    }
+                    // vừa dính tường/trần: cửa sổ đang được giữ ở chỗ cũ, tới lúc thì dời về sát mép (xem `display_pos`)
+                    if s.snap_view.is_some() {
+                        let (x, y) = s.display_pos(Instant::now());
+                        if let Some(geo) = s.geo {
+                            put(&win, geo.scale, x, y);
+                        }
                     }
                 }
                 last_pos = None; // lúc nghỉ cửa sổ có thể bị nơi khác dời → đặt lại khi chạy tiếp
@@ -398,7 +410,8 @@ pub(crate) fn spawn(app: AppHandle) {
                 } else {
                     step_physics(&mut s, &b, now, dt, &mut ev);
                 }
-                (geo.scale, s.body.x, s.body.y, geo)
+                let (dx, dy) = s.display_pos(now);
+                (geo.scale, dx, dy, geo)
             };
 
             // Tơ kéo con trỏ: đặt con trỏ thật (ngoài khoá) theo vị trí tick này tính ra.

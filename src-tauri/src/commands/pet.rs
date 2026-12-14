@@ -174,6 +174,23 @@ pub fn drag_start(app: AppHandle, window: WebviewWindow, state: State<PetState>)
     emit_anim(&window, "idle"); // đang bị cầm thì đứng yên
 }
 
+/// Giao diện đo được độ dài MỘT vòng ảnh Dịch chuyển thật sự (ms) bằng bộ giải mã của trình duyệt; 0 = bỏ số đo.
+#[tauri::command]
+pub fn pet_set_tele_art_ms(state: State<PetState>, ms: u64) {
+    state.0.lock().unwrap().tele_art_override = (ms > 0).then_some(ms);
+}
+
+/// Giao diện đã vẽ xong ảnh bám tường/trần: dời cửa sổ về sát mép thật ngay (xem `Sim::display_pos`).
+#[tauri::command]
+pub fn pet_snap_ready(window: WebviewWindow, state: State<PetState>) {
+    let mut s = state.0.lock().unwrap();
+    if s.snap_view.take().is_some() && !s.dragging && s.body.settled {
+        if let Some(geo) = s.geo {
+            put(&window, geo.scale, s.body.x, s.body.y);
+        }
+    }
+}
+
 #[tauri::command]
 pub fn drag_end(window: WebviewWindow, state: State<PetState>) {
     {

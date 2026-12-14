@@ -421,7 +421,6 @@ fn edge_landings_use_real_surfaces() {
             carry: false,
             hover_until: t0,
             next_poll: t0,
-            hover_target: to,
             hover_pos: to,
             hovering: false,
         });
@@ -506,7 +505,6 @@ fn plan_to(s: &mut Sim, kind: TeleKind, to: (f64, f64), hops_left: u8, t0: Insta
         carry: false,
         hover_until: t0,
         next_poll: t0,
-        hover_target: to,
         hover_pos: to,
         hovering: false,
     });

@@ -84,8 +84,10 @@ pub(crate) struct Sim {
     pub(crate) teleport: Option<Teleport>,     // lần dịch chuyển đang diễn ra
     pub(crate) pad_held: Pad,                  // khe trong suốt của ảnh lúc bị cầm (xem `Pad`)
     pub(crate) pad_air: Pad,                   // khe trong suốt của ảnh lúc bị quăng / rơi
+    pub(crate) snap_view: Option<(Instant, f64, f64)>, // vừa dính tường/trần: (lúc dính, x, y cửa sổ trước khi snap) để hiển thị trượt mượt
     pub(crate) tele_art_ms: Option<u64>,       // độ dài một vòng ảnh Dịch chuyển của nhân vật (None = không có ảnh)
     pub(crate) tele_art_pending: bool,         // vừa bắt đầu dịch chuyển: runner cần hỏi lại độ dài ảnh
+    pub(crate) tele_art_override: Option<u64>, // độ dài một vòng ảnh Dịch chuyển do giao diện ĐO thật bằng trình duyệt (ưu tiên hơn số Rust tự tính)
     pub(crate) tele_flashes: Vec<Flash>,       // các chớp sáng còn sống
     pub(crate) ceiling_web_enabled: bool,
     pub(crate) ceiling_web_chance: u8,
@@ -210,8 +212,10 @@ impl Sim {
             teleport: None,
             pad_held: Pad::default(),
             pad_air: Pad::default(),
+            snap_view: None,
             tele_art_ms: None,
             tele_art_pending: false,
+            tele_art_override: None,
             tele_flashes: Vec::new(),
             ceiling_web_enabled: true,
             ceiling_web_chance: WEB_SWING_CHANCE_DEFAULT,
@@ -293,22 +297,33 @@ impl Sim {
         self.geo.map(|g| g.bounds(&self.insets))
     }
 
-    /// Vùng cho cửa sổ khi đang bị cầm: lấn ra ngoài màn hình để HÌNH nhân vật chạm sát mép hai bên và trần.
-    pub(crate) fn held_bounds(&self) -> Option<Bounds> {
-        self.bounds().map(|b| b.padded(self.pad_held))
-    }
-
-    /// Vùng cho cửa sổ khi bị quăng / rơi: như `held_bounds` nhưng theo ảnh Lăn.
-    pub(crate) fn air_bounds(&self) -> Option<Bounds> {
-        self.bounds().map(|b| b.padded(self.pad_air))
-    }
-
     /// Vừa dính vào tường / trần: đưa CỬA SỔ về sát mép thật (hình xoay chân về phía mép, nên cửa sổ phải sát mép).
-    pub(crate) fn snap_to_edges(&mut self) {
+    /// Toạ độ logic đổi ngay; cửa sổ thật được dời từ từ qua `display_pos` để không bị giật một cái.
+    pub(crate) fn snap_to_edges(&mut self, now: Instant) {
         if let Some(b) = self.bounds() {
-            self.body.x = self.body.x.clamp(b.min_x, b.max_x);
-            self.body.y = self.body.y.clamp(b.min_y, b.floor_y);
+            let (ox, oy) = (self.body.x, self.body.y);
+            self.body.x = ox.clamp(b.min_x, b.max_x);
+            self.body.y = oy.clamp(b.min_y, b.floor_y);
+            if (self.body.x - ox).abs() > 0.5 || (self.body.y - oy).abs() > 0.5 {
+                self.snap_view = Some((now, ox, oy));
+            }
         }
+    }
+
+    /// Vị trí để đặt cửa sổ pet. Ngay sau khi dính tường/trần, giữ cửa sổ ở chỗ cũ (ảnh Lăn đang hiện đúng chỗ) cho tới khi
+    /// giao diện báo đã vẽ xong ảnh bám (`pet_snap_ready`, xoá `snap_view`) rồi mới dời về sát mép thật; nếu giao diện
+    /// không báo thì tự dời sau `SNAP_HOLD_MAX_S`. Nhờ vậy không có khung hình nào ảnh Lăn nhảy vào trong hay thân xuyên qua tường.
+    pub(crate) fn display_pos(&mut self, now: Instant) -> (f64, f64) {
+        const SNAP_HOLD_MAX_S: f64 = 0.3;
+        let Some((at, fx, fy)) = self.snap_view else { return (self.body.x, self.body.y) };
+        if self.dragging
+            || !self.body.settled
+            || now.saturating_duration_since(at).as_secs_f64() >= SNAP_HOLD_MAX_S
+        {
+            self.snap_view = None;
+            return (self.body.x, self.body.y);
+        }
+        (fx, fy)
     }
 
     pub(crate) fn set_sprite_pads(&mut self, held: Pad, air: Pad) {

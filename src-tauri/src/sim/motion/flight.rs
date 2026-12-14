@@ -142,7 +142,7 @@ impl Sim {
     /// Ném mà chạm mặt (tường / trần / sàn): huỷ việc bay về và dính luôn vào mặt đó.
     fn stick_after_throw(&mut self, surface: Surface, now: Instant, ev: &mut TickEvents) {
         self.recall = None;
-        self.snap_to_edges(); // va chạm tính theo hình nhân vật (vùng nới); dính rồi thì cửa sổ sát mép thật
+        self.snap_to_edges(now); // va chạm tính theo hình nhân vật (vùng nới); dính rồi thì cửa sổ sát mép thật
         self.body.vx = 0.0;
         self.body.vy = 0.0;
         self.body.settled = true;

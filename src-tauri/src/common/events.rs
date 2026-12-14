@@ -77,13 +77,17 @@ pub(crate) fn emit_fly_pose(w: &WebviewWindow, pose: &FlyPose) {
 }
 
 /// Dịch chuyển: giao diện mờ/thu nhỏ nhân vật (`out`) rồi hiện lại (`in`) trong `ms` mili-giây.
-pub(crate) fn emit_teleport(w: &WebviewWindow, phase: &str, ms: u64) {
+/// `art_ms` = độ dài MỘT vòng ảnh Dịch chuyển (None = model không có ảnh): giao diện chỉ phát ảnh đúng chừng đó,
+/// phần thời gian còn lại của pha (chờ chớp sáng tắt, v.v.) không phát lại ảnh.
+pub(crate) fn emit_teleport(w: &WebviewWindow, phase: &str, ms: u64, art_ms: Option<u64>) {
     #[derive(serde::Serialize, Clone)]
+    #[serde(rename_all = "camelCase")]
     struct Payload<'a> {
         phase: &'a str,
         ms: u64,
+        art_ms: Option<u64>,
     }
-    let _ = w.emit("pet-teleport", Payload { phase, ms });
+    let _ = w.emit("pet-teleport", Payload { phase, ms, art_ms });
 }
 
 pub(crate) fn emit_flight_bump(w: &WebviewWindow, duration_ms: u64) {

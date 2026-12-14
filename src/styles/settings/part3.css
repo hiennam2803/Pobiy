@@ -9,8 +9,9 @@
 .settings .adv-toggle svg { transition: transform .2s cubic-bezier(.34, 1.6, .64, 1); }
 .settings .adv.open .adv-toggle svg { transform: rotate(90deg); }
 .settings .adv-toggle:hover { background: rgba(255, 172, 95, .18); }
-.settings .adv-body { padding: 2px 10px 0; margin-bottom: 0; }
-.settings .adv-body > .card { box-shadow: none; }
+/* Thẻ nâng cao xếp như các thẻ khác: lưới tự chia cột, thẻ lẻ thì chiếm trọn chiều ngang */
+.settings .adv-body { padding: 0; }
+.settings .adv-body > .card { margin: 0; }
 
 /* ===== Trang Nhân vật ===== */
 .settings .mtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 0 var(--gap); }

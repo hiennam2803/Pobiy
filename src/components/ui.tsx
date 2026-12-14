@@ -167,21 +167,9 @@ export function CardGrid({ children }: { children: ReactNode }) {
   return <div className="cgrid">{children}</div>;
 }
 
-/** Khối "Nâng cao" có thể mở rộng; chứa các tùy chọn ít dùng nhưng vẫn truy cập được. */
-export function Advanced({ children, label = "Nâng cao" }: { children: ReactNode; label?: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <section className={`adv${open ? " open" : ""}`}>
-      <button type="button" className="adv-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M9 6l6 6-6 6" />
-        </svg>
-        <b>{label}</b>
-        <span>{open ? "Thu gọn" : "Thông số chi tiết"}</span>
-      </button>
-      {open && <div className="cgrid adv-body">{children}</div>}
-    </section>
-  );
+/** Các tùy chọn nâng cao: luôn hiện sẵn ngoài trang (không còn ô thu gọn). */
+export function Advanced({ children }: { children: ReactNode }) {
+  return <div className="cgrid cgrid-cols adv-body">{children}</div>;
 }
 
 export function Note({ children }: { children: ReactNode }) {

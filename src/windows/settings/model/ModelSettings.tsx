@@ -441,12 +441,18 @@ function AddIdle({ onFile }: { onFile: (file: File) => void }) {
     );
 }
 
-/** Một nhóm trên trang: tiêu đề, mô tả ngắn một dòng rồi tới nội dung. */
+/** Một nhóm trên trang: tiêu đề (mô tả nằm trong dấu ? cạnh tiêu đề) rồi tới nội dung. */
 function Section({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
     return (
         <section className="msection">
-            <h2 className="group-title">{title}</h2>
-            {desc && <p className="group-desc">{desc}</p>}
+            <h2 className="group-title">
+                {title}
+                {desc && (
+                    <span className="row-q" title={desc} aria-label={desc} role="img" tabIndex={0}>
+                        ?
+                    </span>
+                )}
+            </h2>
             {children}
         </section>
     );

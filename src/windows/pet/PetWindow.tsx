@@ -67,6 +67,122 @@ function AnimPic(props: { model: ModelView; path: string | null; scale: number; 
   return <Pic src={assetUrl(path, model.rev)} percent={percentOf(model, scale)} alt={alt} tf={tfOf(model, lookKey)} />;
 }
 
+/** Các khung đã ghép đủ của một GIF (đã gộp disposal/delta) kèm thời lượng từng khung; dùng để đo và để phát ngược. */
+interface GifFrames {
+  frames: ImageBitmap[];
+  durs: number[]; // ms mỗi khung
+  totalMs: number;
+}
+const GIF_MAX_FRAMES = 300;
+const gifPromises = new Map<string, Promise<GifFrames | null>>();
+const gifResolved = new Map<string, GifFrames | null>();
+
+/**
+ * Giải mã GIF bằng ImageDecoder của WebView (đúng tốc độ trình duyệt phát). Cache theo URL, chỉ giữ GIF mới nhất.
+ * Trả `null` nếu WebView không có ImageDecoder, GIF quá nhiều khung hoặc lỗi (khi đó phát thường, không đảo được).
+ */
+function loadGifFrames(url: string): Promise<GifFrames | null> {
+  const cached = gifPromises.get(url);
+  if (cached) return cached;
+  for (const [u, p] of gifPromises) {
+    if (u === url) continue;
+    void p.then((g) => g?.frames.forEach((fr) => fr.close()));
+    gifPromises.delete(u);
+    gifResolved.delete(u);
+  }
+  const p = (async (): Promise<GifFrames | null> => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ID = (window as any).ImageDecoder;
+    if (!ID) return null;
+    try {
+      const res = await fetch(url);
+      const decoder = new ID({ data: await res.arrayBuffer(), type: "image/gif" });
+      await decoder.tracks.ready;
+      const n: number = decoder.tracks.selectedTrack.frameCount;
+      if (!(n > 0) || n > GIF_MAX_FRAMES) return null;
+      const frames: ImageBitmap[] = [];
+      const durs: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const { image } = await decoder.decode({ frameIndex: i });
+        frames.push(await createImageBitmap(image));
+        durs.push(Math.max(1, (image.duration ?? 0) / 1000));
+        image.close();
+      }
+      decoder.close();
+      const totalMs = Math.round(durs.reduce((a, b) => a + b, 0));
+      return totalMs > 0 ? { frames, durs, totalMs } : null;
+    } catch {
+      return null;
+    }
+  })();
+  gifPromises.set(url, p);
+  void p.then((g) => gifResolved.set(url, g));
+  return p;
+}
+
+/** Độ dài MỘT vòng GIF đúng như trình duyệt phát (ms); `null` nếu không đo được. */
+async function measureGifMs(url: string): Promise<number | null> {
+  return (await loadGifFrames(url))?.totalMs ?? null;
+}
+
+/**
+ * GIF phát NGƯỢC đúng một lần (khung cuối → khung đầu) trên canvas: dùng cho ảnh Dịch chuyển ở chỗ hiện ra.
+ * Không đảo được (WebView thiếu ImageDecoder…) thì phát GIF bình thường.
+ */
+function ReverseAnim(props: { src: string; percent: number; alt: string; tf?: string }) {
+  const { src, percent, alt, tf } = props;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [gif, setGif] = useState<GifFrames | null | undefined>(() => gifResolved.get(src));
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadGifFrames(src).then((g) => {
+      if (!cancelled) setGif(g);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!gif || !canvas) return;
+    const { frames, durs } = gif;
+    const n = frames.length;
+    canvas.width = frames[0].width;
+    canvas.height = frames[0].height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    // thời điểm bắt đầu của từng khung khi chạy ngược (j = 0 là khung cuối của GIF)
+    const starts: number[] = [];
+    let end = 0;
+    for (let k = n - 1; k >= 0; k--) {
+      starts.push(end);
+      end += durs[k];
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    let shown = -1;
+    const tick = () => {
+      const el = performance.now() - t0;
+      let j = 0;
+      while (j + 1 < n && starts[j + 1] <= el) j++;
+      if (j !== shown) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(frames[n - 1 - j], 0, 0);
+        shown = j;
+      }
+      if (el < end) raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [gif]);
+
+  const style = { width: `${percent}%`, height: `${percent}%`, transform: tf };
+  if (gif === null) return <img src={src} alt={alt} draggable={false} decoding="sync" style={style} />;
+  return <canvas ref={canvasRef} aria-label={alt} style={style} />;
+}
+
 /** Sau chừng này (ms), GIF lặp mãi (ngủ/buồn ngủ) được đóng băng thành 1 khung hình. */
 const FREEZE_MS = 6000;
 
@@ -259,7 +375,10 @@ export default function App() {
   // Chỉ lúc cất cánh / hạ cánh mới cho `rotate` chuyển từ từ (từ mặt đang bám sang góc bay và ngược lại)
   const [easing, setEasing] = useState(false);
   // Dịch chuyển: "out" = mờ đi/thu nhỏ ở điểm xuất phát, "in" = hiện lại ở điểm đến (ms = thời gian chuyển)
-  const [tele, setTele] = useState<{ phase: "out" | "in"; ms: number } | null>(null);
+  const [tele, setTele] = useState<{ phase: "out" | "in"; ms: number; artMs?: number | null } | null>(null);
+  // Ảnh Dịch chuyển đã phát xong đúng một vòng trong pha hiện tại (không phát lặp cho đủ thời gian của pha)
+  const [teleArtDone, setTeleArtDone] = useState(false);
+  const teleArtTimer = useRef<number | undefined>(undefined);
   const teleTimer = useRef<number | undefined>(undefined);
   const [teleSeq, setTeleSeq] = useState(0); // đổi mỗi pha để ảnh Dịch chuyển phát lại từ đầu
   const prevAnim = useRef<Anim>("idle");
@@ -268,6 +387,8 @@ export default function App() {
   const rotRef = useRef(0);
   const [model, setModel] = useState<ModelView | null>(null);
   const teleSprite = !!tele && !!model?.extra?.sk_teleport;
+  // Ảnh đang chạy, hoặc (pha "out") đã chạy xong và nhân vật còn ẩn chờ nhảy → không hiện ảnh đứng yên chen vào
+  const teleBusy = teleSprite && (!teleArtDone || tele?.phase === "out");
   // Buồn ngủ đã phát đủ vòng và chuyển sang ảnh ngủ (để hiện chữ Z z z giống lúc ngủ)
   const [drowsyAsleep, setDrowsyAsleep] = useState(false);
   const startP = useRef<Promise<unknown>>(Promise.resolve());
@@ -287,6 +408,22 @@ export default function App() {
   const startleRef = useRef<(ms: number) => void>(() => {});
   const modelRef = useRef<ModelView | null>(null);
   modelRef.current = model;
+  // Đo một vòng ảnh Dịch chuyển thật rồi báo Rust: pha mờ đi / hiện lại dài đúng một vòng, GIF không bị lặp 2-3 lần
+  const teleArtPath = model?.extra?.sk_teleport ?? null;
+  useEffect(() => {
+    if (!model || !teleArtPath) {
+      void invoke("pet_set_tele_art_ms", { ms: 0 }).catch(() => {});
+      return;
+    }
+    let cancelled = false;
+    void measureGifMs(assetUrl(teleArtPath, model.rev)).then((ms) => {
+      if (!cancelled) void invoke("pet_set_tele_art_ms", { ms: ms ?? 0 }).catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model?.id, model?.rev, teleArtPath]);
   const animRef = useRef<Anim>("idle");
   animRef.current = anim;
   const dizzySeq = useRef(0); // đánh số lượt chóng mặt sau khi lăn để bỏ lượt cũ
@@ -350,7 +487,11 @@ export default function App() {
         })
         .catch((e) => console.error("get_current_model lỗi", e));
     (async () => {
-      const u1 = await listen<Surface>("pet-surface", (e) => setSurface(e.payload));
+      const u1 = await listen<Surface>("pet-surface", (e) => {
+        setSurface(e.payload);
+        // đợi ảnh bám mới được vẽ xong (2 khung hình) rồi mới báo Rust dời cửa sổ về sát mép, để ảnh và cửa sổ đổi cùng lúc
+        requestAnimationFrame(() => requestAnimationFrame(() => void invoke("pet_snap_ready").catch(() => {})));
+      });
       const u2 = await listen<Anim>("pet-anim", (e) => {
         const seq = ++dizzySeq.current; // mọi sự kiện mới đều huỷ lượt chóng mặt đang chờ
         // Lăn xong (Rust báo idle): phát Chóng mặt đúng một vòng rồi mới về idle.
@@ -380,10 +521,16 @@ export default function App() {
         setAnim(draggingRef.current && e.payload === "idle" ? heldAnim() : e.payload);
       });
       // Cài đặt đổi model/thông số → cập nhật ngay, không cần khởi động lại
-      const uTele = await listen<{ phase: "out" | "in"; ms: number }>("pet-teleport", (e) => {
+      const uTele = await listen<{ phase: "out" | "in"; ms: number; artMs?: number | null }>("pet-teleport", (e) => {
         window.clearTimeout(teleTimer.current);
+        window.clearTimeout(teleArtTimer.current);
         setTele(e.payload);
         setTeleSeq((n) => n + 1);
+        // GIF lặp vô tận theo mặc định: đủ một vòng thì gỡ ảnh, không để nó phát lại khi pha còn dài hơn ảnh
+        setTeleArtDone(false);
+        if (e.payload.artMs) {
+          teleArtTimer.current = window.setTimeout(() => setTeleArtDone(true), e.payload.artMs);
+        }
         // hiện xong thì bỏ trạng thái; "out" mà không có "in" theo sau (bị huỷ giữa chừng) thì tự hiện lại
         teleTimer.current = window.setTimeout(() => setTele(null), e.payload.ms + (e.payload.phase === "out" ? 500 : 60));
       });
@@ -580,23 +727,33 @@ export default function App() {
           scale: `${anim === "fly" ? facingFlip(model, fly.dir) : anim === "swing" ? facingFlip(model, swingFacing(model, swingDir)) : facingFlip(model, facing)} 1`,
         }}
       >
-        {model && anim === "idle" && !teleSprite && !reaction && greeting && (
+        {model && anim === "idle" && !teleBusy && !reaction && greeting && (
           // chào khi mở app / quay lại: một vòng GIF rồi về PNG
           <Pic src={greeting.url} percent={percentOf(model, greeting.scale)} alt="POBIY chào" tf={tfOf(model, greeting.key)} />
         )}
-        {model && anim === "idle" && teleSprite && (
-          // dịch chuyển: dùng ảnh Dịch chuyển (sk_teleport) trong lúc mờ đi / hiện lại
-          <AnimPic
-            key={teleSeq}
-            model={model}
-            path={model.extra?.sk_teleport ?? null}
-            scale={model.extraScales?.sk_teleport ?? 1}
-            alt="POBIY dịch chuyển"
-            lookKey="sk_teleport"
-          />
+        {model && anim === "idle" && teleSprite && !teleArtDone && (
+          // dịch chuyển: ảnh Dịch chuyển (sk_teleport) phát xuôi một lần ở chỗ biến mất, rồi PHÁT NGƯỢC một lần ở chỗ hiện ra
+          tele?.phase === "in" && model.extra?.sk_teleport ? (
+            <ReverseAnim
+              key={teleSeq}
+              src={assetUrl(model.extra.sk_teleport, model.rev)}
+              percent={percentOf(model, model.extraScales?.sk_teleport ?? 1)}
+              alt="POBIY dịch chuyển"
+              tf={tfOf(model, "sk_teleport")}
+            />
+          ) : (
+            <AnimPic
+              key={teleSeq}
+              model={model}
+              path={model.extra?.sk_teleport ?? null}
+              scale={model.extraScales?.sk_teleport ?? 1}
+              alt="POBIY dịch chuyển"
+              lookKey="sk_teleport"
+            />
+          )
         )}
-        {model && anim === "idle" && !teleSprite && !reaction && !greeting && <IdleSprite model={model} />}
-        {model && anim === "idle" && !teleSprite && reaction && (
+        {model && anim === "idle" && !teleBusy && !reaction && !greeting && <IdleSprite model={model} />}
+        {model && anim === "idle" && !teleBusy && reaction && (
           // phản ứng khi bị bấm / giật mình: đúng một vòng GIF; vẫn xoay theo mặt đang bám
           <Pic
             src={reaction.url}

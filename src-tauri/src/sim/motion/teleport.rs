@@ -94,7 +94,6 @@ impl Sim {
             carry: false,
             hover_until: now,
             next_poll: now,
-            hover_target: to,
             hover_pos: to,
             hovering: false,
         });
@@ -160,7 +159,7 @@ impl Sim {
 }
 
 /// Một tick của lần dịch chuyển đang diễn ra (đã `take` khỏi `Sim`; chưa xong thì đặt lại).
-pub(crate) fn step_teleport(s: &mut Sim, mut t: Teleport, now: Instant, dt: f64, ev: &mut TickEvents) {
+pub(crate) fn step_teleport(s: &mut Sim, mut t: Teleport, now: Instant, _dt: f64, ev: &mut TickEvents) {
     let ms_since = |since: Instant| now.saturating_duration_since(since).as_millis() as u64;
     s.active = true;
     match t.stage {

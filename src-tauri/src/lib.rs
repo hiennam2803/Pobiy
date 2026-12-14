@@ -54,6 +54,8 @@ pub fn run() {
             commands::pet::pet_ready,
             commands::pet::drag_start,
             commands::pet::drag_end,
+            commands::pet::pet_snap_ready,
+            commands::pet::pet_set_tele_art_ms,
             commands::settings::get_settings,
             commands::settings::set_mode,
             commands::settings::set_insets,

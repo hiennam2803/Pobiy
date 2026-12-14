@@ -72,8 +72,7 @@ pub(crate) struct Teleport {
     pub(crate) carry: bool,
     pub(crate) hover_until: Instant,
     pub(crate) next_poll: Instant,
-    pub(crate) hover_target: (f64, f64),
-    /// Vị trí lơ lửng đang trượt dần tới `hover_target` (cộng thêm dao động nhẹ khi hiển thị).
+    /// Vị trí lơ lửng hiện tại (cộng thêm dao động nhẹ khi hiển thị).
     pub(crate) hover_pos: (f64, f64),
     /// Đã tới con trỏ và đang trong thời gian lơ lửng (kiểu `ToCursor`); các lần cập nhật vị trí sau đó cũng là dịch chuyển.
     pub(crate) hovering: bool,
