@@ -23,6 +23,9 @@ fn old_settings_file_gets_new_defaults() {
     assert_eq!(MINIMIZE_CHANCE_DEFAULT, 5, "mặc định 5%");
     let empty: Saved = serde_json::from_str("{}").unwrap();
     assert!(empty.greet_enabled);
+    assert_eq!(empty.size, 50.0);
+    assert!(matches!(empty.activity_level, ActivityLevel::Normal));
+    assert_eq!(empty.skill, SpecialSkill::None);
     assert_eq!(empty.fly_arc_chance, FLY_ARC_CHANCE_DEFAULT);
     assert_eq!(empty.fly_sine_chance, FLY_SINE_CHANCE_DEFAULT);
     assert_eq!(empty.fly_circle_chance, FLY_CIRCLE_CHANCE_DEFAULT);

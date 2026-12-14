@@ -15,6 +15,39 @@ fn tiny_gif(delays: &[u16]) -> Vec<u8> {
     b
 }
 
+#[test]
+fn default_model_seeds_requested_artwork_into_each_slot() {
+    let root = temp_root("default_art");
+    let store = ModelStore::load(root.clone(), 42);
+    let dir = store.model_dir(DEFAULT_MODEL_ID);
+    let mut expected = vec![
+        (Slot::IdlePng, SEED_IDLE_PNG),
+        (Slot::Walk, SEED_WALK),
+        (Slot::Roll, SEED_ROLL),
+        (Slot::Puzzled, SEED_PUZZLED),
+        (Slot::Angry, SEED_ANGRY),
+        (Slot::Drowsy, SEED_DROWSY),
+        (Slot::Sleep, SEED_SLEEP),
+        (Slot::Extra(ExtraSlot::Wave), SEED_WAVE),
+        (Slot::Extra(ExtraSlot::Jump), SEED_JUMP),
+        (Slot::Extra(ExtraSlot::Dizzy), SEED_DIZZY),
+        (Slot::Extra(ExtraSlot::SkillSwing), SEED_SK_SWING),
+        (Slot::Extra(ExtraSlot::SkillTeleport), SEED_SK_TELEPORT),
+        (Slot::Extra(ExtraSlot::SkillFly), SEED_SK_FLY),
+        (Slot::Extra(ExtraSlot::Wake), SEED_WAKE),
+    ];
+    expected.extend(SEED_IDLE_GIFS.iter().enumerate().map(|(index, bytes)| {
+        (Slot::IdleGif(index as u32 + 1), *bytes)
+    }));
+    expected.push((Slot::Scare, SEED_SCARE));
+
+    for (slot, bytes) in expected {
+        assert_eq!(fs::read(dir.join(slot.file_name())).unwrap().as_slice(), bytes, "{slot:?}");
+    }
+
+    let _ = fs::remove_dir_all(&root);
+}
+
 fn temp_root(tag: &str) -> PathBuf {
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     std::env::temp_dir().join(format!("pobiy_test_{tag}_{nanos}"))
@@ -33,6 +66,7 @@ fn detects_png_and_gif_by_magic_bytes() {
 fn upload_validation_reports_clear_errors() {
     assert!(validate_upload(Slot::IdlePng, SEED_IDLE_PNG).is_ok());
     assert!(validate_upload(Slot::Walk, SEED_WALK).is_ok());
+    assert!(validate_upload(Slot::IdleGif(1), SEED_IDLE_GIF).is_ok());
     assert!(validate_upload(Slot::IdleGif(2), SEED_IDLE_GIF).is_ok());
 
     let e = validate_upload(Slot::IdlePng, SEED_WALK).unwrap_err();
@@ -153,8 +187,16 @@ fn store_lifecycle() {
     assert_eq!(st.current, Some(1));
     let f = st.scan(1);
     assert!(f.has_png && f.has_walk && f.has_roll && f.has_puzzled && f.has_angry);
-    assert_eq!(f.idle_count, 1);
-    assert_eq!(st.models[0].idle_gif_scales.len(), 1);
+    assert_eq!(f.idle_count, 8);
+    assert!(f.has_drowsy && f.has_sleep);
+    assert_eq!(st.models[0].idle_gif_scales, DEFAULT_MODEL_IDLE_GIF_SCALES.to_vec());
+    assert_eq!(st.models[0].scale_puzzled, 1.07);
+    assert_eq!(st.models[0].scale_scare, 1.05);
+    assert_eq!(st.models[0].extra_scale(ExtraSlot::Jump), 1.35);
+    assert_eq!(st.models[0].extra_scale(ExtraSlot::SkillFly), 1.25);
+    assert_eq!(st.models[0].extra_scale(ExtraSlot::Wake), 1.15);
+    assert_eq!(st.models[0].extra_scale(ExtraSlot::Wave), 1.08);
+    assert_eq!(st.models[0].walk_style, WalkStyle::Side);
     assert!(st.delete_model(1).is_err());
 
     // model mới chưa có PNG → không hợp lệ, không được chọn
@@ -238,6 +280,14 @@ fn cannot_remove_last_valid_png() {
 fn window_side_follows_largest_scale() {
     let root = temp_root("side");
     let mut st = ModelStore::load(root.clone(), 3);
+    for extra in ExtraSlot::ALL {
+        st.remove_file(1, Slot::Extra(extra)).unwrap();
+    }
+    for index in (2..=8).rev() {
+        st.remove_file(1, Slot::IdleGif(index)).unwrap();
+    }
+    st.remove_file(1, Slot::Puzzled).unwrap();
+    st.remove_file(1, Slot::Scare).unwrap();
     assert_eq!(st.window_side(40.0), 40.0);
 
     let mut c = st.models[0].clone();
@@ -280,12 +330,12 @@ fn view_reports_paths_and_ratio() {
     assert_eq!(v.models.len(), 1);
     let m = &v.models[0];
     assert!(m.valid && m.is_current && !m.deletable);
-    assert_eq!(m.window_ratio, 1.0);
+    assert_eq!(m.window_ratio, 1.35);
     assert!(m.idle_png.as_deref().unwrap().ends_with("idle.png"));
-    assert_eq!(m.idle_gifs.len(), 1);
+    assert_eq!(m.idle_gifs.len(), 8);
     let json = serde_json::to_value(&v).unwrap();
     assert_eq!(json["models"][0]["scaleWalk"], 1.0);
-    assert_eq!(json["models"][0]["windowRatio"], 1.0);
+    assert_eq!(json["models"][0]["windowRatio"], 1.35);
     assert_eq!(json["current"], 1);
     let _ = fs::remove_dir_all(&root);
 }
@@ -324,6 +374,9 @@ fn wake_is_not_a_greeting_and_is_picked_only_when_present() {
     assert!(!ExtraSlot::GREET.contains(&ExtraSlot::Wake));
     let root = temp_root("wake");
     let mut st = ModelStore::load(root.clone(), 12);
+    for extra in [ExtraSlot::Wake, ExtraSlot::Wave, ExtraSlot::Jump] {
+        st.remove_file(1, Slot::Extra(extra)).unwrap();
+    }
     assert!(st.wake_pick().is_none());
     st.import(1, Slot::Extra(ExtraSlot::Wake), &tiny_gif(&[50, 50])).unwrap();
     let a = st.wake_pick().unwrap();
@@ -361,6 +414,14 @@ fn leftover_files_of_removed_actions_are_ignored() {
     let root = temp_root("leftover");
     let mut st = ModelStore::load(root.clone(), 5);
     let dir = st.model_dir(1);
+    for extra in ExtraSlot::ALL {
+        st.remove_file(1, Slot::Extra(extra)).unwrap();
+    }
+    for index in (2..=8).rev() {
+        st.remove_file(1, Slot::IdleGif(index)).unwrap();
+    }
+    st.remove_file(1, Slot::Puzzled).unwrap();
+    st.remove_file(1, Slot::Scare).unwrap();
     for name in ["eat", "drink", "scratch", "stretch"] {
         fs::write(dir.join(format!("{name}.gif")), tiny_gif(&[50])).unwrap();
     }
@@ -382,18 +443,22 @@ fn leftover_files_of_removed_actions_are_ignored() {
 fn extra_actions_via_store() {
     let root = temp_root("extra");
     let mut st = ModelStore::load(root.clone(), 77);
+    for extra in ExtraSlot::ALL {
+        st.remove_file(1, Slot::Extra(extra)).unwrap();
+    }
 
     // Model chưa có ảnh bổ sung: view có map rỗng, không có lời chào
     let v = st.view(40.0);
     assert!(v.models[0].extra.is_empty());
     let json = serde_json::to_value(&v).unwrap();
     assert!(json["models"][0]["extra"].as_object().unwrap().is_empty());
-    assert!(json["models"][0]["extraScales"].as_object().unwrap().is_empty());
+    assert_eq!(json["models"][0]["extraScales"]["jump"], 1.35);
     assert!(st.greet_pick().is_none());
 
     // Chóng mặt: nhận GIF, từ chối PNG, hiện trong view dưới khóa "dizzy"
     st.import(1, Slot::Extra(ExtraSlot::Dizzy), &tiny_gif(&[50, 50])).unwrap();
-    assert!(st.import(1, Slot::Extra(ExtraSlot::Dizzy), SEED_IDLE_PNG).is_err());
+    assert!(st.import(1, Slot::Extra(ExtraSlot::Dizzy), SEED_IDLE_PNG).is_ok());
+    st.import(1, Slot::Extra(ExtraSlot::Dizzy), &tiny_gif(&[50, 50])).unwrap();
     assert!(st.view(40.0).models[0].extra["dizzy"].ends_with("dizzy.gif"));
 
     // Chào chỉ dùng wave/jump (chóng mặt không tính)
@@ -403,12 +468,13 @@ fn extra_actions_via_store() {
     assert_eq!((g.extra.as_deref(), g.duration_ms), (Some("jump"), 200));
 
     // Scale của ảnh bổ sung chỉ nới cửa sổ khi ảnh có thật
+    let baseline = st.window_side(40.0);
     let mut c = st.models[0].clone();
     c.extra_scales.insert("dizzy".into(), 2.0);
     st.update(c).unwrap();
     assert_eq!(st.window_side(40.0), 80.0);
     st.remove_file(1, Slot::Extra(ExtraSlot::Dizzy)).unwrap();
-    assert_eq!(st.window_side(40.0), 40.0);
+    assert_eq!(st.window_side(40.0), baseline);
     assert!(st.view(40.0).models[0].extra.get("dizzy").is_none());
     let _ = fs::remove_dir_all(&root);
 }
@@ -546,19 +612,21 @@ fn swing_anchor_offset_is_clamped() {
 fn swing_anchor_is_scaled_by_the_visible_image_and_follows_the_style() {
     let root = temp_root("swing_anchor");
     let mut st = ModelStore::load(root.clone(), 5);
-    // chưa chỉnh gì: không dời, chính diện
-    assert_eq!(st.swing_anchor(), WebAnchor::default());
+    // model mặc định là mặt bên; neo mặc định vẫn ở chỗ cũ.
+    let default_anchor = st.swing_anchor();
+    assert_eq!((default_anchor.x, default_anchor.y), (0.0, 0.0));
+    assert!(default_anchor.forward);
 
     st.models[0].swing_anchor_x = 50.0;
     st.models[0].swing_anchor_y = -20.0;
     let a = st.swing_anchor();
     assert!(a.x > 0.0 && a.x <= 0.5, "{a:?}");
     assert!((a.y / a.x + 0.4).abs() < 1e-9, "tỉ lệ X:Y giữ nguyên sau khi nhân cỡ ảnh: {a:?}");
-    assert!(!a.forward);
+    assert!(a.forward);
 
-    // góc nhìn dùng chung: chọn "mặt bên" (cùng thiết lập với đi bộ) thì dời ngang theo hướng nhìn
-    st.models[0].walk_style = WalkStyle::Side;
-    assert!(st.swing_anchor().forward);
+    // Chính diện không dời neo theo hướng nhìn.
+    st.models[0].walk_style = WalkStyle::Front;
+    assert!(!st.swing_anchor().forward);
     let _ = fs::remove_dir_all(root);
 }
 #[test]

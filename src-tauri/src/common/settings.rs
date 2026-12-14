@@ -17,7 +17,7 @@ pub(crate) enum ActivityLevel {
 
 impl Default for ActivityLevel {
     fn default() -> Self {
-        Self::High
+        Self::Normal
     }
 }
 
@@ -193,7 +193,7 @@ impl Default for Saved {
             size: SIZE_DEFAULT,
             wander: true,
             skill: SpecialSkill::default(),
-            activity_level: ActivityLevel::High,
+            activity_level: ActivityLevel::Normal,
             web_swing_enabled: true,
             web_swing_chance: WEB_SWING_CHANCE_DEFAULT,
             fly_chance: FLY_CHANCE_DEFAULT,

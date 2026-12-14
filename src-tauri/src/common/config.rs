@@ -30,7 +30,7 @@ pub(crate) const INSET_MIN: f64 = -400.0; // cho phép nới vùng ra ngoài mà
 pub(crate) const INSET_MAX: f64 = 1500.0;
 pub(crate) const SIZE_MIN: f64 = 24.0;
 pub(crate) const SIZE_MAX: f64 = 200.0;
-pub(crate) const SIZE_DEFAULT: f64 = 40.0;
+pub(crate) const SIZE_DEFAULT: f64 = 50.0;
 
 // --- Hành vi đi lại ---
 pub(crate) const REST_MIN_S: f64 = 2.0; // nghỉ giữa các lần đi (giây)

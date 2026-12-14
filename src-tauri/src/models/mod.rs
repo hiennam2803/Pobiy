@@ -3,7 +3,7 @@
 //! Mỗi model gồm (CHỈ PNG và GIF):
 //! `idle.png` (bắt buộc), `idle_1.gif`, `idle_2.gif`... (động tác đứng yên, đánh số liên tục),
 //! `walk.gif`, `roll.gif`, `puzzled.gif`, `angry.gif`, `scare.gif`, `drowsy.gif`, `sleep.gif`,
-//! và 3 ảnh bổ sung `wave/jump/dizzy.gif` (map `extra`, đều tùy chọn).
+//! và 7 ảnh bổ sung `wave/jump/dizzy/sk_swing/sk_teleport/sk_fly/wake.gif` (map `extra`).
 //! Module này không đụng tới cửa sổ; chỉ `init` dùng `AppHandle` để tìm thư mục cấu hình.
 //!
 //! - `files`  loại file, ô ảnh (`Slot`), kiểm tra file thả vào, thời lượng GIF
@@ -48,18 +48,38 @@ pub(crate) const WINDOW_SIDE_MAX: f64 = 1000.0;
 pub(crate) const NAME_MAX_CHARS: usize = 40;
 /// model_1 = POBIY mặc định: sửa được, không xóa được.
 pub(crate) const DEFAULT_MODEL_ID: u32 = 1;
-/// Cỡ mặc định của `puzzled.gif` đi kèm model_1 (107%): ảnh gốc nhỏ hơn các ảnh khác nên cần nới thêm.
+/// Cỡ mặc định của ảnh ngạc nhiên (`puzzled.gif`) đi kèm model_1.
 pub(crate) const PUZZLED_DEFAULT_SCALE: f64 = 1.07;
+const DEFAULT_MODEL_IDLE_GIF_SCALES: [f64; 8] = [1.0, 1.0, 1.04, 1.0, 1.0, 1.15, 1.0, 1.0];
 
 // Dữ liệu mặc định của model_1 (đóng gói sẵn trong file chạy, chép ra đĩa lần đầu).
-const SEED_IDLE_PNG: &[u8] = include_bytes!("../../../public/idle.png");
-const SEED_IDLE_GIF: &[u8] = include_bytes!("../../../public/idle.gif");
+const SEED_IDLE_PNG: &[u8] = include_bytes!("../../../public/model.png");
+const SEED_IDLE_GIFS: [&[u8]; 8] = [
+    include_bytes!("../../../public/blinkeyes.gif"),
+    include_bytes!("../../../public/lookaround.gif"),
+    include_bytes!("../../../public/sneeze.gif"),
+    include_bytes!("../../../public/buzzled.gif"),
+    include_bytes!("../../../public/sleepy.gif"),
+    include_bytes!("../../../public/wakeup.gif"),
+    include_bytes!("../../../public/babble.gif"),
+    include_bytes!("../../../public/hello.gif"),
+];
+#[cfg(test)]
+const SEED_IDLE_GIF: &[u8] = SEED_IDLE_GIFS[0];
 const SEED_WALK: &[u8] = include_bytes!("../../../public/walk.gif");
 const SEED_ROLL: &[u8] = include_bytes!("../../../public/roll.gif");
-const SEED_PUZZLED: &[u8] = include_bytes!("../../../public/puzzled.gif");
+const SEED_PUZZLED: &[u8] = include_bytes!("../../../public/surprise.gif");
 const SEED_ANGRY: &[u8] = include_bytes!("../../../public/angry.gif");
-#[cfg(has_scare_seed)]
 const SEED_SCARE: &[u8] = include_bytes!("../../../public/scare.gif");
+const SEED_DROWSY: &[u8] = include_bytes!("../../../public/sleepy.gif");
+const SEED_SLEEP: &[u8] = include_bytes!("../../../public/sleeping.gif");
+const SEED_WAVE: &[u8] = include_bytes!("../../../public/hello.gif");
+const SEED_JUMP: &[u8] = include_bytes!("../../../public/exult.gif");
+const SEED_DIZZY: &[u8] = include_bytes!("../../../public/dizzy.gif");
+const SEED_SK_SWING: &[u8] = include_bytes!("../../../public/climb.gif");
+const SEED_SK_TELEPORT: &[u8] = include_bytes!("../../../public/teleport.gif");
+const SEED_SK_FLY: &[u8] = include_bytes!("../../../public/fly.gif");
+const SEED_WAKE: &[u8] = include_bytes!("../../../public/wakeup.gif");
 
 // ---------------- Cấu hình model (models.json) ----------------
 #[derive(Clone, Serialize, Deserialize)]
@@ -89,7 +109,7 @@ pub struct ModelConfig {
     pub(crate) web_thickness: f64,
     pub(crate) web_opacity: f64,
     pub(crate) web_shape: WebShape,
-    /// Scale riêng của 3 ảnh bổ sung, khóa = `ExtraSlot::key()` ("wave", "jump", "dizzy").
+    /// Scale riêng của các ảnh bổ sung, khóa = `ExtraSlot::key()`.
     /// Khóa của ảnh đã bỏ ("eat"...) trong file cũ sẽ bị loại khi `sanitize`.
     /// Thưa: khóa thiếu = 100%. File `models.json` cũ không có trường này vẫn đọc được.
     #[serde(default)]
@@ -193,6 +213,21 @@ fn look_key_valid(key: &str, idle_count: usize) -> bool {
             .strip_prefix("idle_")
             .and_then(|n| n.parse::<usize>().ok())
             .is_some_and(|n| (1..=idle_count).contains(&n))
+}
+
+fn default_model_config() -> ModelConfig {
+    let mut config = ModelConfig::new(DEFAULT_MODEL_ID, "POBIY");
+    config.scale_puzzled = PUZZLED_DEFAULT_SCALE;
+    config.scale_scare = 1.05;
+    config.idle_gif_scales = DEFAULT_MODEL_IDLE_GIF_SCALES.to_vec();
+    config.walk_style = WalkStyle::Side;
+    config.extra_scales.extend([
+        ("jump".to_string(), 1.35),
+        ("sk_fly".to_string(), 1.25),
+        ("wake".to_string(), 1.15),
+        ("wave".to_string(), 1.08),
+    ]);
+    config
 }
 
 impl Default for ModelConfig {
@@ -520,12 +555,9 @@ impl ModelStore {
             }
         }
         if !store.models.iter().any(|m| m.id == DEFAULT_MODEL_ID) {
-            store.models.insert(0, ModelConfig::new(DEFAULT_MODEL_ID, "POBIY"));
+            store.models.insert(0, default_model_config());
             store.seed_default_files();
         }
-        #[cfg(has_scare_seed)]
-        store.seed_scare_once();
-        store.seed_puzzled_scale_once();
         for i in 0..store.models.len() {
             let count = store.scan(store.models[i].id).idle_count;
             store.models[i].sanitize(count);
@@ -571,16 +603,25 @@ impl ModelStore {
         if fs::create_dir_all(&dir).is_err() {
             return;
         }
-        #[allow(unused_mut)]
         let mut seeds: Vec<(Slot, &[u8])> = vec![
             (Slot::IdlePng, SEED_IDLE_PNG),
-            (Slot::IdleGif(1), SEED_IDLE_GIF),
             (Slot::Walk, SEED_WALK),
             (Slot::Roll, SEED_ROLL),
             (Slot::Puzzled, SEED_PUZZLED),
             (Slot::Angry, SEED_ANGRY),
+            (Slot::Drowsy, SEED_DROWSY),
+            (Slot::Sleep, SEED_SLEEP),
+            (Slot::Extra(ExtraSlot::Wave), SEED_WAVE),
+            (Slot::Extra(ExtraSlot::Jump), SEED_JUMP),
+            (Slot::Extra(ExtraSlot::Dizzy), SEED_DIZZY),
+            (Slot::Extra(ExtraSlot::SkillSwing), SEED_SK_SWING),
+            (Slot::Extra(ExtraSlot::SkillTeleport), SEED_SK_TELEPORT),
+            (Slot::Extra(ExtraSlot::SkillFly), SEED_SK_FLY),
+            (Slot::Extra(ExtraSlot::Wake), SEED_WAKE),
         ];
-        #[cfg(has_scare_seed)]
+        seeds.extend(SEED_IDLE_GIFS.iter().enumerate().map(|(index, bytes)| {
+            (Slot::IdleGif(index as u32 + 1), *bytes)
+        }));
         seeds.push((Slot::Scare, SEED_SCARE)); // file thiếu thì được chép bổ sung cả ở bản đã cài
         for (slot, bytes) in seeds {
             let p = dir.join(slot.file_name());
@@ -588,39 +629,6 @@ impl ModelStore {
                 let _ = fs::write(p, bytes);
             }
         }
-    }
-
-    /// Đặt cỡ Ngạc nhiên của model_1 về `PUZZLED_DEFAULT_SCALE` ĐÚNG MỘT LẦN (đánh dấu bằng file
-    /// `.puzzled_scale_seeded`), cho cả cài mới lẫn bản đã cài. Chỉ đổi khi đang là 100% (chưa ai chỉnh);
-    /// sau đó người dùng chỉnh lại về 100% thì không bị đặt lại.
-    fn seed_puzzled_scale_once(&mut self) {
-        let marker = self.root.join(".puzzled_scale_seeded");
-        if marker.is_file() {
-            return;
-        }
-        if let Some(m) = self.models.iter_mut().find(|m| m.id == DEFAULT_MODEL_ID) {
-            if (m.scale_puzzled - 1.0).abs() < f64::EPSILON {
-                m.scale_puzzled = PUZZLED_DEFAULT_SCALE;
-            }
-        }
-        let _ = fs::write(marker, b"1");
-    }
-
-    /// Bản đã cài từ trước đã có model_1 nên `seed_default_files` không chạy lại → chưa có
-    /// `scare.gif`. Chép bổ sung ĐÚNG MỘT LẦN (đánh dấu bằng file `.scare_seeded`) để nếu người dùng
-    /// xóa scare.gif trong Cài đặt thì lần mở sau không bị chép lại.
-    #[cfg(has_scare_seed)]
-    fn seed_scare_once(&self) {
-        let marker = self.root.join(".scare_seeded");
-        if marker.is_file() {
-            return;
-        }
-        let dir = self.model_dir(DEFAULT_MODEL_ID);
-        let target = dir.join(Slot::Scare.file_name());
-        if dir.is_dir() && !target.is_file() {
-            let _ = fs::write(&target, SEED_SCARE);
-        }
-        let _ = fs::write(marker, b"1");
     }
 
     fn scan(&self, id: u32) -> ModelFiles {
@@ -785,7 +793,12 @@ impl ModelStore {
         if let Slot::IdleGif(k) = slot {
             if let Some(c) = self.models.iter_mut().find(|m| m.id == id) {
                 if k as usize > c.idle_gif_scales.len() {
-                    c.idle_gif_scales.push(1.0);
+                    let scale = if id == DEFAULT_MODEL_ID {
+                        DEFAULT_MODEL_IDLE_GIF_SCALES.get(k as usize - 1).copied().unwrap_or(1.0)
+                    } else {
+                        1.0
+                    };
+                    c.idle_gif_scales.push(scale);
                 }
             }
         }

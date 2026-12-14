@@ -28,15 +28,15 @@ Thoát app khi dev: nhấn `Ctrl+C` ở terminal (cửa sổ pet không có nút
 
 Mở **Cài đặt → Nhân vật** (chuột trái vào icon tray) rồi kéo-thả ảnh vào từng ô; xem mục 9.
 
-`public/idle.png`, `idle.gif`, `walk.gif`, `roll.gif`, `puzzled.gif`, `angry.gif` chỉ là **dữ liệu mặc định của `model_1`** (POBIY): lần chạy đầu chúng được đóng gói vào file chạy rồi chép ra thư mục cấu hình. Muốn đổi nhân vật mặc định ngay từ bản build, thay các file này trước khi build; còn người chơi thì tự đổi trong Cài đặt. Ảnh bị ép vào khung vuông và căn đáy – giữa nên chân luôn chạm sàn.
+Các ảnh trong `public/` là **dữ liệu mặc định của `model_1`** (POBIY): lần chạy đầu chúng được đóng gói vào file chạy rồi chép vào các ô ảnh model. `model.png` là ảnh đứng yên; tám GIF `blinkeyes`, `lookaround`, `sneeze`, `buzzled`, `sleepy`, `wakeup`, `babble`, `hello` lần lượt là các động tác đứng yên (`hello.gif` cũng dùng để chào); `surprise`, `exult`, `climb`, `teleport`, `fly` lần lượt dùng cho ngạc nhiên, nhảy, đu dây, dịch chuyển và bay. Muốn đổi nhân vật mặc định ngay từ bản build, thay ảnh tương ứng trước khi build; người chơi cũng có thể tự đổi trong Cài đặt.
 
 ## 4. Chỉnh thông số
 
-| Thông số | File |
-|---|---|
-| `gravity`, `bounce`, `surface_mode` (`Bounce`/`Stick`)... | `src-tauri/src/sim/physics.rs` (`Config::default`) |
-| `FOOT_OFFSET`, `START_Y_MARGIN`, lực ném, tần số mô phỏng, `CEILING_DROP_*` | `src-tauri/src/common/config.rs` |
-| Cấu hình cửa sổ (transparent, always on top, skip taskbar) | `src-tauri/tauri.conf.json` |
+| Thông số                                                                              | File                                                   |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `gravity`, `bounce`, `surface_mode` (`Bounce`/`Stick`)...                     | `src-tauri/src/sim/physics.rs` (`Config::default`) |
+| `FOOT_OFFSET`, `START_Y_MARGIN`, lực ném, tần số mô phỏng, `CEILING_DROP_*` | `src-tauri/src/common/config.rs`                     |
+| Cấu hình cửa sổ (transparent, always on top, skip taskbar)                          | `src-tauri/tauri.conf.json`                          |
 
 ## 5. Test physics
 
@@ -102,7 +102,7 @@ src/
     settingsTypes.ts # kiểu dữ liệu của trang Cài đặt
   styles/            # pet.css (nền transparent, pet) + settings.css (cửa sổ cài đặt)
   assets/            # pobiycolor.png, pobiygray.png
-public/              # idle.png, idle.gif, walk.gif, roll.gif, puzzled.gif, angry.gif = dữ liệu mặc định của model_1
+public/              # ảnh nguồn của model_1 mặc định (model.png, các GIF hoạt ảnh và ảnh kỹ năng)
 src-tauri/tauri.conf.json, capabilities/default.json
 ```
 
@@ -115,8 +115,8 @@ src-tauri/tauri.conf.json, capabilities/default.json
 - Vòng lặp tự dừng khi nhân vật đứng yên nên CPU khi idle gần như chỉ còn GIF.
 - **FPS** (Cài đặt → Hệ thống → Hiệu năng): FPS của nhện (10–144, mặc định 60) và FPS vẽ tơ (10–144, mặc định 60), lưu trong `settings.json` (`pet_fps`, `web_fps`).
 - Bắn tơ từ sàn lên trần: điểm neo ở bất cứ đâu trên trần nhưng lệch ngang tối đa 0,6 × khoảng cách dọc từ pet lên trần (`CEILING_EDGE_MAX_DX_RATIO` trong `config.rs`) để dây không kéo pet xuống dưới sàn.
-- **Bấm vào nhện** (không kéo): ngạc nhiên (`puzzled.gif`); bấm dồn dập ≥ 3 lần trong ~1,2 giây thì tức giận (`angry.gif`). Nhện dừng đi lại trong lúc phản ứng (lệnh `pet_poke(angry)`): Rust đọc thời lượng THẬT của GIF (`ModelStore::reaction_ms`) và trả về, frontend phát đúng một vòng rồi dừng (không lặp thêm đoạn lẻ). Sau mỗi phản ứng có thời gian nghỉ ngẫu nhiên [min, max] giây (Cài đặt → Hành vi → Phản ứng, mặc định 5–10, `reaction_cd_min_s` / `reaction_cd_max_s` trong `settings.json`, lệnh `set_reaction_settings`); ngạc nhiên bị chặn trong lúc nghỉ, còn tức giận (bấm dồn dập) thì không. Cỡ mặc định của `puzzled.gif` model_1 là 107% (đặt một lần, đánh dấu bằng file `.puzzled_scale_seeded`). Giữ > 180ms hoặc di chuyển > 4px thì tính là kéo.
-- **Nhấc nhện lên**: chạy `scare.gif` (ô "Sợ hãi" trong Cài đặt → Mô hình nhân vật). Muốn đóng gói sẵn cho model_1: đặt file vào `public/scare.gif` rồi build (`build.rs` tự nhận; không có file vẫn build bình thường).
+- **Bấm vào nhện** (không kéo): ngạc nhiên (`puzzled.gif`); bấm dồn dập ≥ 3 lần trong ~1,2 giây thì tức giận (`angry.gif`). Nhện dừng đi lại trong lúc phản ứng (lệnh `pet_poke(angry)`): Rust đọc thời lượng THẬT của GIF (`ModelStore::reaction_ms`) và trả về, frontend phát đúng một vòng rồi dừng (không lặp thêm đoạn lẻ). Sau mỗi phản ứng có thời gian nghỉ ngẫu nhiên [min, max] giây (Cài đặt → Hành vi → Phản ứng, mặc định 5–10, `reaction_cd_min_s` / `reaction_cd_max_s` trong `settings.json`, lệnh `set_reaction_settings`); ngạc nhiên bị chặn trong lúc nghỉ, còn tức giận (bấm dồn dập) thì không. Cỡ mặc định của `puzzled.gif` model_1 là 107%. Giữ > 180ms hoặc di chuyển > 4px thì tính là kéo.
+- **Nhấc nhện lên**: chạy `scare.gif` (ô "Sợ hãi" trong Cài đặt → Mô hình nhân vật). Ảnh mặc định được đóng gói từ `public/scare.gif`.
 - **Tự ẩn khi toàn màn hình / khóa máy** (`focus_guard.rs`, Windows, dùng `SHQueryUserNotificationState`, kiểm tra mỗi 1,5 giây). Có công tắc trong Cài đặt → Hệ thống. Ẩn thủ công từ tray thì không bị can thiệp.
 - **Tự khởi động cùng Windows**: công tắc trong Cài đặt → Hệ thống (plugin `tauri-plugin-autostart`). Chỉ đúng với bản đã build/cài, không phải `tauri dev`.
 - **Đáp lên cửa sổ** (`perch.rs`, `window_scan.rs`, Windows): rơi xuống (sau khi đu tơ hoặc bị ném) cắt qua mép trên cửa sổ đang mở thì đứng lên đó và đi lại trong phạm vi mép; cửa sổ đóng/thu nhỏ/kéo đi/bị che thì rơi xuống. Mép là một chiều (chỉ đáp từ trên xuống). Có công tắc trong Cài đặt → Hành vi.
@@ -142,29 +142,35 @@ Người chơi tự thay nhân vật trong **Cài đặt → Mô hình nhân v�
 
 **Chỉ dùng PNG và GIF** (kiểm tra bằng magic bytes, tối đa 10 MB mỗi file, sai loại thì báo lỗi rõ ràng):
 
-| Ô | File | Khi nào dùng | Thiếu thì |
-|---|---|---|---|
-| Đứng yên | `idle.png` (**bắt buộc**) | đứng yên | model không hợp lệ, không được chọn |
-| Động tác đứng yên | `idle_1.gif`, `idle_2.gif`... (0 đến nhiều) | hết thời gian chờ | chỉ đứng yên với PNG |
-| Đi | `walk.gif` | đi bộ và đu tơ (xoay 180°) | PNG đứng yên |
-| Lăn | `roll.gif` | bị ném, rơi | PNG đứng yên |
-| Ngạc nhiên / Tức giận | `puzzled.gif` / `angry.gif` | dây trần bị đứt | PNG đứng yên |
+| Ô                        | File                                               | Khi nào dùng                   | Thiếu thì                                 |
+| ------------------------- | -------------------------------------------------- | -------------------------------- | ------------------------------------------- |
+| Đứng yên               | `idle.png` (**bắt buộc**)                | đứng yên                      | model không hợp lệ, không được chọn |
+| Động tác đứng yên   | `idle_1.gif`, `idle_2.gif`... (0 đến nhiều) | hết thời gian chờ             | chỉ đứng yên với PNG                   |
+| Đi                       | `walk.gif`                                       | đi bộ và đu tơ (xoay 180°) | PNG đứng yên                             |
+| Lăn                      | `roll.gif`                                       | bị ném, rơi                   | PNG đứng yên                             |
+| Ngạc nhiên / Tức giận | `puzzled.gif` / `angry.gif`                    | dây trần bị đứt             | PNG đứng yên                             |
 
 Xóa một `idle_N.gif` thì các file sau tự đánh số lại liên tục.
 
-**3 ảnh bổ sung (tùy chọn, GIF)** — nằm trong map `extra` (khóa = tên file không đuôi), thiếu ảnh nào thì bỏ qua hành động đó:
+**7 ảnh bổ sung (tùy chọn, GIF)** — nằm trong map `extra` (khóa = tên file không đuôi), thiếu ảnh nào thì bỏ qua hoặc dùng ảnh dự phòng:
 
-| Ô | File | Khi nào dùng |
-|---|---|---|
-| Chào / vẫy tay | `wave.gif` | mở app, quay lại sau một lúc không chạm |
-| Nhảy cẫng | `jump.gif` | cũng để chào (chọn ngẫu nhiên với `wave.gif`) |
-| Chóng mặt | `dizzy.gif` | cầm pet rồi quay vòng tròn (thiếu thì dùng `scare.gif`) |
+| Ô               | File          | Khi nào dùng                                                   |
+| ---------------- | ------------- | ---------------------------------------------------------------- |
+| Chào / vẫy tay | `wave.gif`  | mở app, quay lại sau một lúc không chạm                    |
+| Nhảy cẫng      | `jump.gif`  | cũng để chào (chọn ngẫu nhiên với `wave.gif`)          |
+| Chóng mặt      | `dizzy.gif` | cầm pet rồi quay vòng tròn (thiếu thì dùng `scare.gif`) |
+| Đu dây         | `sk_swing.gif` | khi pet đu tơ |
+| Dịch chuyển    | `sk_teleport.gif` | khi pet dùng kỹ năng dịch chuyển |
+| Bay            | `sk_fly.gif` | khi pet bay |
+| Thức dậy       | `wake.gif` | phát sau khi tỉnh giấc, trước lời chào |
 
 Scale riêng của chúng lưu trong `extraScales` (`models.json`, thưa: thiếu khóa = 100%, file cũ không có trường này vẫn đọc được). Cửa sổ pet chỉ nới theo scale của ảnh bổ sung khi file đó có thật.
 
 **Thông số mỗi model:** tên hiển thị; trọng số xuất hiện (UI hiện % = trọng số / tổng các model hợp lệ); scale chung và scale riêng từng ảnh (50%–300%); khoảng chờ giữa 2 lần làm động tác (mặc định 4–10 giây); công tắc "túi xáo" (mặc định tắt).
 
 **Scale:** scale cuối = "Kích thước pet" × scale model × scale animation. Cửa sổ pet tự nới theo scale tổng lớn nhất của model (tối đa 1000 px) để ảnh không bị cắt; vị trí chân và tâm ngang được giữ nhờ `set_size`/`measure_size` có sẵn.
+
+Model mặc định có scale `puzzled` 107%, `scare` 105%; tám động tác đứng yên lần lượt là 100%, 100%, 104%, 100%, 100%, 115%, 100%, 100%. Ảnh bổ sung mặc định: `jump` 135%, `sk_fly` 125%, `wake` 115%, `wave` 108%.
 
 **Chọn model:** random có trọng số khi mở app và mỗi lần bấm "Hiện POBIY" ở tray. Chỉ có 1 model hợp lệ thì không random; trọng số 0 không bao giờ được chọn (trừ khi tất cả đều 0 thì chọn đều). Có thể bấm "Dùng ngay" trong Cài đặt.
 
@@ -188,7 +194,8 @@ Test: `cargo test --manifest-path src-tauri/Cargo.toml` (gồm `models::select` 
 ## Kỹ năng
 
 - **Đi bộ** luôn bật, không tắt được.
-- Kỹ năng đặc biệt chỉ chọn **một** (`skill` trong `settings.json`: `none`, `swing`, `jump`, `teleport`, `fly`; mặc định `swing`). Chọn `none` cho nhân vật chỉ đi bộ như con bò.
+- Mặc định POBIY nhìn mặt bên, kích thước 50 px, mức hoạt động bình thường và không bật kỹ năng đặc biệt.
+- Kỹ năng đặc biệt chỉ chọn **một** (`skill` trong `settings.json`: `none`, `swing`, `jump`, `teleport`, `fly`; mặc định `none`). Chọn `none` cho nhân vật chỉ đi bộ như con bò.
 - Hiện chỉ `swing` có logic; `jump`, `teleport`, `fly` chọn được nhưng chưa có tác dụng.
 - Cửa sổ Cài đặt không còn luôn nằm trên cùng.
 
@@ -196,15 +203,14 @@ Test: `cargo test --manifest-path src-tauri/Cargo.toml` (gồm `models::select` 
 
 Trang **Kỹ năng → Đu tơ → Sợi tơ** chỉnh kiểu tơ (có thanh chọn model ngay trong thẻ, mặc định là model đang dùng), lưu trong `models.json`:
 
-| Trường | Ý nghĩa | Khoảng |
-|---|---|---|
-| `webColor` | màu `#rrggbb` | mặc định `#fff5f5` |
-| `webThickness` | độ dày (px logic) | 1–6, mặc định 2 |
-| `webOpacity` | độ đậm | 0,2–1, mặc định 1 |
-| `webShape` | `solid`, `dashed`, `dotted`, `wavy` | mặc định `solid` |
+| Trường         | Ý nghĩa                                   | Khoảng                 |
+| ---------------- | ------------------------------------------- | ----------------------- |
+| `webColor`     | màu `#rrggbb`                            | mặc định `#fff5f5` |
+| `webThickness` | độ dày (px logic)                        | 1–6, mặc định 2     |
+| `webOpacity`   | độ đậm                                  | 0,2–1, mặc định 1   |
+| `webShape`     | `solid`, `dashed`, `dotted`, `wavy` | mặc định `solid`   |
 
 Thêm hình dáng mới: thêm biến thể vào `WebShape` và nhánh trong `for_each_segment` (`skills/swing/style.rs`), thêm cùng công thức vào `webPath` (`src/lib/webStyle.ts`) và một dòng trong `WEB_SHAPES`.
-
 
 ## 10. Tự cập nhật & phát hành bản mới (GitHub Releases)
 

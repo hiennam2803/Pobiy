@@ -43,9 +43,9 @@ pub(crate) fn detect_kind(bytes: &[u8]) -> Option<FileKind> {
     }
 }
 
-/// 7 ô ảnh bổ sung (không đụng tới các ô cũ). Ảnh nào thiếu thì hành động tương ứng bị bỏ qua.
+/// 7 ô ảnh bổ sung. Ảnh nào thiếu thì hành động hoặc kỹ năng tương ứng dùng ảnh dự phòng.
 /// Trong `models.json` và trên frontend chúng nằm chung trong map `extra` (khóa = `key()`).
-/// (Nhóm ăn / uống / gãi / vươn vai đã bỏ: động tác khi đứng yên giờ chỉ còn `idle_N.gif`.)
+/// Động tác ngẫu nhiên khi đứng yên vẫn lấy từ `idle_N.gif`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ExtraSlot {
     /// Chào / vẫy tay (khi mở app, khi quay lại).

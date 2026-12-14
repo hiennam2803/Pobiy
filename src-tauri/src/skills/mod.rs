@@ -13,9 +13,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SpecialSkill {
-    None,
-    /// Kỹ năng mặc định.
     #[default]
+    None,
     Swing,
     Teleport,
     Fly,
@@ -32,8 +31,8 @@ mod tests {
     use super::SpecialSkill;
 
     #[test]
-    fn skill_defaults_to_swing_and_round_trips() {
-        assert_eq!(SpecialSkill::default(), SpecialSkill::Swing);
+    fn skill_defaults_to_none_and_round_trips() {
+        assert_eq!(SpecialSkill::default(), SpecialSkill::None);
         assert_eq!(serde_json::to_string(&SpecialSkill::Teleport).unwrap(), "\"teleport\"");
         assert_eq!(serde_json::from_str::<SpecialSkill>("\"none\"").unwrap(), SpecialSkill::None);
         assert_eq!(serde_json::to_string(&SpecialSkill::Swing).unwrap(), "\"swing\"");
