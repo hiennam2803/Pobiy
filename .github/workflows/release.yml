@@ -40,7 +40,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "POBIY ${{ github.ref_name }}"
-          releaseBody: ${{ github.ref_name == 'v0.2.0' && 'Bản phát hành chính thức đầu tiên của POBIY: thú cưng desktop với hoạt ảnh và nhân vật tùy chỉnh; đi bộ, bay, đu tơ, dịch chuyển và tương tác; cài đặt hành vi cùng cập nhật tự động. Mặc định: 50 px, nhìn ngang, hoạt động bình thường, kỹ năng tắt.' || format('Bản cập nhật POBIY {0}. Mở app là sẽ được hỏi cập nhật.', github.ref_name) }}
+          releaseBody: "${{ github.ref_name == 'v0.2.0' && 'Bản phát hành chính thức đầu tiên của POBIY: thú cưng desktop với hoạt ảnh và nhân vật tùy chỉnh; đi bộ, bay, đu tơ, dịch chuyển và tương tác; cài đặt hành vi cùng cập nhật tự động. Mặc định: 50 px, nhìn ngang, hoạt động bình thường, kỹ năng tắt.' || format('Bản cập nhật POBIY {0}. Mở app là sẽ được hỏi cập nhật.', github.ref_name) }}"
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
